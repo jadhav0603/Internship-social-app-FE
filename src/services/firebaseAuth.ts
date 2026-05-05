@@ -1,0 +1,120 @@
+import auth from '@react-native-firebase/auth';
+import {GoogleSignin} from '@react-native-google-signin/google-signin';
+import {isGoogleSignInReady} from '../config/firebase';
+
+const EMAIL_REGEX = /\S+@\S+\.\S+/;
+
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+const ensureEmail = (email: string) => {
+  const normalizedEmail = normalizeEmail(email);
+
+  if (!normalizedEmail) {
+    throw new Error('Email is required.');
+  }
+
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    throw new Error('Enter a valid email address.');
+  }
+
+  return normalizedEmail;
+};
+
+const ensurePassword = (password: string) => {
+  if (!password) {
+    throw new Error('Password is required.');
+  }
+
+  if (password.length < 6) {
+    throw new Error('Password must be at least 6 characters.');
+  }
+};
+
+const mapAuthError = (error: unknown) => {
+  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : '';
+
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'That email address is already in use.';
+    case 'auth/invalid-email':
+      return 'Enter a valid email address.';
+    case 'auth/operation-not-allowed':
+      return 'Email/password sign-up is disabled in Firebase. Enable the Email/Password provider in Firebase Console.';
+    case 'auth/invalid-credential':
+      return 'Invalid credentials. Check your email and password.';
+    case 'auth/user-not-found':
+      return 'No account was found for that email.';
+    case 'auth/wrong-password':
+      return 'Incorrect password.';
+    case 'auth/weak-password':
+      return 'Choose a stronger password with at least 6 characters.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Try again in a moment.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your internet connection and try again.';
+    case 'auth/configuration-not-found':
+      return 'Firebase authentication is not configured correctly for this app.';
+    default:
+      return error instanceof Error ? error.message : 'Authentication failed.';
+  }
+};
+
+export const signInWithEmail = async (email: string, password: string) => {
+  try {
+    const normalizedEmail = ensureEmail(email);
+    ensurePassword(password);
+    await auth().signInWithEmailAndPassword(normalizedEmail, password);
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
+};
+
+export const signUpWithEmail = async (email: string, password: string) => {
+  try {
+    const normalizedEmail = ensureEmail(email);
+    ensurePassword(password);
+    await auth().createUserWithEmailAndPassword(normalizedEmail, password);
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
+};
+
+export const resetPassword = async (email: string) => {
+  try {
+    const normalizedEmail = ensureEmail(email);
+    await auth().sendPasswordResetEmail(normalizedEmail);
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
+};
+
+export const signInWithGoogle = async () => {
+  try {
+    if (!isGoogleSignInReady()) {
+      throw new Error(
+        'Add your Firebase web client ID in src/config/firebase.ts before using Google sign-in.',
+      );
+    }
+
+    await GoogleSignin.hasPlayServices({showPlayServicesUpdateDialog: true});
+    const result = await GoogleSignin.signIn();
+
+    if (result.type !== 'success') {
+      return;
+    }
+
+    const {idToken} = result.data;
+    if (!idToken) {
+      throw new Error('Google sign-in did not return an ID token.');
+    }
+
+    const googleCredential = auth.GoogleAuthProvider.credential(idToken);
+    await auth().signInWithCredential(googleCredential);
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
+};
+
+export const signOutUser = async () => {
+  await Promise.allSettled([GoogleSignin.signOut(), auth().signOut()]);
+};
