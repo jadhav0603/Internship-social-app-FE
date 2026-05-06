@@ -1,6 +1,9 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {type ChatThread, createMockChatThreads} from './src/data/chatmessaging/chatData';
+import ChatConversationScreen from './src/screens/chatmessaging/ChatConversationScreen';
+import ChatListScreen from './src/screens/chatmessaging/ChatListScreen';
 import AuthHomeScreen from './src/screens/Auth_Screens/AuthHomeScreen';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -25,8 +28,13 @@ import {colors} from './src/theme';
 const App = () => {
   const [booting, setBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
+  const [authenticatedScreen, setAuthenticatedScreen] = useState<'home' | 'chatList' | 'chatThread'>(
+    'home',
+  );
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [backendUser, setBackendUser] = useState<BackendUser | null>(null);
+  const [chatThreads, setChatThreads] = useState<ChatThread[]>([]);
+  const [selectedChat, setSelectedChat] = useState<ChatThread | null>(null);
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
 
@@ -126,7 +134,18 @@ const App = () => {
     return () => {
       cancelled = true;
     };
-  }, [fcmToken, syncCurrentUserToBackend, user]);
+  }, [fcmToken, user]);
+
+  useEffect(() => {
+    if (!user) {
+      setAuthenticatedScreen('home');
+      setSelectedChat(null);
+      setChatThreads([]);
+      return;
+    }
+
+    setChatThreads(createMockChatThreads(backendUser));
+  }, [backendUser, user]);
 
   const handleEmailSignUp = async (displayName: string, email: string, password: string) => {
     await signUpWithEmail(email, password, displayName);
@@ -169,6 +188,8 @@ const App = () => {
     }
 
     await signOutUser();
+    setAuthenticatedScreen('home');
+    setSelectedChat(null);
     setAuthNotice(null);
   };
 
@@ -181,9 +202,32 @@ const App = () => {
   }
 
   if (user) {
+    if (authenticatedScreen === 'chatThread' && selectedChat) {
+      return (
+        <ChatConversationScreen
+          chat={selectedChat}
+          onBack={() => setAuthenticatedScreen('chatList')}
+        />
+      );
+    }
+
+    if (authenticatedScreen === 'chatList') {
+      return (
+        <ChatListScreen
+          chats={chatThreads}
+          onBack={() => setAuthenticatedScreen('home')}
+          onOpenChat={chat => {
+            setSelectedChat(chat);
+            setAuthenticatedScreen('chatThread');
+          }}
+        />
+      );
+    }
+
     return (
       <AuthHomeScreen
         backendUser={backendUser}
+        onOpenChat={() => setAuthenticatedScreen('chatList')}
         user={user}
         onSignOut={handleSignOut}
         successMessage={authNotice}
