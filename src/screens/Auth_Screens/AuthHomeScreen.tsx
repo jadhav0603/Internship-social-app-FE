@@ -9,8 +9,8 @@ import {
   View,
 } from 'react-native';
 import {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {type BackendUser} from '../services/backendAuth';
-import {colors, spacing} from '../theme';
+import {type BackendUser} from '../../services/backendAuth';
+import {colors, spacing} from '../../theme';
 
 type AuthHomeScreenProps = {
   backendUser?: BackendUser | null;
