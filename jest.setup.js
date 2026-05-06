@@ -32,13 +32,45 @@ jest.mock('@react-navigation/native-stack', () => {
 });
 
 jest.mock('react-native-reanimated', () => {
+  const React = require('react');
   const ReactNative = require('react-native');
+  const MockFlatList = ({
+    data = [],
+    keyExtractor,
+    ListFooterComponent,
+    ListHeaderComponent,
+    renderItem,
+  }) => {
+    const header =
+      typeof ListHeaderComponent === 'function'
+        ? React.createElement(ListHeaderComponent)
+        : ListHeaderComponent;
+    const footer =
+      typeof ListFooterComponent === 'function'
+        ? React.createElement(ListFooterComponent)
+        : ListFooterComponent;
+    const items = data.map((item, index) => {
+      const key = keyExtractor ? keyExtractor(item, index) : String(index);
+      return React.createElement(
+        React.Fragment,
+        {key},
+        renderItem ? renderItem({item, index}) : null,
+      );
+    });
+
+    return React.createElement(ReactNative.View, null, header, items, footer);
+  };
 
   return {
     __esModule: true,
     default: {
-      FlatList: ReactNative.FlatList,
+      FlatList: MockFlatList,
+      Image: ReactNative.Image,
       View: ReactNative.View,
+    },
+    Easing: {
+      ease: jest.fn(),
+      out: jest.fn((easing) => easing),
     },
     Extrapolation: {
       CLAMP: 'clamp',
@@ -47,6 +79,7 @@ jest.mock('react-native-reanimated', () => {
     useAnimatedScrollHandler: jest.fn((handlers) => handlers),
     useAnimatedStyle: jest.fn(() => ({})),
     useSharedValue: jest.fn((value) => ({value})),
+    withTiming: jest.fn((value) => value),
   };
 });
 

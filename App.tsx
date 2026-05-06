@@ -2,12 +2,11 @@ import React, {useCallback, useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import {RootNavigator} from './src/navigation/RootNavigator';
-import SignInScreen from './src/screens/SignInScreen';
-import SignUpScreen from './src/screens/SignUpScreen';
+import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
+import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
   syncUserWithBackend,
   syncUserWithBackendAndFcmToken,
-  syncUserWithBackendAndProfile,
   updateBackendFcmToken,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
@@ -32,10 +31,10 @@ const App = () => {
       return null;
     }
 
-      const token = await nextUser.getIdToken(true);
-      const syncedUser = fcmToken
-        ? await syncUserWithBackendAndFcmToken(token, fcmToken)
-        : await syncUserWithBackend(token);
+    const token = await nextUser.getIdToken(true);
+    const syncedUser = fcmToken
+      ? await syncUserWithBackendAndFcmToken(token, fcmToken)
+      : await syncUserWithBackend(token);
 
     return syncedUser;
   }, [fcmToken]);
@@ -102,8 +101,8 @@ const App = () => {
     };
   }, [syncCurrentUserToBackend, user]);
 
-  const handleEmailSignUp = async (email: string, password: string) => {
-    await signUpWithEmail(email, password);
+  const handleEmailSignUp = async (name: string, email: string, password: string) => {
+    await signUpWithEmail(name, email, password);
     await syncCurrentUserToBackend(auth().currentUser);
   };
 

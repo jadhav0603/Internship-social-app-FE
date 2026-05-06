@@ -52,6 +52,8 @@ const ListHeaderComponent = ({
       <View style={styles.signOutWrap}>
         <Pressable
           style={[styles.signOutButton, signingOut && styles.signOutButtonDisabled]}
+          accessibilityLabel="Sign out"
+          accessibilityRole="button"
           onPress={onSignOut}
           disabled={signingOut}>
           {signingOut ? (

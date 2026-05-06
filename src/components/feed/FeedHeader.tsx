@@ -61,6 +61,8 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({onHeartPress}) => (
       <TouchableOpacity
         style={styles.iconBtn}
         activeOpacity={0.7}
+        accessibilityLabel="Show sign out"
+        accessibilityRole="button"
         hitSlop={6}
         onPress={onHeartPress}>
         <HeartOutlineIcon />
