@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   ImageBackground,
   Pressable,
@@ -9,19 +10,96 @@ import {
   Text,
   View,
 } from 'react-native';
-import {type ChatThread} from '../../data/chatmessaging/chatData';
+import {
+  type ChatConversationSummary,
+  type ChatDirectoryUser,
+} from '../../services/chatmessaging/chatApi';
 import {colors, spacing} from '../../theme';
 
 const BACKGROUND_IMAGE =
   'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1600&auto=format&fit=crop';
 
+type ChatListItem =
+  | {kind: 'section'; id: string; title: string; subtitle: string}
+  | {kind: 'conversation'; id: string; conversation: ChatConversationSummary}
+  | {kind: 'user'; id: string; user: ChatDirectoryUser};
+
 type ChatListScreenProps = {
-  chats: ChatThread[];
+  conversations: ChatConversationSummary[];
+  users: ChatDirectoryUser[];
+  loading: boolean;
   onBack: () => void;
-  onOpenChat: (chat: ChatThread) => void;
+  onRefresh: () => void;
+  onOpenConversation: (params: {conversationId?: string; participantUserId?: string}) => void;
 };
 
-const ChatListScreen = ({chats, onBack, onOpenChat}: ChatListScreenProps) => {
+const formatMessageTime = (value?: string | null) => {
+  if (!value) {
+    return '';
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const createItems = (
+  conversations: ChatConversationSummary[],
+  users: ChatDirectoryUser[],
+): ChatListItem[] => {
+  const items: ChatListItem[] = [];
+
+  if (conversations.length > 0) {
+    items.push({
+      kind: 'section',
+      id: 'section-conversations',
+      title: 'Recent Conversations',
+      subtitle: 'Tap a chat to continue where you left off.',
+    });
+
+    conversations.forEach(conversation => {
+      items.push({
+        kind: 'conversation',
+        id: `conversation-${conversation.id}`,
+        conversation,
+      });
+    });
+  }
+
+  items.push({
+    kind: 'section',
+    id: 'section-people',
+    title: 'People',
+    subtitle: 'Start a realtime conversation with someone new.',
+  });
+
+  users.forEach(user => {
+    items.push({
+      kind: 'user',
+      id: `user-${user.id}`,
+      user,
+    });
+  });
+
+  return items;
+};
+
+const ChatListScreen = ({
+  conversations,
+  users,
+  loading,
+  onBack,
+  onRefresh,
+  onOpenConversation,
+}: ChatListScreenProps) => {
+  const items = createItems(conversations, users);
+
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
@@ -38,54 +116,121 @@ const ChatListScreen = ({chats, onBack, onOpenChat}: ChatListScreenProps) => {
                 <Pressable onPress={onBack} hitSlop={8} style={styles.backButton}>
                   <Text style={styles.backButtonText}>Back</Text>
                 </Pressable>
-                <View style={styles.headerCopy}>
-                  <Text style={styles.eyebrow}>Messages</Text>
-                  <Text style={styles.title}>Chat</Text>
-                  <Text style={styles.subtitle}>
-                    Recent conversations and user chat history.
-                  </Text>
-                </View>
+                <Pressable onPress={onRefresh} hitSlop={8} style={styles.refreshButton}>
+                  <Text style={styles.refreshButtonText}>Refresh</Text>
+                </Pressable>
               </View>
 
-              <FlatList
-                data={chats}
-                keyExtractor={item => item.id}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.listContent}
-                renderItem={({item}) => {
-                  const lastMessage = item.messages[item.messages.length - 1];
+              <View style={styles.headerCopy}>
+                <Text style={styles.eyebrow}>Live Messaging</Text>
+                <Text style={styles.title}>Chats</Text>
+                <Text style={styles.subtitle}>
+                  Pick an existing conversation or tap a user to open a realtime thread.
+                </Text>
+              </View>
 
-                  return (
-                    <Pressable style={styles.chatRow} onPress={() => onOpenChat(item)}>
-                      <View style={styles.avatar}>
-                        <Text style={styles.avatarText}>
-                          {item.userName.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
+              {loading ? (
+                <View style={styles.loadingWrap}>
+                  <ActivityIndicator size="large" color={colors.accent} />
+                </View>
+              ) : (
+                <FlatList
+                  data={items}
+                  keyExtractor={item => item.id}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.listContent}
+                  renderItem={({item}) => {
+                    if (item.kind === 'section') {
+                      return (
+                        <View style={styles.sectionHeader}>
+                          <Text style={styles.sectionTitle}>{item.title}</Text>
+                          <Text style={styles.sectionSubtitle}>{item.subtitle}</Text>
+                        </View>
+                      );
+                    }
 
-                      <View style={styles.chatBody}>
-                        <View style={styles.chatTopRow}>
-                          <Text style={styles.chatName}>{item.userName}</Text>
-                          <Text style={styles.chatTime}>{lastMessage?.sentAt || ''}</Text>
+                    if (item.kind === 'conversation') {
+                      const {conversation} = item;
+                      const other = conversation.otherParticipant;
+                      return (
+                        <Pressable
+                          style={styles.rowCard}
+                          onPress={() =>
+                            onOpenConversation({
+                              conversationId: conversation.id,
+                            })
+                          }>
+                          <View style={styles.avatar}>
+                            <Text style={styles.avatarText}>
+                              {(other.displayName || other.email || 'U').charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+
+                          <View style={styles.body}>
+                            <View style={styles.topRow}>
+                              <Text style={styles.name}>{other.displayName || other.email}</Text>
+                              <Text style={styles.time}>
+                                {formatMessageTime(conversation.lastMessage?.createdAt)}
+                              </Text>
+                            </View>
+                            <Text style={styles.metaText}>{other.email}</Text>
+                            <Text style={styles.preview} numberOfLines={2}>
+                              {conversation.lastMessage?.textPreview || 'Start chatting'}
+                            </Text>
+                          </View>
+
+                          {conversation.unreadCount > 0 ? (
+                            <View style={styles.unreadBadge}>
+                              <Text style={styles.unreadText}>{conversation.unreadCount}</Text>
+                            </View>
+                          ) : null}
+                        </Pressable>
+                      );
+                    }
+
+                    const {user} = item;
+                    return (
+                      <Pressable
+                        style={styles.rowCard}
+                        onPress={() =>
+                          onOpenConversation({
+                            participantUserId: user.id,
+                            conversationId: user.existingConversationId || undefined,
+                          })
+                        }>
+                        <View style={styles.avatarSecondary}>
+                          <Text style={styles.avatarText}>
+                            {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                          </Text>
                         </View>
 
-                        <Text style={styles.chatHandle}>
-                          {item.handle} • {item.status}
-                        </Text>
-                        <Text style={styles.chatPreview} numberOfLines={2}>
-                          {lastMessage?.text || 'Start chatting'}
-                        </Text>
-                      </View>
-
-                      {item.unreadCount > 0 ? (
-                        <View style={styles.unreadBadge}>
-                          <Text style={styles.unreadText}>{item.unreadCount}</Text>
+                        <View style={styles.body}>
+                          <View style={styles.topRow}>
+                            <Text style={styles.name}>{user.displayName || 'Unnamed User'}</Text>
+                            <Text style={styles.startText}>
+                              {user.existingConversationId ? 'Open' : 'Start'}
+                            </Text>
+                          </View>
+                          <Text style={styles.metaText}>{user.email}</Text>
+                          <Text style={styles.preview}>
+                            {user.existingConversationId
+                              ? 'Continue your existing chat.'
+                              : 'Tap to create a new conversation.'}
+                          </Text>
                         </View>
-                      ) : null}
-                    </Pressable>
-                  );
-                }}
-              />
+                      </Pressable>
+                    );
+                  }}
+                  ListEmptyComponent={
+                    <View style={styles.emptyState}>
+                      <Text style={styles.emptyTitle}>No users available yet.</Text>
+                      <Text style={styles.emptySubtitle}>
+                        Sync at least two accounts in the app to start chatting.
+                      </Text>
+                    </View>
+                  }
+                />
+              )}
             </View>
           </SafeAreaView>
         </View>
@@ -104,7 +249,7 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(4, 8, 18, 0.6)',
+    backgroundColor: 'rgba(4, 8, 18, 0.62)',
   },
   safeArea: {
     flex: 1,
@@ -126,14 +271,15 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: spacing.md,
   },
   backButton: {
-    alignSelf: 'flex-start',
     paddingVertical: spacing.xs,
     paddingHorizontal: spacing.sm,
     borderRadius: 14,
-    marginBottom: spacing.md,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
@@ -143,7 +289,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
+  refreshButton: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    borderRadius: 14,
+    backgroundColor: 'rgba(111, 169, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(111, 169, 255, 0.3)',
+  },
+  refreshButtonText: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   headerCopy: {
+    marginBottom: spacing.md,
     gap: 4,
   },
   eyebrow: {
@@ -163,11 +323,30 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
+  loadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   listContent: {
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xl,
     gap: spacing.md,
   },
-  chatRow: {
+  sectionHeader: {
+    marginTop: spacing.sm,
+    gap: 4,
+  },
+  sectionTitle: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  sectionSubtitle: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  rowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: spacing.md,
@@ -178,43 +357,57 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(111, 169, 255, 0.2)',
+  },
+  avatarSecondary: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(45, 212, 255, 0.18)',
   },
   avatarText: {
     color: colors.textPrimary,
     fontSize: 22,
     fontWeight: '700',
   },
-  chatBody: {
+  body: {
     flex: 1,
-    gap: 2,
+    gap: 4,
   },
-  chatTopRow: {
+  topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  chatName: {
+  name: {
     flex: 1,
     color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
   },
-  chatTime: {
+  time: {
     color: colors.textMuted,
     fontSize: 12,
   },
-  chatHandle: {
+  startText: {
+    color: colors.accentStrong,
+    fontSize: 12,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+  },
+  metaText: {
     color: colors.accent,
     fontSize: 13,
     fontWeight: '600',
   },
-  chatPreview: {
+  preview: {
     color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
@@ -234,6 +427,23 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 12,
     fontWeight: '700',
+  },
+  emptyState: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xl,
+    gap: spacing.sm,
+  },
+  emptyTitle: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  emptySubtitle: {
+    color: colors.textMuted,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
   },
 });
 
