@@ -2,7 +2,10 @@ import React, {useState} from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -10,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {colors, spacing} from '../theme';
+import {colors, spacing} from '../../theme';
 
 const BACKGROUND_IMAGE =
   'https://images.unsplash.com/photo-1519608487953-e999c86e7455?q=80&w=1600&auto=format&fit=crop';
@@ -18,12 +21,13 @@ const BACKGROUND_IMAGE =
 const socialOptions = [{id: 'google', label: 'G', color: colors.google}];
 
 type SignUpScreenProps = {
-  onEmailSignUp: (email: string, password: string) => Promise<void>;
+  onEmailSignUp: (name: string, email: string, password: string) => Promise<void>;
   onGoogleSignUp: () => Promise<void>;
   onOpenSignIn: () => void;
 };
 
 const SignUpScreen = ({onEmailSignUp, onGoogleSignUp, onOpenSignIn}: SignUpScreenProps) => {
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -39,7 +43,7 @@ const SignUpScreen = ({onEmailSignUp, onGoogleSignUp, onOpenSignIn}: SignUpScree
     setLoadingAction('email');
     setMessage(null);
     try {
-      await onEmailSignUp(email, password);
+      await onEmailSignUp(name, email, password);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to create your account.');
     } finally {
@@ -69,85 +73,105 @@ const SignUpScreen = ({onEmailSignUp, onGoogleSignUp, onOpenSignIn}: SignUpScree
         blurRadius={3}
         style={styles.background}>
         <View style={styles.overlay}>
-          <SafeAreaView style={styles.safeArea}>
-            <View style={styles.card}>
-              <Text style={styles.title}>Sign Up</Text>
-              {message ? <Text style={styles.message}>{message}</Text> : null}
+          <KeyboardAvoidingView
+            style={styles.keyboardView}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <SafeAreaView style={styles.safeArea}>
+              <ScrollView
+                contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}>
+                <View style={styles.card}>
+                  <Text style={styles.title}>Sign Up</Text>
+                  {message ? <Text style={styles.message}>{message}</Text> : null}
 
-              <Text style={styles.label}>Email address</Text>
-              <TextInput
-                placeholder="your email address"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                value={email}
-                onChangeText={setEmail}
-                style={styles.input}
-              />
+                  <Text style={styles.label}>Name</Text>
+                  <TextInput
+                    placeholder="your full name"
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    value={name}
+                    onChangeText={setName}
+                    style={styles.input}
+                  />
 
-              <Text style={styles.label}>Create Password</Text>
-              <TextInput
-                placeholder="your password here"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-                style={styles.input}
-              />
+                  <Text style={styles.label}>Email address</Text>
+                  <TextInput
+                    placeholder="your email address"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={email}
+                    onChangeText={setEmail}
+                    style={styles.input}
+                  />
 
-              <Text style={styles.label}>Confirm Password</Text>
-              <TextInput
-                placeholder="confirm your password"
-                placeholderTextColor={colors.textMuted}
-                secureTextEntry
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                style={styles.input}
-              />
+                  <Text style={styles.label}>Create Password</Text>
+                  <TextInput
+                    placeholder="your password here"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry
+                    value={password}
+                    onChangeText={setPassword}
+                    style={styles.input}
+                  />
 
-              <Pressable
-                style={[styles.button, loadingAction ? styles.buttonDisabled : null]}
-                onPress={handleEmailSignUp}
-                disabled={loadingAction !== null}>
-                {loadingAction === 'email' ? (
-                  <ActivityIndicator color={colors.textPrimary} />
-                ) : (
-                  <Text style={styles.buttonText}>Sign Up</Text>
-                )}
-              </Pressable>
+                  <Text style={styles.label}>Confirm Password</Text>
+                  <TextInput
+                    placeholder="confirm your password"
+                    placeholderTextColor={colors.textMuted}
+                    secureTextEntry
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    style={styles.input}
+                  />
 
-              <View style={styles.dividerRow}>
-                <View style={styles.divider} />
-                <Text style={styles.dividerText}>Connect with</Text>
-                <View style={styles.divider} />
-              </View>
-
-              <View style={styles.socialRow}>
-                {socialOptions.map(option => (
                   <Pressable
-                    key={option.id}
-                    style={[styles.socialButton, loadingAction ? styles.buttonDisabled : null]}
-                    onPress={handleGoogleSignUp}
+                    style={[styles.button, loadingAction ? styles.buttonDisabled : null]}
+                    onPress={handleEmailSignUp}
                     disabled={loadingAction !== null}>
-                    {loadingAction === 'google' ? (
+                    {loadingAction === 'email' ? (
                       <ActivityIndicator color={colors.textPrimary} />
                     ) : (
-                      <Text style={[styles.socialLabel, {color: option.color}]}>
-                        {option.label}
-                      </Text>
+                      <Text style={styles.buttonText}>Sign Up</Text>
                     )}
                   </Pressable>
-                ))}
-              </View>
 
-              <Pressable onPress={onOpenSignIn} hitSlop={8}>
-                <Text style={styles.footerText}>
-                  Already have account? <Text style={styles.footerLink}>Sign In</Text>
-                </Text>
-              </Pressable>
-            </View>
-          </SafeAreaView>
+                  <View style={styles.dividerRow}>
+                    <View style={styles.divider} />
+                    <Text style={styles.dividerText}>Connect with</Text>
+                    <View style={styles.divider} />
+                  </View>
+
+                  <View style={styles.socialRow}>
+                    {socialOptions.map(option => (
+                      <Pressable
+                        key={option.id}
+                        style={[styles.socialButton, loadingAction ? styles.buttonDisabled : null]}
+                        onPress={handleGoogleSignUp}
+                        disabled={loadingAction !== null}>
+                        {loadingAction === 'google' ? (
+                          <ActivityIndicator color={colors.textPrimary} />
+                        ) : (
+                          <Text style={[styles.socialLabel, {color: option.color}]}>
+                            {option.label}
+                          </Text>
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
+
+                  <Pressable onPress={onOpenSignIn} hitSlop={8}>
+                    <Text style={styles.footerText}>
+                      Already have account? <Text style={styles.footerLink}>Sign In</Text>
+                    </Text>
+                  </Pressable>
+                </View>
+              </ScrollView>
+            </SafeAreaView>
+          </KeyboardAvoidingView>
         </View>
       </ImageBackground>
     </View>
@@ -166,8 +190,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(6, 9, 20, 0.5)',
   },
+  keyboardView: {
+    flex: 1,
+  },
   safeArea: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
