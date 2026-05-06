@@ -1,9 +1,11 @@
 import React, {useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import AuthHomeScreen from './src/screens/AuthHomeScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import SignUpScreen from './src/screens/SignUpScreen';
+import Search from './src/screens/search/Search';
 import {
   type BackendUser,
   syncUserWithBackend,
@@ -24,6 +26,7 @@ import {colors} from './src/theme';
 const App = () => {
   const [booting, setBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
+  const [userView, setUserView] = useState<'home' | 'search'>('home');
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [backendUser, setBackendUser] = useState<BackendUser | null>(null);
   const [fcmToken, setFcmToken] = useState('');
@@ -53,6 +56,12 @@ const App = () => {
 
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      setUserView('home');
+    }
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -156,44 +165,48 @@ const App = () => {
     setAuthNotice(null);
   };
 
+  let content;
+
   if (booting) {
-    return (
+    content = (
       <View style={styles.loadingScreen}>
         <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
-  }
-
-  if (user) {
-    return (
-      <AuthHomeScreen
-        backendUser={backendUser}
-        user={user}
-        onSignOut={handleSignOut}
-        successMessage={authNotice}
-        onDismissSuccessMessage={() => setAuthNotice(null)}
-      />
-    );
-  }
-
-  if (activeScreen === 'signUp') {
-    return (
+  } else if (user) {
+    content =
+      userView === 'search' ? (
+        <Search onGoBack={() => setUserView('home')} />
+      ) : (
+        <AuthHomeScreen
+          backendUser={backendUser}
+          user={user}
+          onSignOut={handleSignOut}
+          successMessage={authNotice}
+          onDismissSuccessMessage={() => setAuthNotice(null)}
+          onOpenSearch={() => setUserView('search')}
+        />
+      );
+  } else if (activeScreen === 'signUp') {
+    content = (
       <SignUpScreen
         onEmailSignUp={handleEmailSignUp}
         onGoogleSignUp={handleGoogleAuth}
         onOpenSignIn={() => setActiveScreen('signIn')}
       />
     );
+  } else {
+    content = (
+      <SignInScreen
+        onEmailSignIn={handleEmailSignIn}
+        onGoogleSignIn={handleGoogleAuth}
+        onForgotPassword={resetPassword}
+        onOpenSignUp={() => setActiveScreen('signUp')}
+      />
+    );
   }
 
-  return (
-    <SignInScreen
-      onEmailSignIn={handleEmailSignIn}
-      onGoogleSignIn={handleGoogleAuth}
-      onForgotPassword={resetPassword}
-      onOpenSignUp={() => setActiveScreen('signUp')}
-    />
-  );
+  return <SafeAreaProvider>{content}</SafeAreaProvider>;
 };
 
 const styles = StyleSheet.create({

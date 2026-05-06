@@ -2,13 +2,13 @@ import React, {useState} from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {type BackendUser} from '../services/backendAuth';
 import {colors, spacing} from '../theme';
 
@@ -16,6 +16,7 @@ type AuthHomeScreenProps = {
   backendUser?: BackendUser | null;
   onSignOut: () => Promise<void>;
   onDismissSuccessMessage: () => void;
+  onOpenSearch: () => void;
   successMessage?: string | null;
   user: FirebaseAuthTypes.User;
 };
@@ -24,6 +25,7 @@ const AuthHomeScreen = ({
   backendUser,
   onSignOut,
   onDismissSuccessMessage,
+  onOpenSearch,
   successMessage,
   user,
 }: AuthHomeScreenProps) => {
@@ -106,6 +108,10 @@ const AuthHomeScreen = ({
           </Text>
           <Text style={styles.meta}>Email verified: {user.emailVerified ? 'Yes' : 'No'}</Text>
         </View>
+
+        <Pressable style={styles.buttonSecondary} onPress={onOpenSearch}>
+          <Text style={styles.buttonText}>Open Search</Text>
+        </Pressable>
 
         <Pressable
           style={[styles.button, loading ? styles.buttonDisabled : null]}
@@ -278,6 +284,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.buttonFill,
     borderWidth: 1,
     borderColor: colors.buttonBorder,
+    marginTop: spacing.sm,
+  },
+  buttonSecondary: {
+    height: 54,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(47, 126, 255, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(111, 169, 255, 0.35)',
     marginTop: spacing.sm,
   },
   buttonText: {
