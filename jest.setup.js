@@ -1,5 +1,67 @@
 /* eslint-env jest */
 
+jest.mock('@react-navigation/native', () => {
+  const React = require('react');
+
+  return {
+    NavigationContainer: ({children}) => React.createElement(React.Fragment, null, children),
+    useNavigation: () => ({
+      navigate: jest.fn(),
+    }),
+    useRoute: () => ({
+      name: 'Home',
+    }),
+  };
+});
+
+jest.mock('@react-navigation/native-stack', () => {
+  const React = require('react');
+
+  return {
+    createNativeStackNavigator: () => ({
+      Navigator: ({children}) => React.createElement(React.Fragment, null, children),
+      Screen: ({children, component: Component}) => {
+        if (typeof children === 'function') {
+          return children({});
+        }
+
+        return Component ? React.createElement(Component) : null;
+      },
+    }),
+  };
+});
+
+jest.mock('react-native-reanimated', () => {
+  const ReactNative = require('react-native');
+
+  return {
+    __esModule: true,
+    default: {
+      FlatList: ReactNative.FlatList,
+      View: ReactNative.View,
+    },
+    Extrapolation: {
+      CLAMP: 'clamp',
+    },
+    interpolate: jest.fn(() => 1),
+    useAnimatedScrollHandler: jest.fn((handlers) => handlers),
+    useAnimatedStyle: jest.fn(() => ({})),
+    useSharedValue: jest.fn((value) => ({value})),
+  };
+});
+
+jest.mock('react-native-linear-gradient', () => {
+  const ReactNative = require('react-native');
+  return ReactNative.View;
+});
+
+jest.mock('@react-native-community/blur', () => {
+  const ReactNative = require('react-native');
+  return {
+    BlurView: ReactNative.View,
+  };
+});
+
 jest.mock('@react-native-firebase/auth', () => {
   const currentUser = {
     updateProfile: jest.fn(() => Promise.resolve()),
