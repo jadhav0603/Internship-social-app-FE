@@ -69,11 +69,23 @@ export const signInWithEmail = async (email: string, password: string) => {
   }
 };
 
-export const signUpWithEmail = async (email: string, password: string) => {
+const ensureDisplayName = (displayName: string) => {
+  const normalizedDisplayName = displayName.trim();
+
+  if (!normalizedDisplayName) {
+    throw new Error('Name is required.');
+  }
+
+  return normalizedDisplayName;
+};
+
+export const signUpWithEmail = async (email: string, password: string, displayName: string) => {
   try {
     const normalizedEmail = ensureEmail(email);
+    const normalizedDisplayName = ensureDisplayName(displayName);
     ensurePassword(password);
     await auth().createUserWithEmailAndPassword(normalizedEmail, password);
+    await auth().currentUser?.updateProfile({displayName: normalizedDisplayName});
   } catch (error) {
     throw new Error(mapAuthError(error));
   }

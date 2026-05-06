@@ -63,7 +63,12 @@ jest.mock('@react-native-community/blur', () => {
 });
 
 jest.mock('@react-native-firebase/auth', () => {
+  const currentUser = {
+    updateProfile: jest.fn(() => Promise.resolve()),
+  };
+
   const authInstance = {
+    currentUser,
     onAuthStateChanged: callback => {
       callback(null);
       return jest.fn();

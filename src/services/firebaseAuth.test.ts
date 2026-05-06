@@ -7,12 +7,15 @@ describe('firebaseAuth', () => {
   });
 
   it('normalizes the email before creating an account', async () => {
-    await signUpWithEmail('  USER@Example.COM ', 'secret123');
+    await signUpWithEmail('  USER@Example.COM ', 'secret123', '  Test User  ');
 
     expect(auth().createUserWithEmailAndPassword).toHaveBeenCalledWith(
       'user@example.com',
       'secret123',
     );
+    expect(auth().currentUser?.updateProfile).toHaveBeenCalledWith({
+      displayName: 'Test User',
+    });
   });
 
   it('maps disabled email/password provider errors to a clear message', async () => {
@@ -20,8 +23,14 @@ describe('firebaseAuth', () => {
       .mocked(auth().createUserWithEmailAndPassword)
       .mockRejectedValueOnce({code: 'auth/operation-not-allowed'});
 
-    await expect(signUpWithEmail('user@example.com', 'secret123')).rejects.toThrow(
+    await expect(signUpWithEmail('user@example.com', 'secret123', 'Test User')).rejects.toThrow(
       'Email/password sign-up is disabled in Firebase. Enable the Email/Password provider in Firebase Console.',
+    );
+  });
+
+  it('requires a name for email sign-up', async () => {
+    await expect(signUpWithEmail('user@example.com', 'secret123', '   ')).rejects.toThrow(
+      'Name is required.',
     );
   });
 });

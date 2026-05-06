@@ -7,6 +7,7 @@ import SignUpScreen from './src/screens/SignUpScreen';
 import {
   syncUserWithBackend,
   syncUserWithBackendAndFcmToken,
+  syncUserWithBackendAndProfile,
   updateBackendFcmToken,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
@@ -31,10 +32,10 @@ const App = () => {
       return null;
     }
 
-    const token = await nextUser.getIdToken(true);
-    const syncedUser = fcmToken
-      ? await syncUserWithBackendAndFcmToken(token, fcmToken)
-      : await syncUserWithBackend(token);
+      const token = await nextUser.getIdToken(true);
+      const syncedUser = fcmToken
+        ? await syncUserWithBackendAndFcmToken(token, fcmToken)
+        : await syncUserWithBackend(token);
 
     return syncedUser;
   }, [fcmToken]);
