@@ -1,7 +1,107 @@
 /* eslint-env jest */
 
+jest.mock('@react-navigation/native', () => {
+  const React = require('react');
+
+  return {
+    NavigationContainer: ({children}) => React.createElement(React.Fragment, null, children),
+    useNavigation: () => ({
+      navigate: jest.fn(),
+    }),
+    useRoute: () => ({
+      name: 'Home',
+    }),
+  };
+});
+
+jest.mock('@react-navigation/native-stack', () => {
+  const React = require('react');
+
+  return {
+    createNativeStackNavigator: () => ({
+      Navigator: ({children}) => React.createElement(React.Fragment, null, children),
+      Screen: ({children, component: Component}) => {
+        if (typeof children === 'function') {
+          return children({});
+        }
+
+        return Component ? React.createElement(Component) : null;
+      },
+    }),
+  };
+});
+
+jest.mock('react-native-reanimated', () => {
+  const React = require('react');
+  const ReactNative = require('react-native');
+  const MockFlatList = ({
+    data = [],
+    keyExtractor,
+    ListFooterComponent,
+    ListHeaderComponent,
+    renderItem,
+  }) => {
+    const header =
+      typeof ListHeaderComponent === 'function'
+        ? React.createElement(ListHeaderComponent)
+        : ListHeaderComponent;
+    const footer =
+      typeof ListFooterComponent === 'function'
+        ? React.createElement(ListFooterComponent)
+        : ListFooterComponent;
+    const items = data.map((item, index) => {
+      const key = keyExtractor ? keyExtractor(item, index) : String(index);
+      return React.createElement(
+        React.Fragment,
+        {key},
+        renderItem ? renderItem({item, index}) : null,
+      );
+    });
+
+    return React.createElement(ReactNative.View, null, header, items, footer);
+  };
+
+  return {
+    __esModule: true,
+    default: {
+      FlatList: MockFlatList,
+      Image: ReactNative.Image,
+      View: ReactNative.View,
+    },
+    Easing: {
+      ease: jest.fn(),
+      out: jest.fn((easing) => easing),
+    },
+    Extrapolation: {
+      CLAMP: 'clamp',
+    },
+    interpolate: jest.fn(() => 1),
+    useAnimatedScrollHandler: jest.fn((handlers) => handlers),
+    useAnimatedStyle: jest.fn(() => ({})),
+    useSharedValue: jest.fn((value) => ({value})),
+    withTiming: jest.fn((value) => value),
+  };
+});
+
+jest.mock('react-native-linear-gradient', () => {
+  const ReactNative = require('react-native');
+  return ReactNative.View;
+});
+
+jest.mock('@react-native-community/blur', () => {
+  const ReactNative = require('react-native');
+  return {
+    BlurView: ReactNative.View,
+  };
+});
+
 jest.mock('@react-native-firebase/auth', () => {
+  const currentUser = {
+    updateProfile: jest.fn(() => Promise.resolve()),
+  };
+
   const authInstance = {
+    currentUser,
     onAuthStateChanged: callback => {
       callback(null);
       return jest.fn();

@@ -24,7 +24,7 @@ const callBackendAuth = async (
   path: string,
   token: string,
   method: 'GET' | 'POST' | 'PUT',
-  body?: Record<string, string>,
+  body?: Record<string, string | undefined>,
 ): Promise<BackendUser> => {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -49,6 +49,11 @@ export const syncUserWithBackend = (token: string) =>
 
 export const getBackendUserProfile = (token: string) =>
   callBackendAuth('/auth/me', token, 'GET');
+
+export const syncUserWithBackendAndProfile = (
+  token: string,
+  body: {displayName?: string; fcmToken?: string},
+) => callBackendAuth('/auth/sync', token, 'POST', body);
 
 export const syncUserWithBackendAndFcmToken = (token: string, fcmToken: string) =>
   callBackendAuth('/auth/sync', token, 'POST', {fcmToken});

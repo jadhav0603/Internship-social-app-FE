@@ -1,15 +1,13 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
-import {SafeAreaProvider} from 'react-native-safe-area-context';
-import AuthHomeScreen from './src/screens/AuthHomeScreen';
-import SignInScreen from './src/screens/SignInScreen';
-import SignUpScreen from './src/screens/SignUpScreen';
-import Search from './src/screens/search/Search';
+import {RootNavigator} from './src/navigation/RootNavigator';
+import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
+import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
-  type BackendUser,
   syncUserWithBackend,
   syncUserWithBackendAndFcmToken,
+  syncUserWithBackendAndProfile,
   updateBackendFcmToken,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
@@ -21,31 +19,26 @@ import {
   signOutUser,
   signUpWithEmail,
 } from './src/services/firebaseAuth';
-import {colors} from './src/theme';
+import { Colors } from './src/theme';
 
 const App = () => {
   const [booting, setBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
-  const [userView, setUserView] = useState<'home' | 'search'>('home');
-  const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const [backendUser, setBackendUser] = useState<BackendUser | null>(null);
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
 
-  const syncCurrentUserToBackend = async (nextUser: FirebaseAuthTypes.User | null) => {
+  const syncCurrentUserToBackend = useCallback(async (nextUser: FirebaseAuthTypes.User | null) => {
     if (!nextUser) {
-      setBackendUser(null);
       return null;
     }
 
-    const token = await nextUser.getIdToken(true);
-    const syncedUser = fcmToken
-      ? await syncUserWithBackendAndFcmToken(token, fcmToken)
-      : await syncUserWithBackend(token);
+      const token = await nextUser.getIdToken(true);
+      const syncedUser = fcmToken
+        ? await syncUserWithBackendAndFcmToken(token, fcmToken)
+        : await syncUserWithBackend(token);
 
-    setBackendUser(syncedUser);
     return syncedUser;
-  };
+  }, [fcmToken]);
 
   useEffect(() => {
     configureGoogleSignIn();
@@ -72,14 +65,8 @@ const App = () => {
         if (active) {
           setFcmToken(token);
         }
-      } catch (error) {
-        if (active) {
-          setAuthNotice(
-            error instanceof Error
-              ? error.message
-              : 'Failed to prepare notifications for this device.',
-          );
-        }
+      } catch {
+        // Notification setup is best effort and should not block auth.
       }
     };
 
@@ -99,26 +86,14 @@ const App = () => {
 
     const syncAuthenticatedUser = async () => {
       if (!user) {
-        setBackendUser(null);
         setBooting(false);
         return;
       }
 
       try {
-        const syncedUser = await syncCurrentUserToBackend(user);
-        if (cancelled) {
-          return;
-        }
-
-        setBackendUser(syncedUser);
-      } catch (error) {
-        if (!cancelled) {
-          setAuthNotice(
-            error instanceof Error
-              ? error.message
-              : 'Signed in, but failed to sync your account with the backend.',
-          );
-        }
+        await syncCurrentUserToBackend(user);
+      } catch {
+        // Keep the user in the app even if backend sync is temporarily unavailable.
       } finally {
         if (!cancelled) {
           setBooting(false);
@@ -131,12 +106,11 @@ const App = () => {
     return () => {
       cancelled = true;
     };
-  }, [fcmToken, user]);
+  }, [syncCurrentUserToBackend, user]);
 
-  const handleEmailSignUp = async (email: string, password: string) => {
-    await signUpWithEmail(email, password);
+  const handleEmailSignUp = async (name: string, email: string, password: string) => {
+    await signUpWithEmail(name, email, password);
     await syncCurrentUserToBackend(auth().currentUser);
-    setAuthNotice('Account created successfully.');
   };
 
   const handleEmailSignIn = async (email: string, password: string) => {
@@ -156,13 +130,12 @@ const App = () => {
       try {
         const token = await currentUser.getIdToken();
         await updateBackendFcmToken(token, '');
-      } catch (_error) {
+      } catch {
         // Best effort cleanup so stale tokens are less likely to remain attached.
       }
     }
 
     await signOutUser();
-    setAuthNotice(null);
   };
 
   let content;
@@ -170,25 +143,17 @@ const App = () => {
   if (booting) {
     content = (
       <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color={colors.accent} />
+        <ActivityIndicator size="large" color={Colors.accent.purple} />
       </View>
     );
-  } else if (user) {
-    content =
-      userView === 'search' ? (
-        <Search onGoBack={() => setUserView('home')} />
-      ) : (
-        <AuthHomeScreen
-          backendUser={backendUser}
-          user={user}
-          onSignOut={handleSignOut}
-          successMessage={authNotice}
-          onDismissSuccessMessage={() => setAuthNotice(null)}
-          onOpenSearch={() => setUserView('search')}
-        />
-      );
-  } else if (activeScreen === 'signUp') {
-    content = (
+  }
+
+  if (user) {
+    return <RootNavigator onSignOut={handleSignOut} />;
+  }
+
+  if (activeScreen === 'signUp') {
+    return (
       <SignUpScreen
         onEmailSignUp={handleEmailSignUp}
         onGoogleSignUp={handleGoogleAuth}
@@ -214,7 +179,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.background,
+    backgroundColor: Colors.bg.primary,
   },
 });
 
