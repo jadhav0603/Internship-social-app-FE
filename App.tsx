@@ -1,13 +1,14 @@
-import React, {useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
-import AuthHomeScreen from './src/screens/AuthHomeScreen';
-import SignInScreen from './src/screens/SignInScreen';
-import SignUpScreen from './src/screens/SignUpScreen';
+import AuthHomeScreen from './src/screens/Auth_Screens/AuthHomeScreen';
+import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
+import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
   type BackendUser,
   syncUserWithBackend,
   syncUserWithBackendAndFcmToken,
+  syncUserWithBackendAndProfile,
   updateBackendFcmToken,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
@@ -29,20 +30,23 @@ const App = () => {
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
 
-  const syncCurrentUserToBackend = async (nextUser: FirebaseAuthTypes.User | null) => {
-    if (!nextUser) {
-      setBackendUser(null);
-      return null;
-    }
+  const syncCurrentUserToBackend = useCallback(
+    async (nextUser: FirebaseAuthTypes.User | null) => {
+      if (!nextUser) {
+        setBackendUser(null);
+        return null;
+      }
 
-    const token = await nextUser.getIdToken(true);
-    const syncedUser = fcmToken
-      ? await syncUserWithBackendAndFcmToken(token, fcmToken)
-      : await syncUserWithBackend(token);
+      const token = await nextUser.getIdToken(true);
+      const syncedUser = fcmToken
+        ? await syncUserWithBackendAndFcmToken(token, fcmToken)
+        : await syncUserWithBackend(token);
 
-    setBackendUser(syncedUser);
-    return syncedUser;
-  };
+      setBackendUser(syncedUser);
+      return syncedUser;
+    },
+    [fcmToken],
+  );
 
   useEffect(() => {
     configureGoogleSignIn();
@@ -122,11 +126,23 @@ const App = () => {
     return () => {
       cancelled = true;
     };
-  }, [fcmToken, user]);
+  }, [fcmToken, syncCurrentUserToBackend, user]);
 
-  const handleEmailSignUp = async (email: string, password: string) => {
-    await signUpWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+  const handleEmailSignUp = async (displayName: string, email: string, password: string) => {
+    await signUpWithEmail(email, password, displayName);
+
+    const currentUser = auth().currentUser;
+    if (currentUser) {
+      const token = await currentUser.getIdToken(true);
+      const syncedUser = await syncUserWithBackendAndProfile(token, {
+        displayName: displayName.trim(),
+        fcmToken: fcmToken || undefined,
+      });
+      setBackendUser(syncedUser);
+    } else {
+      await syncCurrentUserToBackend(currentUser);
+    }
+
     setAuthNotice('Account created successfully.');
   };
 
@@ -147,7 +163,7 @@ const App = () => {
       try {
         const token = await currentUser.getIdToken();
         await updateBackendFcmToken(token, '');
-      } catch (_error) {
+      } catch {
         // Best effort cleanup so stale tokens are less likely to remain attached.
       }
     }
