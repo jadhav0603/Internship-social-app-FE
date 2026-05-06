@@ -54,14 +54,14 @@ const PostCardSkeleton = () => (
   <View style={styles.card}>
     <View style={styles.cardHeader}>
       <Shimmer width={42} height={42} radius={21} />
-      <View style={{ marginLeft: 10, gap: 6 }}>
+      <View style={styles.cardHeaderText}>
         <Shimmer width={120} height={10} radius={5} />
         <Shimmer width={80}  height={8}  radius={4} />
       </View>
     </View>
     <Shimmer width="100%" height={CARD_W} radius={12} />
     <View style={styles.cardActions}>
-      <View style={{ flexDirection: 'row', gap: 16 }}>
+      <View style={styles.cardActionGroup}>
         <Shimmer width={24} height={24} radius={12} />
         <Shimmer width={24} height={24} radius={12} />
         <Shimmer width={24} height={24} radius={12} />
@@ -105,8 +105,16 @@ const styles = StyleSheet.create({
     padding: 16, marginBottom: 14, gap: 12,
   },
   cardHeader:  { flexDirection: 'row', alignItems: 'center' },
+  cardHeaderText: {
+    marginLeft: 10,
+    gap: 6,
+  },
   cardActions: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', paddingTop: 4,
+  },
+  cardActionGroup: {
+    flexDirection: 'row',
+    gap: 16,
   },
 });

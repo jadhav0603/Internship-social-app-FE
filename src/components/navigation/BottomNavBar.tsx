@@ -4,11 +4,15 @@
 // ─────────────────────────────────────────────
 import React, { useCallback, useRef } from 'react';
 import {
-  View, TouchableOpacity, StyleSheet, Dimensions, Animated, Platform,
+  View, TouchableOpacity, StyleSheet, Dimensions, Animated,
 } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { BlurView } from '@react-native-community/blur';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import LinearGradient from 'react-native-linear-gradient';
 import { useFeedStore } from '../../store/feedStore';
+import { RootStackParamList } from '../../navigation/RootNavigator';
 import { Colors }      from '../../theme/colors';
 import { Gradients }   from '../../theme/gradients';
 import { NAV }         from '../../global/constants';
@@ -86,12 +90,6 @@ const TabButton: React.FC<TabButtonProps> = ({ active, onPress, children, isAdd 
   );
 };
 
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { RootStackParamList } from '../../navigation/RootNavigator';
-
-import { BlurView } from '@react-native-community/blur';
-
 // ── Main NavBar ────────────────────────────────
 export const BottomNavBar: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -110,7 +108,7 @@ export const BottomNavBar: React.FC = () => {
       <View style={styles.navBar}>
         {/* True Glass Blur */}
         <BlurView
-          style={StyleSheet.absoluteFillObject}
+          style={StyleSheet.absoluteFill}
           blurType="dark"
           blurAmount={25}
           reducedTransparencyFallbackColor="#12121A"
@@ -119,7 +117,7 @@ export const BottomNavBar: React.FC = () => {
         {/* Glossy overlay */}
         <LinearGradient
           colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.01)']}
-          style={[StyleSheet.absoluteFillObject, { borderRadius: 34 }]}
+          style={styles.navGloss}
         />
 
         {/* Home */}
@@ -174,6 +172,10 @@ const styles = StyleSheet.create({
     shadowColor: '#000', shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.50, shadowRadius: 24, elevation: 20,
     paddingHorizontal: 8,
+  },
+  navGloss: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 34,
   },
   tabBtn: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' },
   tabInner: { alignItems: 'center', justifyContent: 'center', gap: 4 },

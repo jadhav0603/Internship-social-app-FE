@@ -3,10 +3,8 @@
 // ─────────────────────────────────────────────
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import { Colors }    from '../../theme/colors';
 import { Fonts }     from '../../theme/fonts';
-import { Gradients } from '../../theme/gradients';
 
 interface PlaceholderProps {
   title:  string;

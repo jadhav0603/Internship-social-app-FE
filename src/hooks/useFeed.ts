@@ -4,12 +4,11 @@
 import { useCallback } from 'react';
 import { useFeedStore } from '../store/feedStore';
 import { feedApi }      from '../api/feedApi';
-import { MOCK_POSTS }   from '../data/mockData';
 
 export function useFeed() {
   const {
     posts, isLoading, isRefreshing, hasMore, page,
-    setPosts, appendPosts, setLoading, setRefreshing, setHasMore, resetFeed,
+    setPosts, appendPosts, setLoading, setRefreshing, setHasMore,
     toggleLike, toggleBookmark,
   } = useFeedStore();
 

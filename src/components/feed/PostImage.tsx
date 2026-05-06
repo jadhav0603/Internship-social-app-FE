@@ -25,7 +25,7 @@ export const PostImage: React.FC<PostImageProps> = ({ uri, aspectRatio = 1 }) =>
     <View style={[styles.wrapper, { height: imageHeight }]}>
       <Image
         source={{ uri }}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         resizeMode="cover"
         onLoad={() => setLoading(false)}
       />
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   },
 
   loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems:     'center',
     justifyContent: 'center',
     backgroundColor: Colors.bg.tertiary,

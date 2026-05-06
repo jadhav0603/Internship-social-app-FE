@@ -30,7 +30,7 @@ export const feedApi = {
       return data.data;
     } catch {
       // Return mock data when API is unavailable
-      await new Promise((r) => setTimeout(r, 600)); // simulate latency
+      await new Promise<void>((resolve) => setTimeout(resolve, 600)); // simulate latency
       const start = (page - 1) * POSTS_PER_PAGE;
       return MOCK_POSTS.slice(start, start + POSTS_PER_PAGE);
     }
@@ -41,7 +41,7 @@ export const feedApi = {
       const { data } = await apiClient.get('/stories');
       return data.data;
     } catch {
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise<void>((resolve) => setTimeout(resolve, 300));
       return MOCK_STORIES;
     }
   },

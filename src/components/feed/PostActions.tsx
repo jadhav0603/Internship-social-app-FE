@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────
 import React, { useCallback, useRef } from 'react';
 import { View, TouchableOpacity, StyleSheet, Animated } from 'react-native';
-import Svg, { Path, Circle } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 import { Colors } from '../../theme/colors';
 
 // ── SVG Icons ──────────────────────────────────

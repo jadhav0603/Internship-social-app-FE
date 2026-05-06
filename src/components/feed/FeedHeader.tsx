@@ -2,7 +2,8 @@
 //  FeedHeader — "Community" title + icon buttons
 // ─────────────────────────────────────────────
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { BlurView } from '@react-native-community/blur';
 import Svg, { Path } from 'react-native-svg';
 import { Colors }  from '../../theme/colors';
 import { Fonts }   from '../../theme/fonts';
@@ -40,12 +41,14 @@ const SendIcon = () => (
   </Svg>
 );
 
-import { BlurView } from '@react-native-community/blur';
+type FeedHeaderProps = {
+  onHeartPress?: () => void;
+};
 
-export const FeedHeader: React.FC = () => (
+export const FeedHeader: React.FC<FeedHeaderProps> = ({onHeartPress}) => (
   <View style={styles.container}>
     <BlurView
-      style={StyleSheet.absoluteFillObject}
+      style={StyleSheet.absoluteFill}
       blurType="dark"
       blurAmount={15}
       reducedTransparencyFallbackColor="#0D0D0F"
@@ -55,7 +58,11 @@ export const FeedHeader: React.FC = () => (
 
     {/* Icon buttons */}
     <View style={styles.actions}>
-      <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7} hitSlop={6}>
+      <TouchableOpacity
+        style={styles.iconBtn}
+        activeOpacity={0.7}
+        hitSlop={6}
+        onPress={onHeartPress}>
         <HeartOutlineIcon />
       </TouchableOpacity>
       <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7} hitSlop={6}>

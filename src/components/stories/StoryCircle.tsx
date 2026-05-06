@@ -47,7 +47,7 @@ export const StoryCircle: React.FC<StoryCircleProps> = ({ story, onPress }) => {
       >
         {/* ── Avatar Image directly ── */}
         <View>
-          <View style={[styles.avatarContainer, isOwn && { borderWidth: 0 }]}>
+          <View style={[styles.avatarContainer, isOwn && styles.avatarContainerOwn]}>
             <Image source={{ uri: story.user.avatarUrl }} style={styles.avatar} />
           </View>
           
@@ -70,10 +70,6 @@ export const StoryCircle: React.FC<StoryCircleProps> = ({ story, onPress }) => {
   );
 };
 
-const RING_SIZE   = 72;
-const AVATAR_SIZE = 62;
-const INNER_OFF   = (RING_SIZE - AVATAR_SIZE) / 2;
-
 const styles = StyleSheet.create({
   wrapper:   { alignItems: 'center', width: 80 },
   touchable: { alignItems: 'center', gap: 6 },
@@ -86,6 +82,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg.tertiary,
     borderWidth: 2.5,
     borderColor: 'rgba(239, 234, 234, 1)',
+  },
+  avatarContainerOwn: {
+    borderWidth: 0,
   },
   avatar: { flex: 1, width: undefined, height: undefined },
 

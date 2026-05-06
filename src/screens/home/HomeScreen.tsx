@@ -1,25 +1,25 @@
 // ─────────────────────────────────────────────
 //  HomeScreen — Main feed screen
 // ─────────────────────────────────────────────
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
-  FlatList,
   StyleSheet,
   StatusBar,
   RefreshControl,
   ActivityIndicator,
   ListRenderItem,
+  Pressable,
+  Text,
 } from 'react-native';
 import Animated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
-import LinearGradient from 'react-native-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Post }          from '../../types';
 import { useFeed }       from '../../hooks/useFeed';
 import { useFeedStore }  from '../../store/feedStore';
 import { MOCK_STORIES }  from '../../data/mockData';
-import { NAV, HEADER }   from '../../global/constants';
+import { NAV }           from '../../global/constants';
 
 import { FeedHeader }    from '../../components/feed/FeedHeader';
 import { StoriesRow }    from '../../components/stories/StoriesRow';
@@ -29,12 +29,39 @@ import { FeedSkeleton }  from '../../components/loaders/SkeletonLoader';
 import { DynamicBackground } from '../../components/feed/DynamicBackground';
 
 import { Colors }        from '../../theme/colors';
-import { Gradients }     from '../../theme/gradients';
 
 // ── List header: Header + Stories ───────────────
-const ListHeaderComponent = ({ topInset }: { topInset: number }) => (
+type ListHeaderComponentProps = {
+  onHeartPress: () => void;
+  onSignOut: () => void;
+  showSignOut: boolean;
+  signingOut: boolean;
+  topInset: number;
+};
+
+const ListHeaderComponent = ({
+  onHeartPress,
+  onSignOut,
+  showSignOut,
+  signingOut,
+  topInset,
+}: ListHeaderComponentProps) => (
   <View style={[styles.listHeader, { paddingTop: topInset }]}>
-    <FeedHeader />
+    <FeedHeader onHeartPress={onHeartPress} />
+    {showSignOut ? (
+      <View style={styles.signOutWrap}>
+        <Pressable
+          style={[styles.signOutButton, signingOut && styles.signOutButtonDisabled]}
+          onPress={onSignOut}
+          disabled={signingOut}>
+          {signingOut ? (
+            <ActivityIndicator color={Colors.text.primary} size="small" />
+          ) : (
+            <Text style={styles.signOutText}>Sign Out</Text>
+          )}
+        </Pressable>
+      </View>
+    ) : null}
     <StoriesRow stories={MOCK_STORIES} />
     {/* Subtle separator */}
     <View style={styles.separator} />
@@ -50,8 +77,14 @@ const ListFooterComponent: React.FC<{ loading: boolean }> = ({ loading }) =>
   ) : null;
 
 // ── Main HomeScreen ────────────────────────────
-export const HomeScreen: React.FC = () => {
+type HomeScreenProps = {
+  onSignOut: () => Promise<void>;
+};
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
   const insets = useSafeAreaInsets();
+  const [showSignOut, setShowSignOut] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const {
     posts, isLoading, isRefreshing,
     loadFeed, refreshFeed, loadMore,
@@ -107,6 +140,19 @@ export const HomeScreen: React.FC = () => {
     loadMore();
   }, [loadMore]);
 
+  const handleHeartPress = useCallback(() => {
+    setShowSignOut((visible) => !visible);
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    setSigningOut(true);
+    try {
+      await onSignOut();
+    } finally {
+      setSigningOut(false);
+    }
+  }, [onSignOut]);
+
   // ── Pull-to-refresh control ──────────────────
   const refreshControl = (
     <RefreshControl
@@ -133,7 +179,7 @@ export const HomeScreen: React.FC = () => {
       {/* ── Feed list ── */}
       {isLoading && posts.length === 0 ? (
         <View style={[styles.skeletonWrapper, { paddingTop: insets.top }]}>
-          <FeedHeader />
+          <FeedHeader onHeartPress={handleHeartPress} />
           <FeedSkeleton />
         </View>
       ) : (
@@ -141,7 +187,15 @@ export const HomeScreen: React.FC = () => {
           data={posts}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
-          ListHeaderComponent={<ListHeaderComponent topInset={insets.top} />}
+          ListHeaderComponent={
+            <ListHeaderComponent
+              onHeartPress={handleHeartPress}
+              onSignOut={handleSignOut}
+              showSignOut={showSignOut}
+              signingOut={signingOut}
+              topInset={insets.top}
+            />
+          }
           ListFooterComponent={<ListFooterComponent loading={isLoading && posts.length > 0} />}
           refreshControl={refreshControl}
           onEndReached={onEndReached}
@@ -153,7 +207,6 @@ export const HomeScreen: React.FC = () => {
           contentContainerStyle={[
             styles.listContent,
             {
-              paddingTop:    0,
               paddingBottom: bottomPad + insets.bottom,
             },
           ]}
@@ -180,14 +233,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0D0D0F', // Fallback for dynamic background
   },
 
-  headerWrapper: {
-    position: 'absolute',
-    top:      0,
-    left:     0,
-    right:    0,
-    zIndex:   100,
-  },
-
   skeletonWrapper: {
     flex: 1,
   },
@@ -198,6 +243,34 @@ const styles = StyleSheet.create({
 
   listHeader: {
     marginBottom: 6,
+  },
+
+  signOutWrap: {
+    alignItems: 'flex-end',
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+
+  signOutButton: {
+    minWidth: 104,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 18,
+    backgroundColor: Colors.accent.purple,
+    borderWidth: 1,
+    borderColor: Colors.accent.purpleLight,
+  },
+
+  signOutButtonDisabled: {
+    opacity: 0.7,
+  },
+
+  signOutText: {
+    color: Colors.text.primary,
+    fontSize: 14,
+    fontWeight: '700',
   },
 
   separator: {

@@ -20,13 +20,19 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-export const RootNavigator: React.FC = () => (
+type RootNavigatorProps = {
+  onSignOut: () => Promise<void>;
+};
+
+export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
   <NavigationContainer>
     <Stack.Navigator
       initialRouteName="Home"
       screenOptions={{ headerShown: false, animation: 'fade' }}
     >
-      <Stack.Screen name="Home"     component={HomeScreen}     />
+      <Stack.Screen name="Home">
+        {() => <HomeScreen onSignOut={onSignOut} />}
+      </Stack.Screen>
       <Stack.Screen name="Search"   component={SearchScreen}   />
       <Stack.Screen name="Profile"  component={ProfileScreen}  />
       <Stack.Screen name="Reels"    component={ReelsScreen}    />

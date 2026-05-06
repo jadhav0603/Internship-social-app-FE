@@ -11,6 +11,8 @@ interface StoriesRowProps {
   stories: Story[];
 }
 
+const ItemSeparator = () => <View style={styles.separator} />;
+
 export const StoriesRow: React.FC<StoriesRowProps> = ({ stories }) => {
   const renderItem: ListRenderItem<Story> = useCallback(
     ({ item }) => (
@@ -33,7 +35,7 @@ export const StoriesRow: React.FC<StoriesRowProps> = ({ stories }) => {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.content}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
+        ItemSeparatorComponent={ItemSeparator}
         // Performance
         removeClippedSubviews
         maxToRenderPerBatch={6}

@@ -28,7 +28,7 @@ interface FeedStore {
   setActivePostUrl: (url: string | null) => void;
 }
 
-export const useFeedStore = create<FeedStore>((set, get) => ({
+export const useFeedStore = create<FeedStore>((set) => ({
   posts:        MOCK_POSTS,
   isLoading:    false,
   isRefreshing: false,

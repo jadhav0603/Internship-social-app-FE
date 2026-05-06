@@ -29,7 +29,7 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = ({ post, index, scrollY, onLike, onBookmark }) => {
+export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBookmark }) => {
   const [layout, setLayout] = useState({ y: 0, height: 500 });
 
   const handleLike     = useCallback(() => onLike(post.id),     [onLike,     post.id]);
