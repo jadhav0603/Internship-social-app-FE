@@ -1,9 +1,30 @@
-# OSX
-#
+# ===========================================
+# OS FILES (macOS / Windows)
+# ===========================================
 .DS_Store
+Thumbs.db
 
-# Xcode
-#
+# ===========================================
+# ENVIRONMENT VARIABLES
+# ===========================================
+.env
+.env.local
+.env.*.local
+
+# ===========================================
+# SECURITY / SECRETS
+# ===========================================
+*.key
+*.keystore
+*.jks
+*.p8
+*.pem
+*.cert
+*.crt
+
+# ===========================================
+# XCODE (iOS)
+# ===========================================
 build/
 *.pbxuser
 !default.pbxuser
@@ -13,63 +34,84 @@ build/
 !default.mode2v3
 *.perspectivev3
 !default.perspectivev3
-xcuserdata
+xcuserdata/
 *.xccheckout
 *.moved-aside
-DerivedData
+DerivedData/
 *.hmap
 *.ipa
 *.xcuserstate
 **/.xcode.env.local
 
-# Android/IntelliJ
-#
-build/
-.idea
-.gradle
-local.properties
+# ===========================================
+# ANDROID (Gradle / IntelliJ)
+# ===========================================
+android/.gradle/
+android/build/
 *.iml
+.idea/
+local.properties
 *.hprof
 .cxx/
-*.keystore
-!debug.keystore
-.kotlin/
 
-# node.js
-#
+# ===========================================
+# NODE / JAVASCRIPT
+# ===========================================
 node_modules/
-npm-debug.log
-yarn-error.log
+npm-debug.log*
+yarn-error.log*
+package-lock.json
+pnpm-lock.yaml
 
-# fastlane
-#
-# It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the
-# screenshots whenever they are needed.
-# For more information about the recommended setup visit:
-# https://docs.fastlane.tools/best-practices/source-control/
+# Metro cache
+.metro-cache/
+.metro-health-check*
 
+# ===========================================
+# FASTLANE
+# ===========================================
 **/fastlane/report.xml
 **/fastlane/Preview.html
 **/fastlane/screenshots
 **/fastlane/test_output
 
-# Bundle artifact
+# ===========================================
+# BUNDLE FILES
+# ===========================================
 *.jsbundle
 
-# Ruby / CocoaPods
+# ===========================================
+# RUBY / COCOAPODS
+# ===========================================
 **/Pods/
-/vendor/bundle/
+vendor/bundle/
 
-# Temporary files created by Metro to check the health of the file watcher
-.metro-health-check*
+# ===========================================
+# TESTING
+# ===========================================
+coverage/
+jest-cache/
+jest-temp/
 
-# testing
-/coverage
-
-# Yarn
+# ===========================================
+# YARN
+# ===========================================
 .yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# ===========================================
+# LOG FILES
+# ===========================================
+error_log.txt
+log.txt
+*.log
+
+# ===========================================
+# MISC
+# ===========================================
+*.orig
+*.lock
