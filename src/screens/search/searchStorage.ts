@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {
-  fallbackRecentSearches,
   SEARCH_MAX_RECENTS,
   SEARCH_RECENTS_STORAGE_KEY,
 } from './data';
@@ -20,27 +19,44 @@ const buildRecentSearches = (query: string, current: string[]) => {
   return [normalizedQuery, ...deduped].slice(0, SEARCH_MAX_RECENTS);
 };
 
+const sanitizeRecentSearches = (value: unknown) => {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+
+  return value
+    .filter((item): item is string => typeof item === 'string')
+    .map(item => normalizeSearchQuery(item))
+    .filter(item => {
+      if (!item) {
+        return false;
+      }
+
+      const key = normalizeSearchKey(item);
+      if (seen.has(key)) {
+        return false;
+      }
+
+      seen.add(key);
+      return true;
+    })
+    .slice(0, SEARCH_MAX_RECENTS);
+};
+
 export const loadRecentSearches = async () => {
   try {
     const storedValue = await AsyncStorage.getItem(SEARCH_RECENTS_STORAGE_KEY);
 
     if (!storedValue) {
-      return fallbackRecentSearches;
+      return [];
     }
 
     const parsedValue = JSON.parse(storedValue) as unknown;
-    if (!Array.isArray(parsedValue)) {
-      return fallbackRecentSearches;
-    }
-
-    const sanitizedSearches = parsedValue
-      .filter((item): item is string => typeof item === 'string')
-      .map(item => normalizeSearchQuery(item))
-      .filter(Boolean);
-
-    return sanitizedSearches.length > 0 ? sanitizedSearches.slice(0, SEARCH_MAX_RECENTS) : [];
+    return sanitizeRecentSearches(parsedValue);
   } catch {
-    return fallbackRecentSearches;
+    return [];
   }
 };
 

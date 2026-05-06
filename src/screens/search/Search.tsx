@@ -210,7 +210,6 @@ const Search = ({onGoBack}: SearchProps) => {
         data={listData}
         decelerationRate="fast"
         drawDistance={320}
-        estimatedItemSize={260}
         getItemType={getItemType}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"

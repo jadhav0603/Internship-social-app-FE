@@ -10,7 +10,6 @@ import {Keyboard} from 'react-native';
 
 import {searchContent} from '../../services/search';
 import {
-  fallbackRecentSearches,
   SEARCH_DEBOUNCE_MS,
   SEARCH_PAGE_LIMIT,
   SearchTabKey,
@@ -47,7 +46,7 @@ export const useSearchController = () => {
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState<string | null>(null);
-  const [recentSearches, setRecentSearches] = useState<string[]>(fallbackRecentSearches);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [results, setResults] = useState(createEmptySearchResults);
   const [pagination, setPagination] = useState(() =>
     createInitialPagination(SEARCH_PAGE_LIMIT),
@@ -56,7 +55,7 @@ export const useSearchController = () => {
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const lastRequestSignatureRef = useRef('');
-  const recentSearchesRef = useRef(fallbackRecentSearches);
+  const recentSearchesRef = useRef<string[]>([]);
   const executeSearchRef = useRef<((options: ExecuteSearchOptions) => Promise<void>) | null>(
     null,
   );
@@ -102,6 +101,18 @@ export const useSearchController = () => {
     setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
   }, []);
 
+  const persistRecentSearch = useCallback(async (value: string) => {
+    const nextSearches = await saveRecentSearch(value, recentSearchesRef.current);
+
+    recentSearchesRef.current = nextSearches;
+
+    if (!isMountedRef.current) {
+      return;
+    }
+
+    setRecentSearches(nextSearches);
+  }, []);
+
   const executeSearch = useCallback(
     async ({
       ignoreDuplicate = false,
@@ -124,6 +135,10 @@ export const useSearchController = () => {
 
       lastRequestSignatureRef.current = requestSignature;
       const requestId = ++requestIdRef.current;
+
+      if (persistRecent) {
+        await persistRecentSearch(normalizedValue);
+      }
 
       if (page === 1) {
         setLoading(true);
@@ -153,19 +168,6 @@ export const useSearchController = () => {
             : mergeSearchResults(currentResults, response.results),
         );
         setPagination(response.pagination);
-
-        if (persistRecent) {
-          const nextSearches = await saveRecentSearch(
-            normalizedValue,
-            recentSearchesRef.current,
-          );
-
-          if (!isMountedRef.current || requestId !== requestIdRef.current) {
-            return;
-          }
-
-          setRecentSearches(nextSearches);
-        }
       } catch (searchError) {
         if (!isMountedRef.current || requestId !== requestIdRef.current) {
           return;
@@ -188,7 +190,7 @@ export const useSearchController = () => {
         setLoadingMore(false);
       }
     },
-    [resetSearchState],
+    [persistRecentSearch, resetSearchState],
   );
 
   useEffect(() => {

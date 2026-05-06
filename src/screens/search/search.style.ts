@@ -1,5 +1,6 @@
 import {StyleSheet} from 'react-native';
 
+import {NAV} from '../../global/constants';
 import {colors, spacing} from '../../theme';
 
 const styles = StyleSheet.create({
@@ -18,7 +19,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   listContent: {
-    paddingBottom: spacing.md,
+    paddingBottom: NAV.height + NAV.bottomOffset + spacing.lg,
   },
   footerCard: {
     marginHorizontal: spacing.md,

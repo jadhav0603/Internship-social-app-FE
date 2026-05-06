@@ -1,13 +1,13 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
   syncUserWithBackend,
   syncUserWithBackendAndFcmToken,
-  syncUserWithBackendAndProfile,
   updateBackendFcmToken,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
@@ -49,12 +49,6 @@ const App = () => {
 
     return unsubscribe;
   }, []);
-
-  useEffect(() => {
-    if (user) {
-      setUserView('home');
-    }
-  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -141,10 +135,12 @@ const App = () => {
   let content;
 
   if (booting) {
-    content = (
+    return (
+      <SafeAreaProvider>
       <View style={styles.loadingScreen}>
         <ActivityIndicator size="large" color={Colors.accent.purple} />
       </View>
+      </SafeAreaProvider>
     );
   }
 
