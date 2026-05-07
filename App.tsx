@@ -1,6 +1,6 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, AppState, StyleSheet, View} from 'react-native';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -22,13 +22,33 @@ import {
   signInWithGoogle,
   signOutUser,
 } from './src/services/firebaseAuth';
-import {Colors} from './src/theme';
+import { Colors } from './src/theme';
+import {ThemeProvider} from './src/context/ThemeContext';
+import {useAppUsageStore} from './src/store/appUsageStore';
+import {
+  fetchTimeManagementFromBackend,
+  syncTimeUsageSnapshotToBackend,
+  syncTimeUsageSessionToBackend,
+} from './src/services/timeManagementBackend';
+import {
+  appendPendingUsageSegment,
+  loadPendingUsageSegments,
+  loadPersistedUsageByDaySeconds,
+  migrateLegacyUsageIntoCurrentScope,
+  savePendingUsageSegments,
+  savePersistedUsageByDaySeconds,
+  setUsagePersistenceScope,
+} from './src/services/appUsagePersistence';
 
 const App = () => {
   const [booting, setBooting] = useState(true);
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
+  const beginActiveSession = useAppUsageStore(state => state.beginActiveSession);
+  const setUsageByDaySeconds = useAppUsageStore(state => state.setUsageByDaySeconds);
+  const usageSyncInFlightRef = useRef(false);
+  const lastUsageScopeUidRef = useRef<string | null>(null);
 
   const syncCurrentUserToBackend = useCallback(async (nextUser: FirebaseAuthTypes.User | null) => {
     if (!nextUser) {
@@ -47,11 +67,158 @@ const App = () => {
     configureGoogleSignIn();
 
     const unsubscribe = auth().onAuthStateChanged(nextUser => {
-      setUser(nextUser);
+      const applyAuthState = async () => {
+        const nextUid = nextUser?.uid ?? null;
+        if (lastUsageScopeUidRef.current !== nextUid) {
+          lastUsageScopeUidRef.current = nextUid;
+          setUsagePersistenceScope(nextUid);
+          if (nextUid) {
+            await migrateLegacyUsageIntoCurrentScope();
+          }
+          useAppUsageStore.setState({usageByDaySeconds: {}, activeSessionStartMs: null});
+          if (nextUser && AppState.currentState === 'active') {
+            useAppUsageStore.getState().beginActiveSession();
+          }
+        }
+
+        setUser(nextUser);
+      };
+
+      void applyAuthState();
     });
 
     return unsubscribe;
   }, []);
+
+  const syncUsageSnapshotBestEffort = useCallback(async () => {
+    if (!auth().currentUser) {
+      return;
+    }
+
+    const usageByDaySeconds = useAppUsageStore
+      .getState()
+      .getUsageByDayWithLiveSession(Date.now());
+
+    if (Object.keys(usageByDaySeconds).length === 0) {
+      return;
+    }
+
+    try {
+      const data = await syncTimeUsageSnapshotToBackend(usageByDaySeconds);
+      if (data.usageByDaySeconds) {
+        useAppUsageStore.getState().setUsageByDaySeconds(data.usageByDaySeconds);
+        await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
+      }
+    } catch {
+      // Best effort snapshot sync.
+    }
+  }, []);
+
+  const syncPendingUsageSessions = useCallback(async () => {
+    if (usageSyncInFlightRef.current || !auth().currentUser) {
+      return;
+    }
+
+    usageSyncInFlightRef.current = true;
+
+    try {
+      let pendingSegments = await loadPendingUsageSegments();
+      if (pendingSegments.length === 0) {
+        return;
+      }
+
+      const remainingSegments: typeof pendingSegments = [];
+
+      for (let index = 0; index < pendingSegments.length; index += 1) {
+        const segment = pendingSegments[index];
+
+        try {
+          const data = await syncTimeUsageSessionToBackend(segment.startedAtMs, segment.endedAtMs);
+          if (data.usageByDaySeconds) {
+            useAppUsageStore.getState().setUsageByDaySeconds(data.usageByDaySeconds);
+            await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
+          }
+        } catch {
+          remainingSegments.push(...pendingSegments.slice(index));
+          await syncUsageSnapshotBestEffort();
+          break;
+        }
+      }
+
+      await savePendingUsageSegments(remainingSegments);
+    } finally {
+      usageSyncInFlightRef.current = false;
+    }
+  }, [syncUsageSnapshotBestEffort]);
+
+  const flushActiveSessionToBackend = useCallback(async (resumeSession: boolean) => {
+    const segment = useAppUsageStore.getState().endActiveSession();
+    const currentUser = auth().currentUser;
+
+    if (!segment) {
+      if (resumeSession && AppState.currentState === 'active') {
+        useAppUsageStore.getState().beginActiveSession();
+      }
+      return;
+    }
+
+    await savePersistedUsageByDaySeconds(useAppUsageStore.getState().usageByDaySeconds);
+    await appendPendingUsageSegment(segment);
+
+    if (!currentUser) {
+      if (resumeSession && AppState.currentState === 'active') {
+        useAppUsageStore.getState().beginActiveSession();
+      }
+      return;
+    }
+
+    try {
+      await syncPendingUsageSessions();
+    } catch {
+      // Best effort sync; usage continues to accumulate locally.
+    } finally {
+      if (resumeSession && AppState.currentState === 'active') {
+        useAppUsageStore.getState().beginActiveSession();
+      }
+    }
+  }, [syncPendingUsageSessions]);
+
+  useEffect(() => {
+    let active = true;
+
+    const hydrateLocalUsage = async () => {
+      const persistedUsage = await loadPersistedUsageByDaySeconds();
+      if (active) {
+        setUsageByDaySeconds(persistedUsage);
+      }
+    };
+
+    void hydrateLocalUsage();
+
+    return () => {
+      active = false;
+    };
+  }, [setUsageByDaySeconds, user?.uid]);
+
+  useEffect(() => {
+    beginActiveSession();
+
+    const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        beginActiveSession();
+        return;
+      }
+
+      if (nextState === 'inactive' || nextState === 'background') {
+        void flushActiveSessionToBackend(false);
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      void flushActiveSessionToBackend(false);
+    };
+  }, [beginActiveSession, flushActiveSessionToBackend]);
 
   useEffect(() => {
     let active = true;
@@ -105,6 +272,59 @@ const App = () => {
     };
   }, [syncCurrentUserToBackend, user]);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateUsageFromBackend = async () => {
+      if (!user) {
+        return;
+      }
+
+      try {
+        const data = await fetchTimeManagementFromBackend();
+        if (!cancelled && data.usageByDaySeconds) {
+          setUsageByDaySeconds(data.usageByDaySeconds);
+          await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
+        }
+      } catch {
+        // Usage can still render from local memory if backend fetch fails.
+      }
+
+      try {
+        await syncPendingUsageSessions();
+      } catch {
+        // Best effort sync; pending segments remain queued locally.
+      }
+
+      await syncUsageSnapshotBestEffort();
+    };
+
+    void hydrateUsageFromBackend();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [setUsageByDaySeconds, syncPendingUsageSessions, syncUsageSnapshotBestEffort, user]);
+
+  useEffect(() => {
+    if (!user) {
+      return undefined;
+    }
+
+    const intervalId = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        void (async () => {
+          await flushActiveSessionToBackend(true);
+          await syncUsageSnapshotBestEffort();
+        })();
+      }
+    }, 60 * 1000);
+
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [flushActiveSessionToBackend, syncUsageSnapshotBestEffort, user]);
+
   const handleEmailSignUpStart = (name: string, email: string, password: string) =>
     startSignupOtp({
       displayName: name,
@@ -144,6 +364,9 @@ const App = () => {
   const handleSignOut = async () => {
     const currentUser = auth().currentUser;
 
+    // Capture any in-flight active usage before auth state changes.
+    await flushActiveSessionToBackend(false);
+
     if (currentUser) {
       try {
         const token = await currentUser.getIdToken();
@@ -165,7 +388,11 @@ const App = () => {
   }
 
   if (user) {
-    return <RootNavigator onSignOut={handleSignOut} />;
+    return (
+      <ThemeProvider>
+        <RootNavigator onSignOut={handleSignOut} />
+      </ThemeProvider>
+    );
   }
 
   if (activeScreen === 'signUp') {

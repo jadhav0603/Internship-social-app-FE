@@ -81,9 +81,9 @@ export const DynamicBackground: React.FC = () => {
       {/* Vignette Gradient Overlay */}
       <LinearGradient
         colors={[
-          'rgba(13,13,15,0.4)',  // Top (Header)
-          'rgba(13,13,15,0.6)',  // Middle
-          'rgba(13,13,15,0.9)',  // Bottom (Nav)
+          'rgba(13,13,15,0.4)',
+          'rgba(13,13,15,0.6)',
+          'rgba(13,13,15,0.9)',
         ]}
         style={StyleSheet.absoluteFill}
       />

@@ -1,20 +1,17 @@
-// ─────────────────────────────────────────────
-//  Placeholder Screen Factory
-// ─────────────────────────────────────────────
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Colors }    from '../../theme/colors';
-import { Fonts }     from '../../theme/fonts';
+import {StyleSheet, Text, View} from 'react-native';
+import {Colors} from '../../theme/colors';
+import {Fonts} from '../../theme/fonts';
+import {BottomNavBar} from '../navigation/BottomNavBar';
 
 interface PlaceholderProps {
-  title:  string;
+  title: string;
   emoji?: string;
 }
 
-import { BottomNavBar } from '../navigation/BottomNavBar';
-
 export const PlaceholderScreen: React.FC<PlaceholderProps> = ({
-  title, emoji = '🚧',
+  title,
+  emoji = '[!]',
 }) => (
   <View style={styles.root}>
     <View style={styles.content}>
@@ -37,7 +34,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 12,
   },
-  emoji: { fontSize: 52 },
+  emoji: {fontSize: 52},
   title: {
     color: Colors.text.primary,
     fontSize: Fonts.size.xl,
