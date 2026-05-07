@@ -1,5 +1,5 @@
 import {FlashList} from '@shopify/flash-list';
-import React, {useCallback, useMemo, useRef} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -31,6 +31,7 @@ type SearchListItem = {
 };
 
 const Search = ({onGoBack}: SearchProps) => {
+  const [isInputFocused, setIsInputFocused] = useState(false);
   const {
     activeTab,
     error,
@@ -195,8 +196,11 @@ const Search = ({onGoBack}: SearchProps) => {
           <SearchHeader
             onChangeQuery={handleQueryChange}
             onClearQuery={handleClear}
+            onFocus={() => setIsInputFocused(true)}
             onGoBack={onGoBack}
+            onBlur={() => setIsInputFocused(false)}
             onSearch={handleSearch}
+            isInputFocused={isInputFocused}
             query={query}
           />
         </Animated.View>

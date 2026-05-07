@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { colors, spacing } from '../../../theme';
+import { colors, Shadows, spacing } from '../../../theme';
 
 const styles = StyleSheet.create({
   wrapper: {
@@ -11,23 +11,58 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     backgroundColor: colors.background,
   },
-  iconButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 14,
+  backButton: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.cardBorder,
+    overflow: 'hidden',
+    ...Shadows.subtle,
   },
-  backGlyph: {
-    width: 11,
-    height: 11,
+  backButtonHalo: {
+    position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colors.inputFill,
+  },
+  backButtonInner: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.inputFill,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+  },
+  backArrowIcon: {
+    width: 16,
+    height: 16,
+  },
+  backArrowHead: {
+    position: 'absolute',
+    left: 1,
+    top: 3,
+    width: 8,
+    height: 8,
     borderLeftWidth: 2,
     borderBottomWidth: 2,
     borderColor: colors.textPrimary,
     transform: [{rotate: '45deg'}],
+  },
+  backArrowShaft: {
+    position: 'absolute',
+    left: 5,
+    top: 7,
+    width: 10,
+    height: 2,
+    borderRadius: 999,
+    backgroundColor: colors.textPrimary,
   },
   inputShell: {
     flex: 1,
@@ -37,10 +72,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.inputBorder,
     justifyContent: 'center',
-    paddingLeft: spacing.md,
+    paddingLeft: 44,
   },
   inputShellCondensed: {
     paddingRight: 46,
+  },
+  inputSearchGlyph: {
+    position: 'absolute',
+    left: spacing.md,
+    width: 16,
+    height: 16,
+  },
+  inputSearchCircle: {
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    borderWidth: 2,
+    borderColor: colors.textMuted,
+  },
+  inputSearchHandle: {
+    position: 'absolute',
+    right: 0,
+    bottom: 1,
+    width: 6,
+    height: 2,
+    borderRadius: 999,
+    backgroundColor: colors.textMuted,
+    transform: [{rotate: '45deg'}],
   },
   input: {
     color: colors.textPrimary,
@@ -69,26 +127,16 @@ const styles = StyleSheet.create({
   clearLineReverse: {
     transform: [{rotate: '-45deg'}],
   },
-  searchGlyph: {
-    width: 18,
-    height: 18,
-  },
-  searchCircle: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.textPrimary,
-  },
-  searchHandle: {
-    position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 7,
-    height: 2,
-    borderRadius: 999,
-    backgroundColor: colors.textPrimary,
-    transform: [{rotate: '45deg'}],
+  sendButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.buttonFill,
+    borderWidth: 1,
+    borderColor: colors.buttonBorder,
+    ...Shadows.glow,
   },
 });
 
