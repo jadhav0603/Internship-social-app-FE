@@ -3,7 +3,10 @@ import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
+  RefreshControl,
   Text,
   View,
 } from 'react-native';
@@ -17,12 +20,14 @@ import {
   SearchResultsContent,
   SearchSuggestionsContent,
 } from './components/SearchSections';
+import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
 
 import styles from './search.style';
 
 type SearchProps = {
   onGoBack: () => void;
+  onOpenRecentSearches: () => void;
 };
 
 type SearchListItem = {
@@ -30,7 +35,7 @@ type SearchListItem = {
   type: 'content' | 'default' | 'suggestions';
 };
 
-const Search = ({onGoBack}: SearchProps) => {
+const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const {
     activeTab,
@@ -38,6 +43,8 @@ const Search = ({onGoBack}: SearchProps) => {
     handleClear,
     handleLoadMore,
     handleQueryChange,
+    handleRefresh,
+    handleRemoveRecentSearch,
     handleRetry,
     handleRetryLoadMore,
     handleSearch,
@@ -52,6 +59,7 @@ const Search = ({onGoBack}: SearchProps) => {
     paginationError,
     query,
     recentSearches,
+    refreshing,
     results,
     suggestions,
     trendingSearches,
@@ -87,11 +95,10 @@ const Search = ({onGoBack}: SearchProps) => {
     extrapolate: 'clamp',
   });
 
-  const onScroll = useMemo(
-    () =>
-      Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {
-        useNativeDriver: true,
-      }),
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.setValue(event.nativeEvent.contentOffset.y);
+    },
     [scrollY],
   );
 
@@ -159,6 +166,8 @@ const Search = ({onGoBack}: SearchProps) => {
 
       return (
         <DefaultSearchContent
+          onOpenRecentSearches={onOpenRecentSearches}
+          onRemoveRecentSearch={handleRemoveRecentSearch}
           onSelectRecentSearch={handleSelectRecentSearch}
           onSelectTrendingSearch={handleSelectTrendingSearch}
           recentSearches={recentSearches}
@@ -169,12 +178,13 @@ const Search = ({onGoBack}: SearchProps) => {
     [
       activeTab,
       error,
+      handleRemoveRecentSearch,
       handleRetry,
       handleSelectRecentSearch,
       handleSelectSuggestion,
-      handleSelectTab,
       handleSelectTrendingSearch,
       loading,
+      onOpenRecentSearches,
       query,
       recentSearches,
       results,
@@ -222,6 +232,15 @@ const Search = ({onGoBack}: SearchProps) => {
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.35}
         onScroll={onScroll}
+        refreshControl={
+          <RefreshControl
+            colors={[colors.accentStrong]}
+            onRefresh={handleRefresh}
+            progressBackgroundColor={colors.background}
+            refreshing={refreshing}
+            tintColor={colors.accentStrong}
+          />
+        }
         renderItem={renderItem}
         removeClippedSubviews
         scrollEventThrottle={16}

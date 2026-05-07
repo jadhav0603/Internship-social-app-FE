@@ -14,9 +14,16 @@ export const SearchScreen = () => {
     navigation.goBack();
   }, [navigation]);
 
+  const handleOpenRecentSearches = useCallback(() => {
+    navigation.navigate('RecentSearches');
+  }, [navigation]);
+
   return (
     <View style={styles.root}>
-      <Search onGoBack={handleGoBack} />
+      <Search
+        onGoBack={handleGoBack}
+        onOpenRecentSearches={handleOpenRecentSearches}
+      />
       <BottomNavBar />
     </View>
   );

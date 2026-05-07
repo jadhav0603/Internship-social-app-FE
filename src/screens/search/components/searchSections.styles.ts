@@ -21,14 +21,52 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  seeAllButton: {
+    borderRadius: 999,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    backgroundColor: 'rgba(78, 205, 196, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(78, 205, 196, 0.22)',
+  },
+  seeAllText: {
+    color: colors.accentStrong,
+    fontSize: 12,
+    fontWeight: '700',
+  },
   highlightText: {
     color: colors.accentStrong,
     fontWeight: '800',
   },
+  recentList: {
+    gap: spacing.xs,
+  },
   recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  recentContentButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  recentContentStatic: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   recentIcon: {
     color: colors.textMuted,
@@ -37,8 +75,30 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   recentText: {
+    flex: 1,
     color: colors.textSecondary,
     fontSize: 15,
+  },
+  recentRemoveButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  recentRemoveLine: {
+    position: 'absolute',
+    width: 11,
+    height: 1.8,
+    borderRadius: 999,
+    backgroundColor: colors.textMuted,
+    transform: [{rotate: '45deg'}],
+  },
+  recentRemoveLineReverse: {
+    transform: [{rotate: '-45deg'}],
   },
   emptyRecentText: {
     color: colors.textMuted,

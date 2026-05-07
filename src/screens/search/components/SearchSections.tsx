@@ -8,6 +8,7 @@ import {
 } from '../data';
 import {getResultCountForTab} from '../search.utils';
 import {HighlightedText} from './HighlightedText';
+import {RecentSearchList} from './RecentSearchList';
 import {SearchFadeImage} from './SearchFadeImage';
 import styles from './searchSections.styles';
 
@@ -186,51 +187,54 @@ const ErrorStateCard = memo(
 );
 
 const DefaultSearchContentComponent = ({
+  onOpenRecentSearches,
+  onRemoveRecentSearch,
   onSelectRecentSearch,
   onSelectTrendingSearch,
   recentSearches,
   trendingSearches,
 }: {
+  onOpenRecentSearches: () => void;
+  onRemoveRecentSearch: (value: string) => void;
   onSelectRecentSearch: (value: string) => void;
   onSelectTrendingSearch: (value: string) => void;
   recentSearches: string[];
   trendingSearches: string[];
-}) => (
-  <View style={styles.container}>
-    <View style={styles.card}>
-      <SectionTitle title="Recent Searches" />
-      {recentSearches.length > 0 ? (
-        recentSearches.map(item => (
-          <Pressable
-            key={item}
-            onPress={() => onSelectRecentSearch(item)}
-            style={styles.recentRow}>
-            <Text style={styles.recentIcon}>o</Text>
-            <Text style={styles.recentText}>{item}</Text>
-          </Pressable>
-        ))
-      ) : (
-        <Text style={styles.emptyRecentText}>
-          Your latest searches will show up here.
-        </Text>
-      )}
-    </View>
+}) => {
+  const previewRecentSearches = recentSearches.slice(0, 9);
 
-    <View style={styles.card}>
-      <SectionTitle title="Trending Searches" />
-      <View style={styles.trendingWrap}>
-        {trendingSearches.map(item => (
-          <Pressable
-            key={item}
-            onPress={() => onSelectTrendingSearch(item)}
-            style={styles.trendingPill}>
-            <Text style={styles.trendingPillText}>{item}</Text>
+  return (
+    <View style={styles.container}>
+      <View style={styles.card}>
+        <View style={styles.sectionHeaderRow}>
+          <SectionTitle title="Recent Searches" />
+          <Pressable onPress={onOpenRecentSearches} style={styles.seeAllButton}>
+            <Text style={styles.seeAllText}>See All</Text>
           </Pressable>
-        ))}
+        </View>
+        <RecentSearchList
+          items={previewRecentSearches}
+          onRemoveItem={onRemoveRecentSearch}
+          onSelectItem={onSelectRecentSearch}
+        />
+      </View>
+
+      <View style={styles.card}>
+        <SectionTitle title="Trending Searches" />
+        <View style={styles.trendingWrap}>
+          {trendingSearches.map(item => (
+            <Pressable
+              key={item}
+              onPress={() => onSelectTrendingSearch(item)}
+              style={styles.trendingPill}>
+              <Text style={styles.trendingPillText}>{item}</Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
     </View>
-  </View>
-);
+  );
+};
 
 export const DefaultSearchContent = memo(DefaultSearchContentComponent);
 

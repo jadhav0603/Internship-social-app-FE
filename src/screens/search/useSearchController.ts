@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import {useFocusEffect} from '@react-navigation/native';
 import {Keyboard} from 'react-native';
 
 import {searchContent} from '../../services/search';
@@ -16,7 +17,12 @@ import {
   searchTabApiTypeMap,
   trendingSearches as defaultTrendingSearches,
 } from './data';
-import {loadRecentSearches, saveRecentSearch} from './searchStorage';
+import {
+  clearRecentSearches,
+  loadRecentSearches,
+  removeRecentSearch,
+  saveRecentSearch,
+} from './searchStorage';
 import {
   buildSearchSuggestions,
   createEmptySearchResults,
@@ -35,6 +41,7 @@ type ExecuteSearchOptions = {
   ignoreDuplicate?: boolean;
   page: number;
   persistRecent?: boolean;
+  refresh?: boolean;
   searchQuery: string;
   tab: SearchTabKey;
 };
@@ -43,6 +50,7 @@ export const useSearchController = () => {
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<SearchTabKey>('For You');
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState<string | null>(null);
@@ -73,27 +81,36 @@ export const useSearchController = () => {
     recentSearchesRef.current = recentSearches;
   }, [recentSearches]);
 
+  const hydrateRecentSearches = useCallback(async () => {
+    const storedSearches = await loadRecentSearches();
+
+    recentSearchesRef.current = storedSearches;
+
+    if (!isMountedRef.current) {
+      return;
+    }
+
+    setRecentSearches(storedSearches);
+  }, []);
+
   useEffect(() => {
-    const hydrateRecentSearches = async () => {
-      const storedSearches = await loadRecentSearches();
-
-      if (!isMountedRef.current) {
-        return;
-      }
-
-      setRecentSearches(storedSearches);
-    };
-
     void hydrateRecentSearches();
 
     return () => {
       isMountedRef.current = false;
       requestIdRef.current += 1;
     };
-  }, []);
+  }, [hydrateRecentSearches]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void hydrateRecentSearches();
+    }, [hydrateRecentSearches]),
+  );
 
   const resetSearchState = useCallback(() => {
     setLoading(false);
+    setRefreshing(false);
     setLoadingMore(false);
     setError(null);
     setPaginationError(null);
@@ -113,11 +130,36 @@ export const useSearchController = () => {
     setRecentSearches(nextSearches);
   }, []);
 
+  const handleRemoveRecentSearch = useCallback(async (value: string) => {
+    const nextSearches = await removeRecentSearch(value, recentSearchesRef.current);
+
+    recentSearchesRef.current = nextSearches;
+
+    if (!isMountedRef.current) {
+      return;
+    }
+
+    setRecentSearches(nextSearches);
+  }, []);
+
+  const handleClearRecentSearches = useCallback(async () => {
+    const nextSearches = await clearRecentSearches();
+
+    recentSearchesRef.current = nextSearches;
+
+    if (!isMountedRef.current) {
+      return;
+    }
+
+    setRecentSearches(nextSearches);
+  }, []);
+
   const executeSearch = useCallback(
     async ({
       ignoreDuplicate = false,
       page,
       persistRecent = false,
+      refresh = false,
       searchQuery,
       tab,
     }: ExecuteSearchOptions) => {
@@ -141,10 +183,14 @@ export const useSearchController = () => {
       }
 
       if (page === 1) {
-        setLoading(true);
         setError(null);
         setPaginationError(null);
-        setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
+        if (refresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+          setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
+        }
       } else {
         setLoadingMore(true);
         setPaginationError(null);
@@ -175,8 +221,10 @@ export const useSearchController = () => {
 
         const nextErrorMessage = getErrorMessage(searchError);
         if (page === 1) {
-          setResults(createEmptySearchResults());
-          setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
+          if (!refresh) {
+            setResults(createEmptySearchResults());
+            setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
+          }
           setError(nextErrorMessage);
         } else {
           setPaginationError(nextErrorMessage);
@@ -187,6 +235,7 @@ export const useSearchController = () => {
         }
 
         setLoading(false);
+        setRefreshing(false);
         setLoadingMore(false);
       }
     },
@@ -329,6 +378,41 @@ export const useSearchController = () => {
     });
   }, [activeTab, executeSearch, hasQuery, normalizedQuery]);
 
+  const handleRefresh = useCallback(async () => {
+    if (loading || loadingMore || refreshing) {
+      return;
+    }
+
+    if (!hasQuery) {
+      setRefreshing(true);
+      await hydrateRecentSearches();
+
+      if (!isMountedRef.current) {
+        return;
+      }
+
+      setRefreshing(false);
+      return;
+    }
+
+    await executeSearch({
+      ignoreDuplicate: true,
+      page: 1,
+      refresh: true,
+      searchQuery: normalizedQuery,
+      tab: activeTab,
+    });
+  }, [
+    activeTab,
+    executeSearch,
+    hasQuery,
+    hydrateRecentSearches,
+    loading,
+    loadingMore,
+    normalizedQuery,
+    refreshing,
+  ]);
+
   const handleRetryLoadMore = useCallback(() => {
     if (!hasQuery) {
       return;
@@ -359,6 +443,9 @@ export const useSearchController = () => {
     handleClear,
     handleLoadMore,
     handleQueryChange,
+    handleClearRecentSearches,
+    handleRefresh,
+    handleRemoveRecentSearch,
     handleRetry,
     handleRetryLoadMore,
     handleSearch,
@@ -373,6 +460,7 @@ export const useSearchController = () => {
     paginationError,
     query,
     recentSearches,
+    refreshing,
     results,
     suggestions,
     trendingSearches,

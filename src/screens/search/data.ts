@@ -66,7 +66,7 @@ export type SearchSuggestion = {
 
 export const SEARCH_DEBOUNCE_MS = 350;
 export const SEARCH_PAGE_LIMIT = 10;
-export const SEARCH_MAX_RECENTS = 10;
+export const SEARCH_MAX_RECENTS = 20;
 export const SEARCH_RECENTS_STORAGE_KEY = '@socialapp/search/recent-searches';
 
 export const searchTabs: SearchTabKey[] = ['For You', 'Accounts', 'Posts', 'Places', 'Tags'];

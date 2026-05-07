@@ -75,3 +75,31 @@ export const saveRecentSearch = async (query: string, current: string[]) => {
   return nextSearches;
 };
 
+export const removeRecentSearch = async (query: string, current: string[]) => {
+  const queryKey = normalizeSearchKey(query);
+  const nextSearches = current.filter(
+    item => normalizeSearchKey(item) !== queryKey,
+  );
+
+  try {
+    await AsyncStorage.setItem(
+      SEARCH_RECENTS_STORAGE_KEY,
+      JSON.stringify(nextSearches),
+    );
+  } catch {
+    return nextSearches;
+  }
+
+  return nextSearches;
+};
+
+export const clearRecentSearches = async () => {
+  try {
+    await AsyncStorage.setItem(SEARCH_RECENTS_STORAGE_KEY, JSON.stringify([]));
+  } catch {
+    return [];
+  }
+
+  return [];
+};
+
