@@ -2,7 +2,7 @@
 //  RootNavigator — App navigation structure
 // ─────────────────────────────────────────────
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { HomeScreen }    from '../screens/home/HomeScreen';
 import { SearchScreen }  from '../screens/search/SearchScreen';
@@ -24,19 +24,27 @@ type RootNavigatorProps = {
   onSignOut: () => Promise<void>;
 };
 
-export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
-  <NavigationContainer>
-    <Stack.Navigator
-      initialRouteName="Home"
-      screenOptions={{ headerShown: false, animation: 'fade' }}
-    >
-      <Stack.Screen name="Home">
-        {(props) => <HomeScreen {...props} onSignOut={onSignOut} />}
-      </Stack.Screen>
-      <Stack.Screen name="Search"   component={SearchScreen}   />
-      <Stack.Screen name="Profile"  component={ProfileScreen}  />
-      <Stack.Screen name="Reels"    component={ReelsScreen}    />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
-    </Stack.Navigator>
-  </NavigationContainer>
-);
+export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => {
+  // Stabilize the render function to prevent unnecessary unmounting of the Home screen
+  const renderHome = React.useCallback((props: any) => <HomeScreen {...props} onSignOut={onSignOut} />, [onSignOut]);
+
+  return (
+    <NavigationContainer theme={DarkTheme}>
+      <Stack.Navigator
+        initialRouteName="Home"
+        screenOptions={{ 
+          headerShown: false, 
+          animation: 'fade',
+          contentStyle: { backgroundColor: '#0D0D0F' },
+          freezeOnBlur: true,
+        }}
+      >
+        <Stack.Screen name="Home" children={renderHome} />
+        <Stack.Screen name="Search"   component={SearchScreen}   />
+        <Stack.Screen name="Profile"  component={ProfileScreen}  />
+        <Stack.Screen name="Reels"    component={ReelsScreen}    />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+};
