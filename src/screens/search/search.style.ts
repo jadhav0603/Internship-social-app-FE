@@ -7,6 +7,7 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  
   },
   headerShell: {
     position: 'relative',
@@ -19,6 +20,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   listContent: {
+    paddingTop: spacing.sm,
     paddingBottom: NAV.height + NAV.bottomOffset + spacing.lg,
   },
   footerCard: {

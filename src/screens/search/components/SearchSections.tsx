@@ -205,11 +205,11 @@ const DefaultSearchContentComponent = ({
 
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
+      <View style={styles.recentSection}>
         <View style={styles.sectionHeaderRow}>
-          <SectionTitle title="Recent Searches" />
+          <SectionTitle title="Recent" />
           <Pressable onPress={onOpenRecentSearches} style={styles.seeAllButton}>
-            <Text style={styles.seeAllText}>See All</Text>
+            <Text style={styles.seeAllText}>See all</Text>
           </Pressable>
         </View>
         <RecentSearchList

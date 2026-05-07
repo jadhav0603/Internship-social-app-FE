@@ -1,6 +1,6 @@
 import React, {memo} from 'react';
 import {Pressable, TextInput, View} from 'react-native';
-import Svg, {Line, Polygon} from 'react-native-svg';
+import Svg, {Circle, Line, Polygon} from 'react-native-svg';
 import {colors} from '../../../theme';
 import styles from './searchHeader.styles';
 
@@ -37,6 +37,45 @@ const FiSendIcon = () => (
   </Svg>
 );
 
+const MetaSearchIcon = () => (
+  <Svg fill="none" height={20} viewBox="0 0 24 24" width={20}>
+    <Circle
+      cx="10.5"
+      cy="10.5"
+      r="5.5"
+      stroke={colors.textMuted}
+      strokeWidth={2}
+    />
+    <Line
+      stroke={colors.textMuted}
+      strokeLinecap="round"
+      strokeWidth={2}
+      x1="14.8"
+      x2="19"
+      y1="14.8"
+      y2="19"
+    />
+    <Line
+      stroke={colors.textPrimary}
+      strokeLinecap="round"
+      strokeWidth={1.8}
+      x1="16.5"
+      x2="16.5"
+      y1="4"
+      y2="7"
+    />
+    <Line
+      stroke={colors.textPrimary}
+      strokeLinecap="round"
+      strokeWidth={1.8}
+      x1="15"
+      x2="18"
+      y1="5.5"
+      y2="5.5"
+    />
+  </Svg>
+);
+
 const SearchHeaderComponent = ({
   onChangeQuery,
   onClearQuery,
@@ -53,20 +92,16 @@ const SearchHeaderComponent = ({
     <View style={styles.wrapper}>
       {isInputFocused ? (
         <Pressable hitSlop={10} onPress={onGoBack} style={styles.backButton}>
-          <View pointerEvents="none" style={styles.backButtonHalo} />
-          <View style={styles.backButtonInner}>
-            <View style={styles.backArrowIcon}>
-              <View style={styles.backArrowHead} />
-              <View style={styles.backArrowShaft} />
-            </View>
+          <View style={styles.backArrowIcon}>
+            <View style={styles.backArrowHead} />
+            <View style={styles.backArrowShaft} />
           </View>
         </Pressable>
       ) : null}
 
       <View style={[styles.inputShell, hasQuery ? styles.inputShellCondensed : null]}>
         <View style={styles.inputSearchGlyph}>
-          <View style={styles.inputSearchCircle} />
-          <View style={styles.inputSearchHandle} />
+          <MetaSearchIcon />
         </View>
 
         <TextInput
@@ -76,7 +111,7 @@ const SearchHeaderComponent = ({
           onBlur={onBlur}
           onFocus={onFocus}
           onSubmitEditing={onSearch}
-          placeholder="Search accounts, posts, places, tags"
+          placeholder="Search accounts, posts, places, tags..."
           placeholderTextColor={colors.textMuted}
           returnKeyType="search"
           selectionColor={colors.accent}

@@ -1,5 +1,6 @@
 import React, {memo} from 'react';
 import {Pressable, Text, View} from 'react-native';
+import Svg, {Circle, Line} from 'react-native-svg';
 
 import styles from './searchSections.styles';
 
@@ -9,6 +10,39 @@ type RecentSearchListProps = {
   onRemoveItem: (value: string) => void;
   onSelectItem?: (value: string) => void;
 };
+
+const RecentClockIcon = () => (
+  <View style={styles.recentIconShell}>
+    <View style={styles.recentIconOuterRing} />
+    <Svg fill="none" height={24} viewBox="0 0 24 24" width={24}>
+      <Circle
+        cx="12"
+        cy="12"
+        r="8"
+        stroke="white"
+        strokeWidth="2.4"
+      />
+      <Line
+        stroke="white"
+        strokeLinecap="round"
+        strokeWidth="2.4"
+        x1="12"
+        x2="12"
+        y1="7.8"
+        y2="12"
+      />
+      <Line
+        stroke="white"
+        strokeLinecap="round"
+        strokeWidth="2.4"
+        x1="12"
+        x2="8.8"
+        y1="12"
+        y2="15.2"
+      />
+    </Svg>
+  </View>
+);
 
 const RecentSearchListComponent = ({
   emptyMessage = 'Your latest searches will show up here.',
@@ -25,10 +59,12 @@ const RecentSearchListComponent = ({
       {items.map(item => {
         const content = (
           <>
-            <Text style={styles.recentIcon}>o</Text>
-            <Text numberOfLines={1} style={styles.recentText}>
-              {item}
-            </Text>
+            <RecentClockIcon />
+            <View style={styles.recentTextBlock}>
+              <Text numberOfLines={1} style={styles.recentText}>
+                {item}
+              </Text>
+            </View>
           </>
         );
 
