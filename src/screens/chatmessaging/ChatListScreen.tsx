@@ -2,7 +2,6 @@ import React from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  ImageBackground,
   Pressable,
   SafeAreaView,
   StatusBar,
@@ -10,14 +9,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {
   type ChatConversationSummary,
   type ChatDirectoryUser,
 } from '../../services/chatmessaging/chatApi';
 import {colors, spacing} from '../../theme';
-
-const BACKGROUND_IMAGE =
-  'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=1600&auto=format&fit=crop';
 
 type ChatListItem =
   | {kind: 'section'; id: string; title: string; subtitle: string}
@@ -30,7 +27,10 @@ type ChatListScreenProps = {
   loading: boolean;
   onBack: () => void;
   onRefresh: () => void;
-  onOpenConversation: (params: {conversationId?: string; participantUserId?: string}) => void;
+  onOpenConversation: (params: {
+    conversationId?: string;
+    participantUserId?: string;
+  }) => void;
 };
 
 const formatMessageTime = (value?: string | null) => {
@@ -104,11 +104,13 @@ const ChatListScreen = ({
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <ImageBackground
-        source={{uri: BACKGROUND_IMAGE}}
-        resizeMode="cover"
-        blurRadius={4}
+      <LinearGradient
+        colors={['#090A0F', '#111525', '#0D0D0F']}
+        start={{x: 0, y: 0}}
+        end={{x: 1, y: 1}}
         style={styles.background}>
+        <View style={styles.glowPrimary} />
+        <View style={styles.glowSecondary} />
         <View style={styles.overlay}>
           <SafeAreaView style={styles.safeArea}>
             <View style={styles.card}>
@@ -125,7 +127,8 @@ const ChatListScreen = ({
                 <Text style={styles.eyebrow}>Live Messaging</Text>
                 <Text style={styles.title}>Chats</Text>
                 <Text style={styles.subtitle}>
-                  Pick an existing conversation or tap a user to open a realtime thread.
+                  Pick an existing conversation or tap a user to open a realtime
+                  thread.
                 </Text>
               </View>
 
@@ -162,26 +165,35 @@ const ChatListScreen = ({
                           }>
                           <View style={styles.avatar}>
                             <Text style={styles.avatarText}>
-                              {(other.displayName || other.email || 'U').charAt(0).toUpperCase()}
+                              {(other.displayName || other.email || 'U')
+                                .charAt(0)
+                                .toUpperCase()}
                             </Text>
                           </View>
 
                           <View style={styles.body}>
                             <View style={styles.topRow}>
-                              <Text style={styles.name}>{other.displayName || other.email}</Text>
+                              <Text style={styles.name}>
+                                {other.displayName || other.email}
+                              </Text>
                               <Text style={styles.time}>
-                                {formatMessageTime(conversation.lastMessage?.createdAt)}
+                                {formatMessageTime(
+                                  conversation.lastMessage?.createdAt,
+                                )}
                               </Text>
                             </View>
                             <Text style={styles.metaText}>{other.email}</Text>
                             <Text style={styles.preview} numberOfLines={2}>
-                              {conversation.lastMessage?.textPreview || 'Start chatting'}
+                              {conversation.lastMessage?.textPreview ||
+                                'Start chatting'}
                             </Text>
                           </View>
 
                           {conversation.unreadCount > 0 ? (
                             <View style={styles.unreadBadge}>
-                              <Text style={styles.unreadText}>{conversation.unreadCount}</Text>
+                              <Text style={styles.unreadText}>
+                                {conversation.unreadCount}
+                              </Text>
                             </View>
                           ) : null}
                         </Pressable>
@@ -195,18 +207,23 @@ const ChatListScreen = ({
                         onPress={() =>
                           onOpenConversation({
                             participantUserId: user.id,
-                            conversationId: user.existingConversationId || undefined,
+                            conversationId:
+                              user.existingConversationId || undefined,
                           })
                         }>
                         <View style={styles.avatarSecondary}>
                           <Text style={styles.avatarText}>
-                            {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                            {(user.displayName || user.email || 'U')
+                              .charAt(0)
+                              .toUpperCase()}
                           </Text>
                         </View>
 
                         <View style={styles.body}>
                           <View style={styles.topRow}>
-                            <Text style={styles.name}>{user.displayName || 'Unnamed User'}</Text>
+                            <Text style={styles.name}>
+                              {user.displayName || 'Unnamed User'}
+                            </Text>
                             <Text style={styles.startText}>
                               {user.existingConversationId ? 'Open' : 'Start'}
                             </Text>
@@ -234,7 +251,7 @@ const ChatListScreen = ({
             </View>
           </SafeAreaView>
         </View>
-      </ImageBackground>
+      </LinearGradient>
     </View>
   );
 };
@@ -246,6 +263,24 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
+  },
+  glowPrimary: {
+    position: 'absolute',
+    top: -120,
+    right: -80,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(123, 97, 255, 0.18)',
+  },
+  glowSecondary: {
+    position: 'absolute',
+    bottom: -140,
+    left: -90,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(78, 205, 196, 0.14)',
   },
   overlay: {
     flex: 1,

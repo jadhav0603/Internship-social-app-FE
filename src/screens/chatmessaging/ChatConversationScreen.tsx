@@ -1,7 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Alert,
-  ImageBackground,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -11,15 +10,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {
   type ChatAttachment,
   type ChatConversationSummary,
   type ChatMessage,
 } from '../../services/chatmessaging/chatApi';
 import {colors, spacing} from '../../theme';
-
-const BACKGROUND_IMAGE =
-  'https://images.unsplash.com/photo-1515263487990-61b07816b324?q=80&w=1600&auto=format&fit=crop';
 
 const EMOJIS = ['😀', '😂', '🔥', '❤️', '👏', '🎉', '😎', '🙏'];
 
@@ -61,7 +58,10 @@ type ChatConversationScreenProps = {
   typingUserName?: string | null;
   onBack: () => void;
   onTypingChange: (isTyping: boolean) => void;
-  onSendMessage: (payload: {text: string; attachments: ChatAttachment[]}) => Promise<void>;
+  onSendMessage: (payload: {
+    text: string;
+    attachments: ChatAttachment[];
+  }) => Promise<void>;
 };
 
 const formatTime = (value?: string | null) => {
@@ -160,7 +160,9 @@ const ChatConversationScreen = ({
   };
 
   const handleRemoveAttachment = (fileName: string) => {
-    setDraftAttachments(current => current.filter(item => item.fileName !== fileName));
+    setDraftAttachments(current =>
+      current.filter(item => item.fileName !== fileName),
+    );
   };
 
   const handleSend = async () => {
@@ -182,18 +184,23 @@ const ChatConversationScreen = ({
   };
 
   const showComingSoon = (label: string) => {
-    Alert.alert(label, `${label} UI is ready. Hook in device media/calling services next.`);
+    Alert.alert(
+      label,
+      `${label} UI is ready. Hook in device media/calling services next.`,
+    );
   };
 
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <ImageBackground
-        source={{uri: BACKGROUND_IMAGE}}
-        resizeMode="cover"
-        blurRadius={5}
+      <LinearGradient
+        colors={['#080A12', '#101828', '#0D0D0F']}
+        start={{x: 0, y: 0}}
+        end={{x: 1, y: 1}}
         style={styles.background}>
+        <View style={styles.glowPrimary} />
+        <View style={styles.glowSecondary} />
         <View style={styles.overlay}>
           <SafeAreaView style={styles.safeArea}>
             <View style={styles.card}>
@@ -261,7 +268,9 @@ const ChatConversationScreen = ({
                               <View
                                 key={`${message.id}-${attachment.fileName}`}
                                 style={styles.attachmentCard}>
-                                <Text style={styles.attachmentName}>{attachment.fileName}</Text>
+                                <Text style={styles.attachmentName}>
+                                  {attachment.fileName}
+                                </Text>
                                 <Text style={styles.attachmentMeta}>
                                   {attachment.mimeType} • {formatSize(attachment.size)}
                                 </Text>
@@ -270,7 +279,9 @@ const ChatConversationScreen = ({
                           </View>
                         ) : null}
 
-                        <Text style={styles.messageTime}>{formatTime(message.createdAt)}</Text>
+                        <Text style={styles.messageTime}>
+                          {formatTime(message.createdAt)}
+                        </Text>
                       </View>
                     </View>
                   );
@@ -297,13 +308,15 @@ const ChatConversationScreen = ({
                   {draftAttachments.map(attachment => (
                     <View key={attachment.fileName} style={styles.draftAttachmentCard}>
                       <View style={styles.draftAttachmentCopy}>
-                        <Text style={styles.draftAttachmentName}>{attachment.fileName}</Text>
+                        <Text style={styles.draftAttachmentName}>
+                          {attachment.fileName}
+                        </Text>
                         <Text style={styles.draftAttachmentMeta}>
                           {attachment.mimeType} • {formatSize(attachment.size)}
                         </Text>
                       </View>
                       <Pressable onPress={() => handleRemoveAttachment(attachment.fileName)}>
-                        <Text style={styles.removeAttachmentText}>✕</Text>
+                        <Text style={styles.removeAttachmentText}>×</Text>
                       </Pressable>
                     </View>
                   ))}
@@ -370,7 +383,7 @@ const ChatConversationScreen = ({
             </View>
           </SafeAreaView>
         </View>
-      </ImageBackground>
+      </LinearGradient>
     </View>
   );
 };
@@ -382,6 +395,24 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
+  },
+  glowPrimary: {
+    position: 'absolute',
+    top: -110,
+    left: -70,
+    width: 240,
+    height: 240,
+    borderRadius: 120,
+    backgroundColor: 'rgba(78, 205, 196, 0.15)',
+  },
+  glowSecondary: {
+    position: 'absolute',
+    right: -100,
+    bottom: -130,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: 'rgba(123, 97, 255, 0.18)',
   },
   overlay: {
     flex: 1,
