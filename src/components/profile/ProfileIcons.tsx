@@ -1,0 +1,104 @@
+import React from 'react';
+import Svg, {Circle, Path, Rect} from 'react-native-svg';
+import {Colors} from '../../theme';
+
+export const SignOutIcon = () => (
+  <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M16 17l5-5-5-5"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M21 12H9"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const AddFriendIcon = () => (
+  <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx="9" cy="7" r="4" stroke={Colors.text.primary} strokeWidth={1.7} />
+    <Path
+      d="M19 8v6M16 11h6"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const GridTabIcon = ({active}: {active: boolean}) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    {[3, 13].map(x =>
+      [3, 13].map(y => (
+        <Rect
+          key={`${x}-${y}`}
+          x={x}
+          y={y}
+          width="8"
+          height="8"
+          rx="2"
+          stroke={active ? Colors.text.primary : Colors.text.tertiary}
+          strokeWidth={1.7}
+        />
+      )),
+    )}
+  </Svg>
+);
+
+export const VideoTabIcon = ({active}: {active: boolean}) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Rect
+      x="3"
+      y="4"
+      width="18"
+      height="16"
+      rx="4"
+      stroke={active ? Colors.text.primary : Colors.text.tertiary}
+      strokeWidth={1.7}
+    />
+    <Path
+      d="M10 9.5l5 2.5-5 2.5v-5z"
+      fill={active ? Colors.text.primary : Colors.text.tertiary}
+    />
+  </Svg>
+);
+
+export const TaggedTabIcon = ({active}: {active: boolean}) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M20.59 13.41L11 3H4v7l9.59 10.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82z"
+      stroke={active ? Colors.text.primary : Colors.text.tertiary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle
+      cx="7.5"
+      cy="7.5"
+      r="1.5"
+      fill={active ? Colors.text.primary : Colors.text.tertiary}
+    />
+  </Svg>
+);

@@ -1,0 +1,133 @@
+import {StyleSheet} from 'react-native';
+import {Colors, Fonts, spacing} from '../../theme';
+
+export const profileHeroStyles = StyleSheet.create({
+  heroSection: {
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
+  heroTopSpacer: {
+    height: spacing.lg,
+  },
+  heroHeader: {
+    flexDirection: 'row',
+    gap: spacing.lg,
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    marginBottom: spacing.sm,
+  },
+  avatarShell: {
+    marginLeft: -8,
+    shadowColor: Colors.accent.purple,
+    shadowOffset: {width: 0, height: 8},
+    shadowOpacity: 0.32,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  avatarGradient: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    padding: 3,
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 50,
+  },
+  avatarFallback: {
+    flex: 1,
+    borderRadius: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.bg.secondary,
+  },
+  avatarFallbackText: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xxl,
+    fontWeight: Fonts.weight.extrabold,
+  },
+  identityBlock: {
+    gap: spacing.xs,
+    paddingTop: 1,
+    alignItems: 'flex-start',
+    flex: 1,
+  },
+  profileName: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xl,
+    fontWeight: Fonts.weight.bold,
+    letterSpacing: Fonts.tracking.tight,
+  },
+  profileBio: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+    lineHeight: 20,
+    marginBottom: spacing.sm,
+  },
+  statsStrip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    marginTop: spacing.xs,
+    alignSelf: 'stretch',
+  },
+  statItem: {
+    minWidth: 58,
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    gap: 2,
+    minHeight: 38,
+    flex: 1,
+  },
+  statDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: Colors.glass.border,
+  },
+  statValue: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.base,
+    fontWeight: Fonts.weight.bold,
+  },
+  statLabel: {
+    color: Colors.text.tertiary,
+    fontSize: Fonts.size.xs,
+    fontWeight: Fonts.weight.semibold,
+    textTransform: 'uppercase',
+    letterSpacing: Fonts.tracking.wide,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  primaryAction: {
+    flex: 1,
+    borderRadius: 16,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.glass.surfaceLight,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+  },
+  primaryActionText: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.bold,
+    textAlign: 'center',
+  },
+  secondaryAction: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.accent.purple,
+    borderWidth: 1,
+    borderColor: Colors.accent.purpleLight,
+  },
+});

@@ -6,10 +6,27 @@ export type BackendUser = {
   email: string;
   displayName: string;
   photoURL: string;
+  profileImage?: string;
+  googlePhotoURL?: string;
   fcmToken: string;
   provider: string;
   emailVerified: boolean;
   lastLoginAt: string;
+  bio?: string;
+  profileStats?: {
+    posts: number;
+    friends: number;
+  };
+  profileHighlights?: Array<{
+    id: string;
+    title: string;
+    image: string;
+    color?: string;
+  }>;
+  profilePosts?: Array<{
+    id: string;
+    image: string;
+  }>;
   createdAt: string;
   updatedAt: string;
 };
