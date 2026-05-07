@@ -17,7 +17,7 @@ interface PostImageProps {
 const SCREEN_W = Dimensions.get('window').width;
 const CARD_W   = SCREEN_W - 32; // 16 margin each side
 
-export const PostImage: React.FC<PostImageProps> = ({ uri, aspectRatio = 1 }) => {
+export const PostImage: React.FC<PostImageProps> = React.memo(({ uri, aspectRatio = 1 }) => {
   const [loading, setLoading] = useState(true);
   const imageHeight = CARD_W / aspectRatio;
 
@@ -44,7 +44,7 @@ export const PostImage: React.FC<PostImageProps> = ({ uri, aspectRatio = 1 }) =>
       />
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   wrapper: {

@@ -31,7 +31,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
       screenOptions={{ headerShown: false, animation: 'fade' }}
     >
       <Stack.Screen name="Home">
-        {() => <HomeScreen onSignOut={onSignOut} />}
+        {(props) => <HomeScreen {...props} onSignOut={onSignOut} />}
       </Stack.Screen>
       <Stack.Screen name="Search"   component={SearchScreen}   />
       <Stack.Screen name="Profile"  component={ProfileScreen}  />

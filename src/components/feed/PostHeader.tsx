@@ -43,7 +43,7 @@ const LocationPinIcon = () => (
   </Svg>
 );
 
-export const PostHeader: React.FC<PostHeaderProps> = ({ post, onMenuPress }) => (
+export const PostHeader: React.FC<PostHeaderProps> = React.memo(({ post, onMenuPress }) => (
   <View style={styles.container}>
     {/* Avatar */}
     <View style={styles.avatarRing}>
@@ -69,7 +69,7 @@ export const PostHeader: React.FC<PostHeaderProps> = ({ post, onMenuPress }) => 
       <DotsIcon />
     </TouchableOpacity>
   </View>
-);
+));
 
 const styles = StyleSheet.create({
   container: {
