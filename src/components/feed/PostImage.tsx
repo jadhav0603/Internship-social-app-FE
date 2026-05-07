@@ -75,7 +75,7 @@ export const PostImage: React.FC<PostImageProps> = ({
       />
     </View>
   );
-});
+};
 
 const styles = StyleSheet.create({
   wrapper: {
