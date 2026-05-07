@@ -14,8 +14,8 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {postsApi} from '../../api/postsApi';
 import {BottomNavBar} from '../../components/navigation/BottomNavBar';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -24,13 +24,15 @@ import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileT
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {HEADER, NAV} from '../../global/constants';
 import {type BackendUser} from '../../services/backendAuth';
+import {launchImageLibrary} from '../../services/mediaPicker';
 import {
   getCachedProfile,
   getMyProfile,
   setCachedProfile,
-  updateMyProfile,
+  uploadProfilePhoto,
 } from '../../services/profile';
 import {Colors, spacing} from '../../theme';
+import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
 type ProfileScreenProps = {
@@ -46,7 +48,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
   const [signingOut, setSigningOut] = useState(false);
   const [refreshingProfile, setRefreshingProfile] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
+  const [profilePosts, setProfilePosts] = useState<Post[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,13 +91,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       try {
         const token = await user.getIdToken();
-        const nextProfile = await getMyProfile(token);
+        const [nextProfile, nextPosts] = await Promise.all([
+          getMyProfile(token),
+          postsApi.getMyPosts(token),
+        ]);
 
         if (cancelled) {
           return;
         }
 
         setProfile(nextProfile);
+        setProfilePosts(nextPosts);
         setCachedProfile(nextProfile);
       } catch (error) {
         if (!cancelled && !hasInitialProfile) {
@@ -127,10 +135,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const avatarLetter = firstName.charAt(0).toUpperCase();
   const profileImage =
     profile?.profileImage || profile?.googlePhotoURL || profile?.photoURL || user?.photoURL || '';
-  const stats = profile?.profileStats || {posts: 0, friends: 0};
-  const posts = profile?.profilePosts || [];
+  const stats = {
+    posts: profilePosts.length,
+    friends: profile?.profileStats?.friends || 0,
+  };
   const savedCount = profile?.profileHighlights?.length || 0;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
+  const gridPosts = useMemo(
+    () =>
+      profilePosts
+        .filter(post => post.mediaType === 'image' || post.mediaType === 'video')
+        .map(post => ({
+          id: post.id,
+          image: post.thumbnailUrl || post.imageUrl || post.mediaUrl || '',
+          mediaUrl: post.mediaUrl,
+          mediaType: post.mediaType,
+          thumbnailUrl: post.thumbnailUrl,
+        })),
+    [profilePosts],
+  );
 
   const handleSignOut = async () => {
     setSigningOut(true);
@@ -141,9 +164,72 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
   };
 
+  const handlePickPhoto = async () => {
+    if (!user) {
+      setMessage('No authenticated user found.');
+      return;
+    }
+
+    try {
+      const response = await launchImageLibrary({
+        mediaType: 'photo',
+        selectionLimit: 1,
+      });
+
+      if (response.didCancel) {
+        return;
+      }
+
+      if (response.errorCode || response.errorMessage) {
+        setMessage(response.errorMessage || 'Unable to open image library.');
+        return;
+      }
+
+      const asset = response.assets?.[0];
+
+      if (!asset?.uri) {
+        setMessage('Unable to select profile picture.');
+        return;
+      }
+
+      setUploadingPhoto(true);
+      setMessage(null);
+
+      const token = await user.getIdToken();
+      const nextPhotoUrl = await uploadProfilePhoto(token, {
+        uri: asset.uri,
+        type: asset.type || 'image/jpeg',
+        name: asset.fileName || `profile-${Date.now()}.jpg`,
+      });
+
+      const nextProfile = profile
+        ? {...profile, profileImage: nextPhotoUrl}
+        : ({
+            id: '',
+            firebaseUid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || 'Authenticated User',
+            photoURL: user.photoURL || '',
+            profileImage: nextPhotoUrl,
+            fcmToken: '',
+            provider: '',
+            emailVerified: Boolean(user.emailVerified),
+            lastLoginAt: '',
+            createdAt: '',
+            updatedAt: '',
+          } as BackendUser);
+
+      setProfile(nextProfile);
+      setCachedProfile(nextProfile);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Unable to upload profile picture.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.screen}>
-      <DynamicBackground />
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
       <LinearGradient
         colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
@@ -158,7 +244,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           blurAmount={15}
           reducedTransparencyFallbackColor="#0D0D0F"
         />
-        <Text style={styles.headerTitle}>Profile</Text>
+        <View />
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={[styles.headerIconButton, signingOut ? styles.buttonDisabled : null]}
@@ -191,10 +277,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           postsCount={stats.posts}
           friendsCount={stats.friends}
           savedCount={savedCount}
-          showEditor={false}
+          isUploadingPhoto={uploadingPhoto}
           onToggleEditor={() => navigation.navigate('EditProfile')}
           onShareProfile={() => setMessage('Share profile can be connected next.')}
           onAddFriend={() => setMessage('Friend requests can be connected next.')}
+          onPressAvatar={handlePickPhoto}
         />
 
         {message ? (
@@ -202,11 +289,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         ) : null}
 
         <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeader}>
-            {refreshingProfile ? <Text style={styles.refreshText}>Refreshing...</Text> : null}
-          </View>
           <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
-          <ProfilePostGrid loading={loadingProfile} activeTab={activeTab} posts={posts} />
+          <ProfilePostGrid
+            loading={loadingProfile}
+            activeTab={activeTab}
+            posts={gridPosts}
+            onPressPost={(postId, tab) =>
+              navigation.navigate('Posts', {
+                initialPostId: postId,
+                filter: tab === 'videos' ? 'videos' : 'all',
+              })
+            }
+          />
         </View>
       </ScrollView>
 

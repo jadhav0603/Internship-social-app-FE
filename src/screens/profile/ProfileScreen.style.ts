@@ -16,7 +16,7 @@ export const profileScreenStyles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: POST.cardMarginH,
-    paddingTop: spacing.md,
+    paddingTop: spacing.lg,
   },
   headerContainer: {
     position: 'absolute',
@@ -28,16 +28,8 @@ export const profileScreenStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
     zIndex: 10,
-  },
-  headerTitle: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.xxl,
-    fontWeight: Fonts.weight.bold,
-    letterSpacing: -0.5,
   },
   headerActions: {
     flexDirection: 'row',
@@ -50,18 +42,6 @@ export const profileScreenStyles = StyleSheet.create({
     opacity: 0.7,
   },
   sectionBlock: {
-    paddingTop: spacing.lg,
-    paddingHorizontal: spacing.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    minHeight: 24,
-  },
-  refreshText: {
-    color: Colors.text.tertiary,
-    fontSize: Fonts.size.sm,
-    fontWeight: Fonts.weight.medium,
+    paddingTop: spacing.xl,
   },
 });

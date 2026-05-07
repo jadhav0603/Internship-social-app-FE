@@ -16,17 +16,17 @@ export const profilePostGridStyles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: 4,
   },
   postTile: {
-    width: '31%',
-    aspectRatio: 0.92,
-    borderRadius: 18,
+    width: '32%',
+    aspectRatio: 1,
+    borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
   postTileRaised: {
-    marginTop: spacing.sm,
+    marginTop: 0,
   },
   postImage: {
     width: '100%',
@@ -34,9 +34,11 @@ export const profilePostGridStyles = StyleSheet.create({
   },
   placeholderCard: {
     marginTop: spacing.sm,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderRadius: 22,
     padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderSubtle,
   },
   placeholderTitle: {
     color: Colors.text.primary,

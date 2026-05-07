@@ -11,7 +11,6 @@ import {
   StatusBar,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {EditProfileActions} from '../../components/profile/EditProfileActions/EditProfileActions';
 import {EditProfileForm} from '../../components/profile/EditProfileForm/EditProfileForm';
 import {EditProfileHeader} from '../../components/profile/EditProfileHeader/EditProfileHeader';
@@ -140,7 +139,6 @@ export const EditProfileScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <DynamicBackground />
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
       <LinearGradient
         colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
@@ -157,7 +155,7 @@ export const EditProfileScreen: React.FC = () => {
           contentContainerStyle={[
             styles.content,
             {
-              paddingTop: spacing.md,
+              paddingTop: spacing.xl,
               paddingBottom: insets.bottom + spacing.xl,
             },
           ]}

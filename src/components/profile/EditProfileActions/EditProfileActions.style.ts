@@ -13,9 +13,7 @@ export const editProfileActionsStyles = StyleSheet.create({
     borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.accent.teal,
-    borderWidth: 1,
-    borderColor: 'rgba(78,205,196,0.35)',
+    backgroundColor: Colors.text.primary,
   },
   saveButtonDisabled: {
     opacity: 0.45,

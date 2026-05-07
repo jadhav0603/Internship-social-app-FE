@@ -8,6 +8,7 @@ import { HomeScreen }    from '../screens/home/HomeScreen';
 import { SearchScreen }  from '../screens/search/SearchScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { EditProfileScreen } from '../screens/profile/EditProfileScreen';
+import { PostsScreen } from '../screens/profile/PostsScreen';
 import { ReelsScreen }   from '../screens/reels/ReelsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { CreatePostScreen } from '../screens/createPost/CreatePostScreen';
@@ -17,6 +18,7 @@ export type RootStackParamList = {
   Search:   undefined;
   Profile:  undefined;
   EditProfile: undefined;
+  Posts: {initialPostId?: string; filter?: 'all' | 'videos'} | undefined;
   Reels:    undefined;
   Settings: undefined;
   CreatePost: undefined;
@@ -42,6 +44,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
         {() => <ProfileScreen onSignOut={onSignOut} />}
       </Stack.Screen>
       <Stack.Screen name="EditProfile" component={EditProfileScreen} />
+      <Stack.Screen name="Posts" component={PostsScreen} />
       <Stack.Screen name="Reels"    component={ReelsScreen}    />
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen

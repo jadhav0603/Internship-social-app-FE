@@ -3,24 +3,24 @@ import {Colors, Fonts, spacing} from '../../../theme';
 
 export const editProfileInputStyles = StyleSheet.create({
   fieldWrap: {
-    marginBottom: spacing.md,
+    marginBottom: spacing.lg,
     width: '100%',
   },
   inputShell: {
-    minHeight: 96,
-    borderRadius: 24,
+    minHeight: 108,
+    borderRadius: 22,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    backgroundColor: 'rgba(10,12,20,0.42)',
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+    backgroundColor: 'rgba(9,11,20,0.70)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'rgba(255,255,255,0.10)',
   },
   label: {
-    color: 'rgba(255,255,255,0.58)',
+    color: 'rgba(255,255,255,0.52)',
     fontSize: Fonts.size.lg,
     fontWeight: Fonts.weight.medium,
-    marginBottom: spacing.xs + 2,
+    marginBottom: spacing.sm,
   },
   input: {
     minHeight: 32,
@@ -28,13 +28,13 @@ export const editProfileInputStyles = StyleSheet.create({
     paddingVertical: 0,
     color: Colors.text.primary,
     backgroundColor: 'transparent',
-    fontSize: Fonts.size.xxl,
+    fontSize: Fonts.size.xxxl,
     fontWeight: Fonts.weight.medium,
   },
   multilineInput: {
-    minHeight: 74,
+    minHeight: 84,
     textAlignVertical: 'top',
-    lineHeight: 30,
+    lineHeight: 32,
   },
   helperText: {
     marginTop: spacing.xs,

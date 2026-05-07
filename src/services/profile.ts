@@ -1,11 +1,6 @@
 import {API_BASE_URL} from '../config/api';
+import {profileApi} from '../api/profileApi';
 import {type BackendUser} from './backendAuth';
-
-export type ProfileResponse = {
-  success: boolean;
-  message?: string;
-  data?: BackendUser;
-};
 
 let cachedProfile: BackendUser | null = null;
 
@@ -30,43 +25,6 @@ const readJsonResponse = async <T>(
 
     throw new Error(trimmedBody || fallbackMessage);
   }
-};
-
-const callProfileApi = async (
-  token: string,
-  method: 'GET' | 'PUT',
-  body?: {displayName?: string; bio?: string; photoURL?: string; profileImage?: string},
-): Promise<BackendUser> => {
-  const paths = method === 'GET' ? ['/profile/me', '/auth/me'] : ['/profile/me'];
-  let lastError: Error | null = null;
-
-  for (const path of paths) {
-    try {
-      const response = await fetch(`${API_BASE_URL}${path}`, {
-        method,
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      });
-
-      const payload = await readJsonResponse<ProfileResponse>(
-        response,
-        'The profile endpoint returned an unexpected response. Check backend availability.',
-      );
-
-      if (!response.ok || !payload.success || !payload.data) {
-        throw new Error(payload.message || 'Unable to load profile.');
-      }
-
-      return payload.data;
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error('Unable to load profile.');
-    }
-  }
-
-  throw lastError || new Error('Unable to load profile.');
 };
 
 const uploadProfilePhotoApi = async (
@@ -103,12 +61,12 @@ const uploadProfilePhotoApi = async (
   return payload.mediaUrl;
 };
 
-export const getMyProfile = (token: string) => callProfileApi(token, 'GET');
-
 export const updateMyProfile = (
   token: string,
   body: {displayName?: string; bio?: string; photoURL?: string; profileImage?: string},
-) => callProfileApi(token, 'PUT', body);
+) => profileApi.updateMyProfile(token, body);
+
+export const getMyProfile = (token: string) => profileApi.getMyProfile(token);
 
 export const getCachedProfile = () => cachedProfile;
 

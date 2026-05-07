@@ -26,6 +26,9 @@ export type BackendUser = {
   profilePosts?: Array<{
     id: string;
     image: string;
+    mediaUrl?: string;
+    mediaType?: 'image' | 'video';
+    thumbnailUrl?: string;
   }>;
   createdAt: string;
   updatedAt: string;

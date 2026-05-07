@@ -3,7 +3,6 @@ import React from 'react';
 import {Image, Pressable, Text, View} from 'react-native';
 import {EditProfileInput} from '../EditProfileInput/EditProfileInput';
 import {editProfileFormStyles as styles} from './EditProfileForm.style';
-import {profileHeroStyles as heroStyles} from '../ProfileHero.style';
 import {Colors} from '../../../theme';
 
 type EditProfileFormProps = {
@@ -32,21 +31,21 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({
   return (
     <View style={styles.container}>
       <Pressable style={styles.avatarButton} onPress={onPressPhoto} disabled={isUploadingPhoto}>
-        <View style={heroStyles.avatarShell}>
-          <LinearGradient
-            colors={[Colors.accent.purple, Colors.accent.pink, Colors.accent.teal]}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={heroStyles.avatarGradient}>
+        <LinearGradient
+          colors={[Colors.accent.pink, Colors.accent.purple, Colors.accent.orange]}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 1}}
+          style={styles.avatarGradient}>
+          <View style={styles.avatarInnerShell}>
             {photoURL ? (
-              <Image source={{uri: photoURL}} style={heroStyles.avatarImage} />
+              <Image source={{uri: photoURL}} style={styles.avatarImage} />
             ) : (
-              <View style={heroStyles.avatarFallback}>
-                <Text style={heroStyles.avatarFallbackText}>{avatarLetter}</Text>
+              <View style={styles.avatarFallback}>
+                <Text style={styles.avatarFallbackText}>{avatarLetter}</Text>
               </View>
             )}
-          </LinearGradient>
-        </View>
+          </View>
+        </LinearGradient>
         <Text style={styles.avatarHint}>
           {isUploadingPhoto ? 'Uploading photo...' : 'Edit picture or avatar'}
         </Text>
@@ -54,10 +53,10 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({
 
       <View style={styles.formFields}>
         <EditProfileInput
-          label="Display name"
+          label="Name"
           value={displayName}
           onChangeText={onChangeDisplayName}
-          placeholder="Enter display name"
+          placeholder="Enter name"
         />
         <EditProfileInput
           label="Bio"

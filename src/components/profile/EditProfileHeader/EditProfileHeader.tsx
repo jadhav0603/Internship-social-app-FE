@@ -1,4 +1,3 @@
-import {BlurView} from '@react-native-community/blur';
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Svg, {Path} from 'react-native-svg';
@@ -24,17 +23,11 @@ type EditProfileHeaderProps = {
 
 export const EditProfileHeader: React.FC<EditProfileHeaderProps> = ({topInset, onBack}) => {
   return (
-    <View style={[styles.headerContainer, {paddingTop: topInset, height: topInset + 72}]}>
-      <BlurView
-        style={styles.absoluteFill}
-        blurType="dark"
-        blurAmount={15}
-        reducedTransparencyFallbackColor="#0D0D0F"
-      />
+    <View style={[styles.headerContainer, {paddingTop: topInset, height: topInset + 74}]}>
       <Pressable style={styles.iconButton} onPress={onBack}>
         <BackIcon />
       </Pressable>
-      <Text style={styles.title}>Edit Profile</Text>
+      <Text style={styles.title}>Edit profile</Text>
       <View style={styles.spacer} />
     </View>
   );

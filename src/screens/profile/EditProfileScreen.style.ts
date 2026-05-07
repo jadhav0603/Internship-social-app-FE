@@ -19,7 +19,7 @@ export const editProfileScreenStyles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: POST.cardMarginH,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.xl,
     flexGrow: 1,
     justifyContent: 'flex-start',
