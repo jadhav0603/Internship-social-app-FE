@@ -2,7 +2,7 @@
 //  PostCard — Full glassmorphism post card
 //  Animations via React Native built-in Animated
 // ─────────────────────────────────────────────
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, memo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, { 
   useAnimatedStyle, 
@@ -30,7 +30,7 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBookmark }) => {
+export const PostCard: React.FC<PostCardProps> = memo(({ post, scrollY, onLike, onBookmark }) => {
   const [layout, setLayout] = useState({ y: 0, height: 500 });
   const activePostUrl = useFeedStore((state) => state.activePostUrl);
   const mediaUri =
@@ -129,7 +129,17 @@ export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBoo
       </GlassCard>
     </Animated.View>
   );
-};
+}, (prevProps, nextProps) => {
+  // Only re-render if post data changed or important props changed
+  return (
+    prevProps.post.id === nextProps.post.id &&
+    prevProps.post.isLiked === nextProps.post.isLiked &&
+    prevProps.post.isBookmarked === nextProps.post.isBookmarked &&
+    prevProps.post.likesCount === nextProps.post.likesCount &&
+    prevProps.post.commentsCount === nextProps.post.commentsCount &&
+    prevProps.index === nextProps.index
+  );
+});
 
 const styles = StyleSheet.create({
   wrapper: { marginHorizontal: Spacing.base, marginBottom: Spacing.itemGap },

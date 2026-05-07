@@ -199,7 +199,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
           ListFooterComponent={<ListFooterComponent loading={isLoading && posts.length > 0} />}
           refreshControl={refreshControl}
           onEndReached={onEndReached}
-          onEndReachedThreshold={0.4}
+          onEndReachedThreshold={0.5}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
@@ -212,11 +212,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
           ]}
           showsVerticalScrollIndicator={false}
           // Perf
-          removeClippedSubviews
-          maxToRenderPerBatch={4}
-          windowSize={8}
-          initialNumToRender={3}
-          updateCellsBatchingPeriod={50}
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={5}
+          windowSize={10}
+          initialNumToRender={5}
+          updateCellsBatchingPeriod={30}
         />
       )}
 
