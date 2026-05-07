@@ -3,32 +3,63 @@
 // ─────────────────────────────────────────────
 import React, { useState } from 'react';
 import {
-  View, Image, ActivityIndicator, StyleSheet, Dimensions,
+  View, Image, ActivityIndicator, StyleSheet, Dimensions, UIManager,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import Video from 'react-native-video';
 import { Colors }    from '../../theme/colors';
 import { Gradients } from '../../theme/gradients';
 
 interface PostImageProps {
   uri:          string;
   aspectRatio?: number; // width/height, default 1
+  mediaType?: 'image' | 'video';
+  posterUri?: string;
+  shouldPlay?: boolean;
 }
 
 const SCREEN_W = Dimensions.get('window').width;
 const CARD_W   = SCREEN_W - 32; // 16 margin each side
+const HAS_NATIVE_VIDEO_VIEW = Boolean(UIManager.getViewManagerConfig?.('RCTVideo'));
 
-export const PostImage: React.FC<PostImageProps> = React.memo(({ uri, aspectRatio = 1 }) => {
+export const PostImage: React.FC<PostImageProps> = ({
+  uri,
+  aspectRatio = 1,
+  mediaType = 'image',
+  posterUri,
+  shouldPlay = false,
+}) => {
   const [loading, setLoading] = useState(true);
   const imageHeight = CARD_W / aspectRatio;
+  const isVideo = mediaType === 'video' && HAS_NATIVE_VIDEO_VIEW;
+  const fallbackImageUri = posterUri || uri;
 
   return (
     <View style={[styles.wrapper, { height: imageHeight }]}>
-      <Image
-        source={{ uri }}
-        style={StyleSheet.absoluteFill}
-        resizeMode="cover"
-        onLoad={() => setLoading(false)}
-      />
+      {isVideo ? (
+        <Video
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          repeat
+          paused={!shouldPlay}
+          muted
+          playInBackground={false}
+          playWhenInactive={false}
+          poster={posterUri}
+          posterResizeMode="cover"
+          onLoadStart={() => setLoading(true)}
+          onLoad={() => setLoading(false)}
+          onError={() => setLoading(false)}
+        />
+      ) : (
+        <Image
+          source={{ uri: fallbackImageUri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+          onLoad={() => setLoading(false)}
+        />
+      )}
 
       {loading && (
         <View style={styles.loadingOverlay}>

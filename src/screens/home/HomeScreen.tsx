@@ -112,9 +112,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
     if (viewableItems.length > 0) {
       // Prioritize an item that is fully visible, or fallback to the first visible
       const activeItem = viewableItems.find((v: any) => v.isViewable)?.item || viewableItems[0].item;
-      if (activeItem && activeItem.imageUrl) {
-        setActivePostUrl(activeItem.imageUrl);
-      }
+      setActivePostUrl(activeItem?.imageUrl || null);
     }
   }, [setActivePostUrl]);
 
