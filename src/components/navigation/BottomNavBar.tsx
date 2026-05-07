@@ -131,7 +131,7 @@ export const BottomNavBar: React.FC = () => {
         </TabButton>
 
         {/* Add — centre gradient button */}
-        <TabButton active={false} onPress={() => console.log('Add post')} isAdd>
+        <TabButton active={false} onPress={() => navigation.navigate('CreatePost')} isAdd>
           <LinearGradient
             colors={Gradients.addButton as unknown as string[]}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
