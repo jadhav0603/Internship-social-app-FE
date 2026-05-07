@@ -1,10 +1,111 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {NativeModules, TurboModuleRegistry} from 'react-native';
 
 import {
   SEARCH_MAX_RECENTS,
   SEARCH_RECENTS_STORAGE_KEY,
 } from './data';
 import {normalizeSearchKey, normalizeSearchQuery} from './search.utils';
+
+type StorageAdapter = {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+};
+
+type NativeStorageModule = {
+  getItem?: (key: string) => Promise<string | null>;
+  setItem?: (key: string, value: string) => Promise<void>;
+  multiGet?: (
+    keys: string[],
+    callback: (
+      errors?: readonly unknown[] | null,
+      result?: readonly [string, string | null][],
+    ) => void,
+  ) => void;
+  multiSet?: (
+    entries: [string, string][],
+    callback: (errors?: readonly unknown[] | null) => void,
+  ) => void;
+};
+
+const inMemoryStorage = new Map<string, string>();
+let hasWarnedAboutStorageFallback = false;
+
+const warnAboutStorageFallback = () => {
+  if (hasWarnedAboutStorageFallback) {
+    return;
+  }
+
+  hasWarnedAboutStorageFallback = true;
+  console.warn(
+    'AsyncStorage native module is unavailable. Search recents will only persist for the current app session until the app is rebuilt.',
+  );
+};
+
+const getStorageAdapter = (): StorageAdapter => {
+  const nativeStorageModule =
+    (TurboModuleRegistry
+      ? TurboModuleRegistry.get<NativeStorageModule>('PlatformLocalStorage') ||
+        TurboModuleRegistry.get<NativeStorageModule>('RNC_AsyncSQLiteDBStorage') ||
+        TurboModuleRegistry.get<NativeStorageModule>('RNCAsyncStorage')
+      : null) ??
+    NativeModules.PlatformLocalStorage ??
+    NativeModules.RNC_AsyncSQLiteDBStorage ??
+    NativeModules.RNCAsyncStorage ??
+    NativeModules.AsyncSQLiteDBStorage ??
+    NativeModules.AsyncLocalStorage ??
+    null;
+
+  if (
+    nativeStorageModule &&
+    typeof nativeStorageModule.getItem === 'function' &&
+    typeof nativeStorageModule.setItem === 'function'
+  ) {
+    return {
+      getItem: key => nativeStorageModule.getItem!(key),
+      setItem: (key, value) => nativeStorageModule.setItem!(key, value),
+    };
+  }
+
+  if (
+    nativeStorageModule &&
+    typeof nativeStorageModule.multiGet === 'function' &&
+    typeof nativeStorageModule.multiSet === 'function'
+  ) {
+    return {
+      getItem: key =>
+        new Promise((resolve, reject) => {
+          nativeStorageModule.multiGet?.([key], (errors, result) => {
+            if (errors?.length) {
+              reject(errors[0]);
+              return;
+            }
+
+            resolve(result?.[0]?.[1] ?? null);
+          });
+        }),
+      setItem: (key, value) =>
+        new Promise((resolve, reject) => {
+          nativeStorageModule.multiSet?.([[key, value]], errors => {
+            if (errors?.length) {
+              reject(errors[0]);
+              return;
+            }
+
+            resolve();
+          });
+        }),
+    };
+  }
+
+  warnAboutStorageFallback();
+
+  return {
+    getItem: async key => inMemoryStorage.get(key) ?? null,
+    setItem: async (key, value) => {
+      inMemoryStorage.set(key, value);
+    },
+  };
+};
 
 const buildRecentSearches = (query: string, current: string[]) => {
   const normalizedQuery = normalizeSearchQuery(query);
@@ -47,7 +148,9 @@ const sanitizeRecentSearches = (value: unknown) => {
 
 export const loadRecentSearches = async () => {
   try {
-    const storedValue = await AsyncStorage.getItem(SEARCH_RECENTS_STORAGE_KEY);
+    const storedValue = await getStorageAdapter().getItem(
+      SEARCH_RECENTS_STORAGE_KEY,
+    );
 
     if (!storedValue) {
       return [];
@@ -64,7 +167,7 @@ export const saveRecentSearch = async (query: string, current: string[]) => {
   const nextSearches = buildRecentSearches(query, current);
 
   try {
-    await AsyncStorage.setItem(
+    await getStorageAdapter().setItem(
       SEARCH_RECENTS_STORAGE_KEY,
       JSON.stringify(nextSearches),
     );
@@ -82,7 +185,7 @@ export const removeRecentSearch = async (query: string, current: string[]) => {
   );
 
   try {
-    await AsyncStorage.setItem(
+    await getStorageAdapter().setItem(
       SEARCH_RECENTS_STORAGE_KEY,
       JSON.stringify(nextSearches),
     );
@@ -95,7 +198,10 @@ export const removeRecentSearch = async (query: string, current: string[]) => {
 
 export const clearRecentSearches = async () => {
   try {
-    await AsyncStorage.setItem(SEARCH_RECENTS_STORAGE_KEY, JSON.stringify([]));
+    await getStorageAdapter().setItem(
+      SEARCH_RECENTS_STORAGE_KEY,
+      JSON.stringify([]),
+    );
   } catch {
     return [];
   }

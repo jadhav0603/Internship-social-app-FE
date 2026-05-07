@@ -1,32 +1,30 @@
 import auth from '@react-native-firebase/auth';
 import {GoogleSignin} from '@react-native-google-signin/google-signin';
 import {isGoogleSignInReady} from '../config/firebase';
-
-const EMAIL_REGEX = /\S+@\S+\.\S+/;
-
-const normalizeEmail = (email: string) => email.trim().toLowerCase();
+import {
+  normalizeEmail,
+  validateEmail,
+  validatePassword,
+  validateRequiredPassword,
+} from '../utils/authValidation';
 
 const ensureEmail = (email: string) => {
-  const normalizedEmail = normalizeEmail(email);
+  const emailError = validateEmail(email);
 
-  if (!normalizedEmail) {
-    throw new Error('Email is required.');
+  if (emailError) {
+    throw new Error(emailError);
   }
 
-  if (!EMAIL_REGEX.test(normalizedEmail)) {
-    throw new Error('Enter a valid email address.');
-  }
-
-  return normalizedEmail;
+  return normalizeEmail(email);
 };
 
-const ensurePassword = (password: string) => {
-  if (!password) {
-    throw new Error('Password is required.');
-  }
+const ensurePassword = (password: string, requireStrongPassword = false) => {
+  const passwordError = requireStrongPassword
+    ? validatePassword(password)
+    : validateRequiredPassword(password);
 
-  if (password.length < 6) {
-    throw new Error('Password must be at least 6 characters.');
+  if (passwordError) {
+    throw new Error(passwordError);
   }
 };
 
@@ -47,7 +45,7 @@ const mapAuthError = (error: unknown) => {
     case 'auth/wrong-password':
       return 'Incorrect password.';
     case 'auth/weak-password':
-      return 'Choose a stronger password with at least 6 characters.';
+      return 'Choose a stronger password with at least 8 characters, uppercase, lowercase, number, and special character.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Try again in a moment.';
     case 'auth/network-request-failed':
@@ -83,7 +81,7 @@ export const signUpWithEmail = async (email: string, password: string, displayNa
   try {
     const normalizedEmail = ensureEmail(email);
     const normalizedDisplayName = ensureDisplayName(displayName);
-    ensurePassword(password);
+    ensurePassword(password, true);
     await auth().createUserWithEmailAndPassword(normalizedEmail, password);
     await auth().currentUser?.updateProfile({displayName: normalizedDisplayName});
   } catch (error) {

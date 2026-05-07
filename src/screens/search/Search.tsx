@@ -1,8 +1,8 @@
-import {FlashList} from '@shopify/flash-list';
 import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
+  FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -193,8 +193,6 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
     ],
   );
 
-  const getItemType = useCallback((item: SearchListItem) => item.type, []);
-
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.headerShell}>
@@ -219,12 +217,10 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
         ) : null}
       </View>
 
-      <FlashList
+      <FlatList
         contentContainerStyle={styles.listContent}
         data={listData}
         decelerationRate="fast"
-        drawDistance={320}
-        getItemType={getItemType}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         keyExtractor={item => item.id}
