@@ -16,6 +16,7 @@ interface FeedStore {
 
   // Actions
   setPosts:        (posts: Post[]) => void;
+  prependPost:     (post: Post) => void;
   appendPosts:     (posts: Post[]) => void;
   toggleLike:      (postId: string) => void;
   toggleBookmark:  (postId: string) => void;
@@ -38,6 +39,7 @@ export const useFeedStore = create<FeedStore>((set) => ({
   activePostUrl: null,
 
   setPosts:       (posts) => set({ posts }),
+  prependPost:    (post) => set((s) => ({ posts: [post, ...s.posts] })),
   appendPosts:    (posts) => set((s) => ({ posts: [...s.posts, ...posts], page: s.page + 1 })),
   toggleLike:     (postId) => set((s) => ({
     posts: s.posts.map((p) =>

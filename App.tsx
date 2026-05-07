@@ -5,20 +5,24 @@ import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
+  resendForgotPasswordOtp,
+  resendSignupOtp,
+  startForgotPasswordOtp,
+  startSignupOtp,
   syncUserWithBackend,
   syncUserWithBackendAndFcmToken,
   updateBackendFcmToken,
+  verifyForgotPasswordOtp,
+  verifySignupOtp,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
 import {getFcmToken, subscribeToFcmTokenRefresh} from './src/services/fcmToken';
 import {
-  resetPassword,
   signInWithEmail,
   signInWithGoogle,
   signOutUser,
-  signUpWithEmail,
 } from './src/services/firebaseAuth';
-import { Colors } from './src/theme';
+import {Colors} from './src/theme';
 
 const App = () => {
   const [booting, setBooting] = useState(true);
@@ -31,10 +35,10 @@ const App = () => {
       return null;
     }
 
-      const token = await nextUser.getIdToken(true);
-      const syncedUser = fcmToken
-        ? await syncUserWithBackendAndFcmToken(token, fcmToken)
-        : await syncUserWithBackend(token);
+    const token = await nextUser.getIdToken(true);
+    const syncedUser = fcmToken
+      ? await syncUserWithBackendAndFcmToken(token, fcmToken)
+      : await syncUserWithBackend(token);
 
     return syncedUser;
   }, [fcmToken]);
@@ -101,10 +105,31 @@ const App = () => {
     };
   }, [syncCurrentUserToBackend, user]);
 
-  const handleEmailSignUp = async (name: string, email: string, password: string) => {
-    await signUpWithEmail(name, email, password);
+  const handleEmailSignUpStart = (name: string, email: string, password: string) =>
+    startSignupOtp({
+      displayName: name,
+      email,
+      password,
+    });
+
+  const handleEmailSignupVerification = async (email: string, password: string, otp: string) => {
+    await verifySignupOtp({email, otp});
+    await signInWithEmail(email, password);
     await syncCurrentUserToBackend(auth().currentUser);
   };
+
+  const handleEmailSignupResendOtp = (email: string) => resendSignupOtp({email});
+
+  const handleForgotPasswordStart = (email: string) => startForgotPasswordOtp({email});
+
+  const handleForgotPasswordVerify = (email: string, otp: string, newPassword: string) =>
+    verifyForgotPasswordOtp({
+      email,
+      otp,
+      newPassword,
+    }).then(() => undefined);
+
+  const handleForgotPasswordResendOtp = (email: string) => resendForgotPasswordOtp({email});
 
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
@@ -146,7 +171,9 @@ const App = () => {
   if (activeScreen === 'signUp') {
     return (
       <SignUpScreen
-        onEmailSignUp={handleEmailSignUp}
+        onEmailSignUp={handleEmailSignUpStart}
+        onVerifyOtp={handleEmailSignupVerification}
+        onResendOtp={handleEmailSignupResendOtp}
         onGoogleSignUp={handleGoogleAuth}
         onOpenSignIn={() => setActiveScreen('signIn')}
       />
@@ -156,8 +183,10 @@ const App = () => {
   return (
     <SignInScreen
       onEmailSignIn={handleEmailSignIn}
+      onForgotPasswordStart={handleForgotPasswordStart}
+      onForgotPasswordVerify={handleForgotPasswordVerify}
+      onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
       onGoogleSignIn={handleGoogleAuth}
-      onForgotPassword={resetPassword}
       onOpenSignUp={() => setActiveScreen('signUp')}
     />
   );

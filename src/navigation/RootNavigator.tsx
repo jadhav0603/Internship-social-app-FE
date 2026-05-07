@@ -8,6 +8,7 @@ import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import {SettingsScreen} from '../screens/settings/SettingsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
+import { CreatePostScreen } from '../screens/createPost/CreatePostScreen';
 
 export type RootStackParamList = {
   Home: undefined;
@@ -16,6 +17,7 @@ export type RootStackParamList = {
   Reels: undefined;
   Settings: undefined;
   Messenger: undefined;
+  CreatePost: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -44,6 +46,15 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
         name="Messenger"
         component={ChatMessagingScreen}
         options={{animation: 'slide_from_right'}}
+      />
+      <Stack.Screen
+        name="CreatePost"
+        component={CreatePostScreen}
+        options={{
+          presentation: 'transparentModal',
+          animation: 'fade_from_bottom',
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
       />
     </Stack.Navigator>
   </NavigationContainer>
