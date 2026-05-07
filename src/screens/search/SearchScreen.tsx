@@ -5,6 +5,7 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Search from './Search';
 import {BottomNavBar} from '../../components/navigation/BottomNavBar';
 import {RootStackParamList} from '../../navigation/RootNavigator';
+import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 
 export const SearchScreen = () => {
@@ -14,8 +15,8 @@ export const SearchScreen = () => {
     navigation.goBack();
   }, [navigation]);
 
-  const handleOpenRecentSearches = useCallback(() => {
-    navigation.navigate('RecentSearches');
+  const handleOpenRecentSearches = useCallback((recentSearches: RecentSearchItem[]) => {
+    navigation.navigate('RecentSearches', {recentSearches});
   }, [navigation]);
 
   return (

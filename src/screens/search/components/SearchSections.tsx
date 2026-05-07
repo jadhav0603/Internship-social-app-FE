@@ -6,6 +6,10 @@ import {
   SearchSuggestion,
   SearchTabKey,
 } from '../data';
+import {
+  RecentSearchItem,
+  TrendingSearchItem,
+} from '../../../services/searchService';
 import {getResultCountForTab} from '../search.utils';
 import {HighlightedText} from './HighlightedText';
 import {RecentSearchList} from './RecentSearchList';
@@ -198,8 +202,8 @@ const DefaultSearchContentComponent = ({
   onRemoveRecentSearch: (value: string) => void;
   onSelectRecentSearch: (value: string) => void;
   onSelectTrendingSearch: (value: string) => void;
-  recentSearches: string[];
-  trendingSearches: string[];
+  recentSearches: RecentSearchItem[];
+  trendingSearches: TrendingSearchItem[];
 }) => {
   const previewRecentSearches = recentSearches.slice(0, 9);
 
@@ -224,10 +228,10 @@ const DefaultSearchContentComponent = ({
         <View style={styles.trendingWrap}>
           {trendingSearches.map(item => (
             <Pressable
-              key={item}
-              onPress={() => onSelectTrendingSearch(item)}
+              key={item.keyword}
+              onPress={() => onSelectTrendingSearch(item.keyword)}
               style={styles.trendingPill}>
-              <Text style={styles.trendingPillText}>{item}</Text>
+              <Text style={styles.trendingPillText}>{item.keyword}</Text>
             </Pressable>
           ))}
         </View>
@@ -556,17 +560,30 @@ const TagsResults = memo(
 
 const SearchResultsContentComponent = ({
   activeTab,
+  canSearch,
   error,
   onRetry,
   query,
   results,
 }: {
   activeTab: SearchTabKey;
+  canSearch: boolean;
   error: string | null;
   onRetry: () => void;
   query: string;
   results: SearchResultsByType;
 }) => {
+  if (!canSearch) {
+    return (
+      <View style={styles.container}>
+        <EmptyStateCard
+          title="Keep typing"
+          description="Type at least 2 characters to search users, posts, and places."
+        />
+      </View>
+    );
+  }
+
   if (error) {
     return (
       <View style={styles.container}>

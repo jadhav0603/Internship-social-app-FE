@@ -33,6 +33,12 @@ export type PostResult = {
   title: string;
   tint: string;
   imageUri?: string;
+  mediaType?: 'image' | 'video';
+  mediaUrl?: string;
+  location?: string;
+  createdAt?: string;
+  likesCount?: number;
+  commentsCount?: number;
   subtitle?: string;
 };
 
@@ -68,15 +74,9 @@ export const SEARCH_DEBOUNCE_MS = 350;
 export const SEARCH_PAGE_LIMIT = 10;
 export const SEARCH_MAX_RECENTS = 20;
 export const SEARCH_RECENTS_STORAGE_KEY = '@socialapp/search/recent-searches';
+export const MIN_SEARCH_QUERY_LENGTH = 2;
 
 export const searchTabs: SearchTabKey[] = ['For You', 'Accounts', 'Posts', 'Places', 'Tags'];
-export const searchTabApiTypeMap: Record<SearchTabKey, SearchApiType> = {
-  'For You': '',
-  Accounts: 'users',
-  Posts: 'posts',
-  Places: 'places',
-  Tags: 'tags',
-};
 
 export const trendingSearches = [
   'monsoon cafe reels',

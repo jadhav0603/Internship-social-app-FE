@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useNavigation} from '@react-navigation/native';
+import {RouteProp, useNavigation, useRoute} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import {RootStackParamList} from '../../navigation/RootNavigator';
@@ -17,11 +17,14 @@ import {useSearchController} from './useSearchController';
 
 export const RecentSearchesScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'RecentSearches'>>();
   const {
     handleClearRecentSearches,
     handleRemoveRecentSearch,
     recentSearches,
-  } = useSearchController();
+  } = useSearchController({
+    initialRecentSearches: route.params?.recentSearches,
+  });
 
   const handleGoBack = useCallback(() => {
     navigation.goBack();

@@ -9,33 +9,64 @@ import {
 import {useFocusEffect} from '@react-navigation/native';
 import {Keyboard} from 'react-native';
 
-import {searchContent} from '../../services/search';
 import {
+  clearRecentSearches as clearRecentSearchesApi,
+  getRecentSearches as getRecentSearchesApi,
+  getSearchResults,
+  getTrendingSearches as getTrendingSearchesApi,
+  RecentSearchItem,
+  TrendingSearchItem,
+} from '../../services/searchService';
+import {
+  MIN_SEARCH_QUERY_LENGTH,
   SEARCH_DEBOUNCE_MS,
   SEARCH_PAGE_LIMIT,
   SearchTabKey,
-  searchTabApiTypeMap,
-  trendingSearches as defaultTrendingSearches,
 } from './data';
-import {
-  clearRecentSearches,
-  loadRecentSearches,
-  removeRecentSearch,
-  saveRecentSearch,
-} from './searchStorage';
 import {
   buildSearchSuggestions,
   createEmptySearchResults,
   createInitialPagination,
+  mapSearchResponseToResults,
   mergeSearchResults,
+  normalizeSearchKey,
   normalizeSearchQuery,
 } from './search.utils';
+import {
+  clearRecentSearches as clearRecentSearchesStorage,
+  loadRecentSearches,
+  removeRecentSearch,
+  saveRecentSearch,
+} from './searchStorage';
+
+const dismissedRecentSearchKeys = new Set<string>();
 
 const getSearchSignature = (query: string, tab: SearchTabKey, page: number) =>
   `${query}::${tab}::${page}`;
 
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong while searching.';
+
+const filterDismissedRecentSearches = (items: RecentSearchItem[]) =>
+  items.filter(item => !dismissedRecentSearchKeys.has(normalizeSearchKey(item.keyword)));
+
+const upsertRecentSearchRecord = (
+  keyword: string,
+  currentRecentSearches: RecentSearchItem[],
+): RecentSearchItem[] => {
+  const normalizedKeyword = normalizeSearchQuery(keyword);
+  const keywordKey = normalizeSearchKey(normalizedKeyword);
+
+  dismissedRecentSearchKeys.delete(keywordKey);
+
+  return [
+    {
+      keyword: normalizedKeyword,
+      searchedAt: new Date().toISOString(),
+    },
+    ...currentRecentSearches.filter(item => normalizeSearchKey(item.keyword) !== keywordKey),
+  ].slice(0, 10);
+};
 
 type ExecuteSearchOptions = {
   ignoreDuplicate?: boolean;
@@ -46,7 +77,11 @@ type ExecuteSearchOptions = {
   tab: SearchTabKey;
 };
 
-export const useSearchController = () => {
+type UseSearchControllerOptions = {
+  initialRecentSearches?: RecentSearchItem[];
+};
+
+export const useSearchController = (options: UseSearchControllerOptions = {}) => {
   const [query, setQuery] = useState('');
   const [activeTab, setActiveTab] = useState<SearchTabKey>('For You');
   const [loading, setLoading] = useState(false);
@@ -54,7 +89,10 @@ export const useSearchController = () => {
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [paginationError, setPaginationError] = useState<string | null>(null);
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [recentSearches, setRecentSearches] = useState<RecentSearchItem[]>(
+    filterDismissedRecentSearches(options.initialRecentSearches || []),
+  );
+  const [trendingSearches, setTrendingSearches] = useState<TrendingSearchItem[]>([]);
   const [results, setResults] = useState(createEmptySearchResults);
   const [pagination, setPagination] = useState(() =>
     createInitialPagination(SEARCH_PAGE_LIMIT),
@@ -63,7 +101,7 @@ export const useSearchController = () => {
   const isMountedRef = useRef(true);
   const requestIdRef = useRef(0);
   const lastRequestSignatureRef = useRef('');
-  const recentSearchesRef = useRef<string[]>([]);
+  const recentSearchesRef = useRef(recentSearches);
   const executeSearchRef = useRef<((options: ExecuteSearchOptions) => Promise<void>) | null>(
     null,
   );
@@ -74,38 +112,79 @@ export const useSearchController = () => {
     () => normalizeSearchQuery(deferredQuery),
     [deferredQuery],
   );
-  const hasQuery = normalizedQuery.length > 0;
-  const trendingSearches = useMemo(() => defaultTrendingSearches.slice(0, 5), []);
+  const hasInputQuery = normalizedQuery.length > 0;
+  const canSearch = normalizedQuery.length >= MIN_SEARCH_QUERY_LENGTH;
 
   useEffect(() => {
     recentSearchesRef.current = recentSearches;
   }, [recentSearches]);
 
-  const hydrateRecentSearches = useCallback(async () => {
-    const storedSearches = await loadRecentSearches();
+  const applyRecentSearches = useCallback((nextSearches: RecentSearchItem[]) => {
+    const filteredRecentSearches = filterDismissedRecentSearches(nextSearches);
 
-    recentSearchesRef.current = storedSearches;
+    recentSearchesRef.current = filteredRecentSearches;
 
     if (!isMountedRef.current) {
       return;
     }
 
-    setRecentSearches(storedSearches);
+    setRecentSearches(filteredRecentSearches);
   }, []);
 
+  const hydrateRecentSearches = useCallback(async () => {
+    const localRecentSearches = await loadRecentSearches();
+
+    try {
+      const backendRecentSearches = await getRecentSearchesApi();
+      const mergedRecentSearches = backendRecentSearches.length
+        ? backendRecentSearches
+        : localRecentSearches.map(keyword => ({
+            keyword,
+            searchedAt: new Date().toISOString(),
+          }));
+
+      applyRecentSearches(mergedRecentSearches);
+    } catch {
+      applyRecentSearches(
+        localRecentSearches.map(keyword => ({
+          keyword,
+          searchedAt: new Date().toISOString(),
+        })),
+      );
+    }
+  }, [applyRecentSearches]);
+
+  const hydrateTrendingSearches = useCallback(async () => {
+    try {
+      const backendTrendingSearches = await getTrendingSearchesApi(10);
+
+      if (!isMountedRef.current) {
+        return;
+      }
+
+      setTrendingSearches(backendTrendingSearches.slice(0, 5));
+    } catch {
+      // Preserve the previous trending snapshot on transient failures.
+    }
+  }, []);
+
+  const hydrateDefaultContent = useCallback(async () => {
+    await Promise.allSettled([hydrateRecentSearches(), hydrateTrendingSearches()]);
+  }, [hydrateRecentSearches, hydrateTrendingSearches]);
+
   useEffect(() => {
-    void hydrateRecentSearches();
+    void hydrateDefaultContent();
 
     return () => {
       isMountedRef.current = false;
       requestIdRef.current += 1;
     };
-  }, [hydrateRecentSearches]);
+  }, [hydrateDefaultContent]);
 
   useFocusEffect(
     useCallback(() => {
-      void hydrateRecentSearches();
-    }, [hydrateRecentSearches]),
+      void hydrateDefaultContent();
+    }, [hydrateDefaultContent]),
   );
 
   const resetSearchState = useCallback(() => {
@@ -118,41 +197,62 @@ export const useSearchController = () => {
     setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
   }, []);
 
-  const persistRecentSearch = useCallback(async (value: string) => {
-    const nextSearches = await saveRecentSearch(value, recentSearchesRef.current);
+  const persistRecentSearchLocally = useCallback(async (value: string) => {
+    const persistedKeywords = await saveRecentSearch(
+      value,
+      recentSearchesRef.current.map(item => item.keyword),
+    );
+    const nextRecentSearches = upsertRecentSearchRecord(
+      value,
+      persistedKeywords.map(keyword => ({
+        keyword,
+        searchedAt: new Date().toISOString(),
+      })),
+    );
 
-    recentSearchesRef.current = nextSearches;
+    recentSearchesRef.current = nextRecentSearches;
 
     if (!isMountedRef.current) {
       return;
     }
 
-    setRecentSearches(nextSearches);
+    setRecentSearches(nextRecentSearches);
   }, []);
 
   const handleRemoveRecentSearch = useCallback(async (value: string) => {
-    const nextSearches = await removeRecentSearch(value, recentSearchesRef.current);
+    const recentSearchKey = normalizeSearchKey(value);
+    dismissedRecentSearchKeys.add(recentSearchKey);
+    const persistedKeywords = await removeRecentSearch(
+      value,
+      recentSearchesRef.current.map(item => item.keyword),
+    );
 
-    recentSearchesRef.current = nextSearches;
+    const nextRecentSearches = persistedKeywords.map(keyword => ({
+      keyword,
+      searchedAt: new Date().toISOString(),
+    }));
+
+    recentSearchesRef.current = nextRecentSearches;
 
     if (!isMountedRef.current) {
       return;
     }
 
-    setRecentSearches(nextSearches);
+    setRecentSearches(nextRecentSearches);
   }, []);
 
   const handleClearRecentSearches = useCallback(async () => {
-    const nextSearches = await clearRecentSearches();
-
-    recentSearchesRef.current = nextSearches;
-
-    if (!isMountedRef.current) {
-      return;
+    try {
+      await clearRecentSearchesApi();
+      await clearRecentSearchesStorage();
+      dismissedRecentSearchKeys.clear();
+      applyRecentSearches([]);
+    } catch {
+      await clearRecentSearchesStorage();
+      dismissedRecentSearchKeys.clear();
+      applyRecentSearches([]);
     }
-
-    setRecentSearches(nextSearches);
-  }, []);
+  }, [applyRecentSearches]);
 
   const executeSearch = useCallback(
     async ({
@@ -164,13 +264,15 @@ export const useSearchController = () => {
       tab,
     }: ExecuteSearchOptions) => {
       const normalizedValue = normalizeSearchQuery(searchQuery);
-      if (!normalizedValue) {
+
+      if (normalizedValue.length < MIN_SEARCH_QUERY_LENGTH) {
         resetSearchState();
         lastRequestSignatureRef.current = '';
         return;
       }
 
       const requestSignature = getSearchSignature(normalizedValue, tab, page);
+
       if (!ignoreDuplicate && lastRequestSignatureRef.current === requestSignature) {
         return;
       }
@@ -178,13 +280,10 @@ export const useSearchController = () => {
       lastRequestSignatureRef.current = requestSignature;
       const requestId = ++requestIdRef.current;
 
-      if (persistRecent) {
-        await persistRecentSearch(normalizedValue);
-      }
-
       if (page === 1) {
         setError(null);
         setPaginationError(null);
+
         if (refresh) {
           setRefreshing(true);
         } else {
@@ -197,34 +296,55 @@ export const useSearchController = () => {
       }
 
       try {
-        const response = await searchContent({
+        const response = await getSearchResults({
           query: normalizedValue,
-          type: searchTabApiTypeMap[tab],
           page,
           limit: SEARCH_PAGE_LIMIT,
+          persistRecent,
         });
 
         if (!isMountedRef.current || requestId !== requestIdRef.current) {
           return;
         }
 
+        const mappedResults = mapSearchResponseToResults(response);
+        console.log('[search][frontend] Search results ready for screen.', {
+          query: normalizedValue,
+          page,
+          accountsCount: mappedResults.accounts.length,
+          postsCount: mappedResults.posts.length,
+          placesCount: mappedResults.places.length,
+          tagsCount: mappedResults.tags.length,
+        });
+
         setResults(currentResults =>
           page === 1
-            ? response.results
-            : mergeSearchResults(currentResults, response.results),
+            ? mappedResults
+            : mergeSearchResults(currentResults, mappedResults),
         );
-        setPagination(response.pagination);
+        setPagination({
+          page: response.pagination.page,
+          limit: response.pagination.limit,
+          hasMore: response.pagination.hasMore,
+          total: null,
+        });
+
+        if (persistRecent && page === 1) {
+          await persistRecentSearchLocally(normalizedValue);
+        }
       } catch (searchError) {
         if (!isMountedRef.current || requestId !== requestIdRef.current) {
           return;
         }
 
         const nextErrorMessage = getErrorMessage(searchError);
+
         if (page === 1) {
           if (!refresh) {
             setResults(createEmptySearchResults());
             setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
           }
+
           setError(nextErrorMessage);
         } else {
           setPaginationError(nextErrorMessage);
@@ -239,7 +359,7 @@ export const useSearchController = () => {
         setLoadingMore(false);
       }
     },
-    [persistRecentSearch, resetSearchState],
+    [persistRecentSearchLocally, resetSearchState],
   );
 
   useEffect(() => {
@@ -247,27 +367,41 @@ export const useSearchController = () => {
   }, [executeSearch]);
 
   useEffect(() => {
-    if (!hasQuery) {
+    if (!hasInputQuery) {
       resetSearchState();
       lastRequestSignatureRef.current = '';
+      return;
+    }
+
+    if (!canSearch) {
+      requestIdRef.current += 1;
+      setLoading(false);
+      setLoadingMore(false);
+      setRefreshing(false);
+      setError(null);
+      setPaginationError(null);
+      setResults(createEmptySearchResults());
+      setPagination(createInitialPagination(SEARCH_PAGE_LIMIT));
       return;
     }
 
     const debounceTimeout = setTimeout(() => {
       void executeSearchRef.current?.({
         page: 1,
+        persistRecent: true,
         searchQuery: normalizedQuery,
         tab: activeTab,
       });
     }, SEARCH_DEBOUNCE_MS);
 
     return () => clearTimeout(debounceTimeout);
-  }, [activeTab, hasQuery, normalizedQuery, resetSearchState]);
+  }, [activeTab, canSearch, hasInputQuery, normalizedQuery, resetSearchState]);
 
   const runSearchTerm = useCallback(
     (value: string, tab: SearchTabKey = 'For You') => {
       const nextQuery = normalizeSearchQuery(value);
-      if (!nextQuery) {
+
+      if (nextQuery.length < MIN_SEARCH_QUERY_LENGTH) {
         return;
       }
 
@@ -289,14 +423,14 @@ export const useSearchController = () => {
   const handleQueryChange = useCallback((value: string) => {
     setQuery(value);
 
-    if (!normalizeSearchQuery(value)) {
+    if (normalizeSearchQuery(value).length < MIN_SEARCH_QUERY_LENGTH) {
       setActiveTab('For You');
       lastRequestSignatureRef.current = '';
     }
   }, []);
 
   const handleSearch = useCallback(() => {
-    if (!hasQuery) {
+    if (!canSearch) {
       return;
     }
 
@@ -309,7 +443,7 @@ export const useSearchController = () => {
       searchQuery: normalizedQuery,
       tab: activeTab,
     });
-  }, [activeTab, executeSearch, hasQuery, normalizedQuery]);
+  }, [activeTab, canSearch, executeSearch, normalizedQuery]);
 
   const handleClear = useCallback(() => {
     requestIdRef.current += 1;
@@ -345,7 +479,7 @@ export const useSearchController = () => {
   }, []);
 
   const handleLoadMore = useCallback(() => {
-    if (!hasQuery || loading || loadingMore || !pagination.hasMore) {
+    if (!canSearch || loading || loadingMore || !pagination.hasMore) {
       return;
     }
 
@@ -356,8 +490,8 @@ export const useSearchController = () => {
     });
   }, [
     activeTab,
+    canSearch,
     executeSearch,
-    hasQuery,
     loading,
     loadingMore,
     normalizedQuery,
@@ -366,7 +500,7 @@ export const useSearchController = () => {
   ]);
 
   const handleRetry = useCallback(() => {
-    if (!hasQuery) {
+    if (!canSearch) {
       return;
     }
 
@@ -376,16 +510,16 @@ export const useSearchController = () => {
       searchQuery: normalizedQuery,
       tab: activeTab,
     });
-  }, [activeTab, executeSearch, hasQuery, normalizedQuery]);
+  }, [activeTab, canSearch, executeSearch, normalizedQuery]);
 
   const handleRefresh = useCallback(async () => {
     if (loading || loadingMore || refreshing) {
       return;
     }
 
-    if (!hasQuery) {
+    if (!canSearch) {
       setRefreshing(true);
-      await hydrateRecentSearches();
+      await hydrateDefaultContent();
 
       if (!isMountedRef.current) {
         return;
@@ -404,9 +538,9 @@ export const useSearchController = () => {
     });
   }, [
     activeTab,
+    canSearch,
     executeSearch,
-    hasQuery,
-    hydrateRecentSearches,
+    hydrateDefaultContent,
     loading,
     loadingMore,
     normalizedQuery,
@@ -414,7 +548,7 @@ export const useSearchController = () => {
   ]);
 
   const handleRetryLoadMore = useCallback(() => {
-    if (!hasQuery) {
+    if (!canSearch) {
       return;
     }
 
@@ -424,7 +558,7 @@ export const useSearchController = () => {
       searchQuery: normalizedQuery,
       tab: activeTab,
     });
-  }, [activeTab, executeSearch, hasQuery, normalizedQuery, pagination.page]);
+  }, [activeTab, canSearch, executeSearch, normalizedQuery, pagination.page]);
 
   const suggestions = useMemo(
     () =>
@@ -439,6 +573,7 @@ export const useSearchController = () => {
 
   return {
     activeTab,
+    canSearch,
     error,
     handleClear,
     handleLoadMore,
@@ -453,7 +588,7 @@ export const useSearchController = () => {
     handleSelectSuggestion,
     handleSelectTab,
     handleSelectTrendingSearch,
-    hasQuery,
+    hasInputQuery,
     loading,
     loadingMore,
     pagination,
@@ -466,4 +601,3 @@ export const useSearchController = () => {
     trendingSearches,
   };
 };
-

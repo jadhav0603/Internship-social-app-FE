@@ -2,11 +2,12 @@ import React, {memo} from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Svg, {Circle, Line} from 'react-native-svg';
 
+import {RecentSearchItem} from '../../../services/searchService';
 import styles from './searchSections.styles';
 
 type RecentSearchListProps = {
   emptyMessage?: string;
-  items: string[];
+  items: RecentSearchItem[];
   onRemoveItem: (value: string) => void;
   onSelectItem?: (value: string) => void;
 };
@@ -57,22 +58,23 @@ const RecentSearchListComponent = ({
   return (
     <View style={styles.recentList}>
       {items.map(item => {
+        const itemKey = `${item.keyword}-${item.searchedAt}`;
         const content = (
           <>
             <RecentClockIcon />
             <View style={styles.recentTextBlock}>
               <Text numberOfLines={1} style={styles.recentText}>
-                {item}
+                {item.keyword}
               </Text>
             </View>
           </>
         );
 
         return (
-          <View key={item} style={styles.recentRow}>
+          <View key={itemKey} style={styles.recentRow}>
             {onSelectItem ? (
               <Pressable
-                onPress={() => onSelectItem(item)}
+                onPress={() => onSelectItem(item.keyword)}
                 style={styles.recentContentButton}>
                 {content}
               </Pressable>
@@ -82,7 +84,7 @@ const RecentSearchListComponent = ({
 
             <Pressable
               hitSlop={8}
-              onPress={() => onRemoveItem(item)}
+              onPress={() => onRemoveItem(item.keyword)}
               style={styles.recentRemoveButton}>
               <View style={styles.recentRemoveLine} />
               <View

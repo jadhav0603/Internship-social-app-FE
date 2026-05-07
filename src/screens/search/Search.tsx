@@ -2,7 +2,6 @@ import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
-  FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {FlashList} from '@shopify/flash-list';
 
 import SearchHeader from './components/SearchHeader';
 import SearchLoadingState from './components/SearchSkeleton';
@@ -20,6 +20,7 @@ import {
   SearchResultsContent,
   SearchSuggestionsContent,
 } from './components/SearchSections';
+import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
 
@@ -27,7 +28,7 @@ import styles from './search.style';
 
 type SearchProps = {
   onGoBack: () => void;
-  onOpenRecentSearches: () => void;
+  onOpenRecentSearches: (recentSearches: RecentSearchItem[]) => void;
 };
 
 type SearchListItem = {
@@ -39,6 +40,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const {
     activeTab,
+    canSearch,
     error,
     handleClear,
     handleLoadMore,
@@ -52,7 +54,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
     handleSelectSuggestion,
     handleSelectTab,
     handleSelectTrendingSearch,
-    hasQuery,
+    hasInputQuery,
     loading,
     loadingMore,
     pagination,
@@ -68,8 +70,13 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const listData = useMemo<SearchListItem[]>(() => {
-    if (!hasQuery) {
-      return [{id: 'default', type: 'default'}];
+    if (!canSearch) {
+      return hasInputQuery && suggestions.length > 0
+        ? [
+            {id: 'suggestions', type: 'suggestions'},
+            {id: 'default', type: 'default'},
+          ]
+        : [{id: 'default', type: 'default'}];
     }
 
     const items: SearchListItem[] = [];
@@ -81,7 +88,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
     items.push({id: 'content', type: 'content'});
 
     return items;
-  }, [hasQuery, suggestions.length]);
+  }, [canSearch, hasInputQuery, suggestions.length]);
 
   const headerBackdropOpacity = scrollY.interpolate({
     inputRange: [0, 56, 140],
@@ -103,7 +110,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
   );
 
   const renderFooter = useCallback(() => {
-    if (!hasQuery) {
+    if (!canSearch) {
       return null;
     }
 
@@ -131,8 +138,8 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
 
     return <View style={styles.footerInset} />;
   }, [
+    canSearch,
     handleRetryLoadMore,
-    hasQuery,
     loadingMore,
     pagination.hasMore,
     paginationError,
@@ -156,6 +163,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
         ) : (
           <SearchResultsContent
             activeTab={activeTab}
+            canSearch={canSearch}
             error={error}
             onRetry={handleRetry}
             query={query}
@@ -166,7 +174,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
 
       return (
         <DefaultSearchContent
-          onOpenRecentSearches={onOpenRecentSearches}
+          onOpenRecentSearches={() => onOpenRecentSearches(recentSearches)}
           onRemoveRecentSearch={handleRemoveRecentSearch}
           onSelectRecentSearch={handleSelectRecentSearch}
           onSelectTrendingSearch={handleSelectTrendingSearch}
@@ -177,6 +185,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
     },
     [
       activeTab,
+      canSearch,
       error,
       handleRemoveRecentSearch,
       handleRetry,
@@ -212,12 +221,12 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
             query={query}
           />
         </Animated.View>
-        {hasQuery ? (
+        {canSearch ? (
           <SearchTabs activeTab={activeTab} onSelectTab={handleSelectTab} />
         ) : null}
       </View>
 
-      <FlatList
+      <FlashList
         contentContainerStyle={styles.listContent}
         data={listData}
         decelerationRate="fast"

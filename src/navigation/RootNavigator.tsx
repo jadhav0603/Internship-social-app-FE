@@ -11,11 +11,14 @@ import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { ReelsScreen }   from '../screens/reels/ReelsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { CreatePostScreen } from '../screens/createPost/CreatePostScreen';
+import {RecentSearchItem} from '../services/searchService';
 
 export type RootStackParamList = {
   Home:     undefined;
   Search:   undefined;
-  RecentSearches: undefined;
+  RecentSearches: {
+    recentSearches?: RecentSearchItem[];
+  } | undefined;
   Profile:  undefined;
   Reels:    undefined;
   Settings: undefined;

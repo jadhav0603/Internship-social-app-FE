@@ -44,9 +44,9 @@ const warnAboutStorageFallback = () => {
 const getStorageAdapter = (): StorageAdapter => {
   const nativeStorageModule =
     (TurboModuleRegistry
-      ? TurboModuleRegistry.get<NativeStorageModule>('PlatformLocalStorage') ||
-        TurboModuleRegistry.get<NativeStorageModule>('RNC_AsyncSQLiteDBStorage') ||
-        TurboModuleRegistry.get<NativeStorageModule>('RNCAsyncStorage')
+      ? (TurboModuleRegistry.get('PlatformLocalStorage') as NativeStorageModule | null) ||
+        (TurboModuleRegistry.get('RNC_AsyncSQLiteDBStorage') as NativeStorageModule | null) ||
+        (TurboModuleRegistry.get('RNCAsyncStorage') as NativeStorageModule | null)
       : null) ??
     NativeModules.PlatformLocalStorage ??
     NativeModules.RNC_AsyncSQLiteDBStorage ??
@@ -74,25 +74,34 @@ const getStorageAdapter = (): StorageAdapter => {
     return {
       getItem: key =>
         new Promise((resolve, reject) => {
-          nativeStorageModule.multiGet?.([key], (errors, result) => {
+          nativeStorageModule.multiGet?.(
+            [key],
+            (
+              errors?: readonly unknown[] | null,
+              result?: readonly [string, string | null][],
+            ) => {
             if (errors?.length) {
               reject(errors[0]);
               return;
             }
 
             resolve(result?.[0]?.[1] ?? null);
-          });
+            },
+          );
         }),
       setItem: (key, value) =>
         new Promise((resolve, reject) => {
-          nativeStorageModule.multiSet?.([[key, value]], errors => {
+          nativeStorageModule.multiSet?.(
+            [[key, value]],
+            (errors?: readonly unknown[] | null) => {
             if (errors?.length) {
               reject(errors[0]);
               return;
             }
 
             resolve();
-          });
+            },
+          );
         }),
     };
   }
