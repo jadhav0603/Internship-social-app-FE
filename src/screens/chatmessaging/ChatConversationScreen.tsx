@@ -1,6 +1,18 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
+  ActivityIndicator,
   Alert,
+  FlatList,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -8,45 +20,34 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import FastImage from 'react-native-fast-image';
+import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
+import Modal from 'react-native-modal';
 import LinearGradient from 'react-native-linear-gradient';
+import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
 import {
   type ChatAttachment,
   type ChatConversationSummary,
   type ChatMessage,
+  uploadChatImages,
 } from '../../services/chatmessaging/chatApi';
 import {colors, spacing} from '../../theme';
 
-const EMOJIS = ['😀', '😂', '🔥', '❤️', '👏', '🎉', '😎', '🙏'];
-
-const buildDraftAttachment = (
-  kind: 'photo' | 'video' | 'file',
-): ChatAttachment => {
-  if (kind === 'photo') {
-    return {
-      url: '',
-      mimeType: 'image/mock',
-      fileName: `snapshot-${Date.now()}.jpg`,
-      size: 240000,
-    };
-  }
-
-  if (kind === 'video') {
-    return {
-      url: '',
-      mimeType: 'video/mock',
-      fileName: `clip-${Date.now()}.mp4`,
-      size: 2800000,
-    };
-  }
-
-  return {
-    url: '',
-    mimeType: 'application/mock',
-    fileName: `notes-${Date.now()}.pdf`,
-    size: 86000,
-  };
+type DraftMedia = {
+  id: string;
+  uri: string;
+  fileName: string;
+  type: string;
+  width?: number;
+  height?: number;
+  size?: number;
+  progress: number;
+  status: 'ready' | 'uploading' | 'failed';
 };
 
 type ChatConversationScreenProps = {
@@ -61,8 +62,80 @@ type ChatConversationScreenProps = {
   onSendMessage: (payload: {
     text: string;
     attachments: ChatAttachment[];
+    type: 'text' | 'media' | 'image' | 'emoji';
   }) => Promise<void>;
 };
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+const EMOJI_GROUPS = [
+  {
+    title: 'Smileys',
+    items: [
+      '\u{1F600}',
+      '\u{1F601}',
+      '\u{1F602}',
+      '\u{1F923}',
+      '\u{1F60A}',
+      '\u{1F60D}',
+      '\u{1F618}',
+      '\u{1F60E}',
+      '\u{1F642}',
+      '\u{1F917}',
+      '\u{1F914}',
+      '\u{1F62D}',
+      '\u{1F621}',
+      '\u{1F973}',
+      '\u{1F929}',
+      '\u{1FAE3}',
+    ],
+  },
+  {
+    title: 'Gestures',
+    items: [
+      '\u{1F44D}',
+      '\u{1F44E}',
+      '\u{1F44F}',
+      '\u{1F64C}',
+      '\u{1F91D}',
+      '\u{1F64F}',
+      '\u{1F44C}',
+      '\u270C\uFE0F',
+      '\u{1F91E}',
+      '\u{1F4AA}',
+      '\u{1F44B}',
+      '\u{1F525}',
+      '\u2764\uFE0F',
+      '\u{1F499}',
+      '\u{1F4AF}',
+      '\u2728',
+    ],
+  },
+  {
+    title: 'Chat',
+    items: [
+      '\u{1F389}',
+      '\u{1F382}',
+      '\u{1F381}',
+      '\u2615',
+      '\u{1F355}',
+      '\u{1F354}',
+      '\u{1F97A}',
+      '\u{1F634}',
+      '\u{1F92F}',
+      '\u{1F605}',
+      '\u{1F607}',
+      '\u{1F61C}',
+      '\u{1F62C}',
+      '\u{1F60C}',
+      '\u{1FAF6}',
+      '\u{1F4AC}',
+    ],
+  },
+];
+
+const EMOJI_ONLY_REGEX =
+  /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\u200d\uFE0F\s]+$/u;
 
 const formatTime = (value?: string | null) => {
   if (!value) {
@@ -80,6 +153,27 @@ const formatTime = (value?: string | null) => {
   });
 };
 
+const formatDayLabel = (value?: string | null) => {
+  if (!value) {
+    return 'Today';
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return 'Today';
+  }
+
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) {
+    return 'Today';
+  }
+
+  return date.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+  });
+};
+
 const formatSize = (size: number) => {
   if (size >= 1000000) {
     return `${(size / 1000000).toFixed(1)} MB`;
@@ -92,6 +186,236 @@ const formatSize = (size: number) => {
   return `${size} B`;
 };
 
+const isEmojiOnlyMessage = (value: string) => {
+  const trimmed = value.trim();
+  return Boolean(trimmed) && EMOJI_ONLY_REGEX.test(trimmed);
+};
+
+const buildImageAttachment = (
+  item: DraftMedia,
+  uploaded?: ChatAttachment,
+): ChatAttachment => ({
+  kind: 'image',
+  url: uploaded?.url || item.uri,
+  thumbnailUrl: uploaded?.thumbnailUrl || uploaded?.url || item.uri,
+  mimeType: uploaded?.mimeType || item.type || 'image/jpeg',
+  fileName: uploaded?.fileName || item.fileName,
+  size: uploaded?.size || item.size || 0,
+  width: uploaded?.width ?? item.width ?? null,
+  height: uploaded?.height ?? item.height ?? null,
+  duration: uploaded?.duration ?? null,
+  publicId: uploaded?.publicId,
+  resourceType: uploaded?.resourceType || 'image',
+});
+
+// ── Professional SVG icons ─────────────────────────────────
+const BackArrowIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path d="M19 12H5M12 5l-7 7 7 7" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+const SendPlaneIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path d="M22 2L11 13" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M22 2L15 22l-4-9-9-4 20-7z" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+const AttachIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
+      stroke="rgba(255,255,255,0.8)" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+const EmojiIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.6)" strokeWidth={1.8} />
+    <Path d="M8 14s1.5 2 4 2 4-2 4-2" stroke="rgba(255,255,255,0.6)" strokeWidth={1.8} strokeLinecap="round" />
+    <Line x1="9" y1="9" x2="9.01" y2="9" stroke="rgba(255,255,255,0.6)" strokeWidth={2.5} strokeLinecap="round" />
+    <Line x1="15" y1="9" x2="15.01" y2="9" stroke="rgba(255,255,255,0.6)" strokeWidth={2.5} strokeLinecap="round" />
+  </Svg>
+);
+
+const CloseIcon = ({size = 14}: {size?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M18 6L6 18M6 6l12 12" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" />
+  </Svg>
+);
+
+const CallIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.11a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .5h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 8.28A16 16 0 0015.71 17.9l1.16-1.16a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"
+      stroke="rgba(255,255,255,0.9)" strokeWidth={1.8} strokeLinejoin="round" />
+  </Svg>
+);
+
+const VideoIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Polyline points="23 7 16 12 23 17 23 7" stroke="rgba(255,255,255,0.9)" strokeWidth={1.8} strokeLinejoin="round" />
+    <Rect x="1" y="5" width="15" height="14" rx="2" ry="2" stroke="rgba(255,255,255,0.9)" strokeWidth={1.8} />
+  </Svg>
+);
+
+const getMessageTicks = (message: ChatMessage) => {
+  if (message.deliveryStatus === 'failed') return '!';
+  if (message.deliveryStatus === 'sending') return '\u23F3';
+  if (message.deliveryStatus === 'seen' || message.seenAt) return '\u2713\u2713';
+  if (message.deliveryStatus === 'received') return '\u2713\u2713';
+  return '\u2713';
+};
+
+const MessageBubble = memo(
+  ({
+    item,
+    isMine,
+    maxBubbleWidth,
+    onPreviewImage,
+  }: {
+    item: ChatMessage;
+    isMine: boolean;
+    maxBubbleWidth: number;
+    onPreviewImage: (attachment: ChatAttachment) => void;
+  }) => {
+    const imageAttachments = item.attachments.filter(
+      attachment =>
+        attachment.kind === 'image' || attachment.resourceType === 'image',
+    );
+    const emojiOnly =
+      item.type === 'emoji' ||
+      (!imageAttachments.length && isEmojiOnlyMessage(item.text));
+
+    return (
+      <Animated.View
+        entering={FadeInDown.duration(220)}
+        layout={Layout.springify()}
+        style={[
+          styles.messageBlock,
+          isMine ? styles.messageBlockMine : styles.messageBlockOther,
+        ]}>
+        <View
+          style={[
+            styles.messageBubble,
+            {maxWidth: maxBubbleWidth},
+            isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
+            emojiOnly && styles.messageBubbleEmoji,
+          ]}>
+          {imageAttachments.length > 0 ? (
+            <View style={styles.imageGrid}>
+              {imageAttachments.map(attachment => {
+                const aspectRatio =
+                  attachment.width && attachment.height
+                    ? attachment.width / attachment.height
+                    : 1;
+
+                return (
+                  <Pressable
+                    key={`${item.id}-${attachment.url}`}
+                    onPress={() => onPreviewImage(attachment)}
+                    style={styles.imageWrap}>
+                    <FastImage
+                      source={{
+                        uri: attachment.thumbnailUrl || attachment.url,
+                        priority: FastImage.priority.normal,
+                        cache: FastImage.cacheControl.immutable,
+                      }}
+                      style={[
+                        styles.messageImage,
+                        {
+                          aspectRatio:
+                            aspectRatio > 0.6 && aspectRatio < 1.8
+                              ? aspectRatio
+                              : 1,
+                        },
+                      ]}
+                      resizeMode={FastImage.resizeMode.cover}
+                    />
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {item.text ? (
+            <Text
+              style={[
+                styles.messageText,
+                emojiOnly && styles.emojiMessageText,
+              ]}>
+              {item.text}
+            </Text>
+          ) : null}
+
+          <View
+            style={[
+              styles.messageFooter,
+              isMine ? styles.messageFooterMine : styles.messageFooterOther,
+            ]}>
+            <Text style={styles.messageTime}>{formatTime(item.createdAt)}</Text>
+            {isMine ? (
+              <Text
+                style={[
+                  styles.messageTicks,
+                  item.deliveryStatus === 'seen' || item.seenAt
+                    ? styles.messageTicksSeen
+                    : null,
+                  item.deliveryStatus === 'failed' ? styles.failedStatus : null,
+                ]}>
+                {getMessageTicks(item)}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      </Animated.View>
+    );
+  },
+);
+
+const ComposerThumbnail = memo(
+  ({
+    item,
+    onRemove,
+  }: {
+    item: DraftMedia;
+    onRemove: (id: string) => void;
+  }) => (
+    <Animated.View
+      entering={FadeIn.duration(160)}
+      style={styles.draftAttachmentCard}>
+      <FastImage
+        source={{uri: item.uri, cache: FastImage.cacheControl.web}}
+        style={styles.draftAttachmentImage}
+        resizeMode={FastImage.resizeMode.cover}
+      />
+      <View style={styles.draftAttachmentOverlay}>
+        <Text style={styles.draftAttachmentName} numberOfLines={1}>
+          {item.fileName}
+        </Text>
+        <Text style={styles.draftAttachmentMeta}>
+          {item.size ? formatSize(item.size) : 'Image'}
+        </Text>
+        {item.status === 'uploading' ? (
+          <View style={styles.uploadBarTrack}>
+            <View
+              style={[
+                styles.uploadBarFill,
+                {width: `${Math.max(8, Math.round(item.progress * 100))}%`},
+              ]}
+            />
+          </View>
+        ) : null}
+      </View>
+      <Pressable
+        onPress={() => onRemove(item.id)}
+        style={styles.removeAttachmentButton}
+        hitSlop={8}>
+        <CloseIcon size={12} />
+      </Pressable>
+    </Animated.View>
+  ),
+);
+
 const ChatConversationScreen = ({
   conversation,
   currentUserId,
@@ -103,26 +427,43 @@ const ChatConversationScreen = ({
   sending,
   typingUserName,
 }: ChatConversationScreenProps) => {
+  const insets = useSafeAreaInsets();
+  const {width} = useWindowDimensions();
   const [draftText, setDraftText] = useState('');
-  const [draftAttachments, setDraftAttachments] = useState<ChatAttachment[]>([]);
-  const [showEmojiTray, setShowEmojiTray] = useState(false);
+  const [draftMedia, setDraftMedia] = useState<DraftMedia[]>([]);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showAttachSheet, setShowAttachSheet] = useState(false);
+  const [previewAttachment, setPreviewAttachment] =
+    useState<ChatAttachment | null>(null);
+  const [composerHeight, setComposerHeight] = useState(46);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scrollViewRef = useRef<ScrollView | null>(null);
+  const listRef = useRef<FlatList<ChatMessage> | null>(null);
 
   const otherParticipant = conversation.otherParticipant;
+  const avatarLabel = (
+    otherParticipant.displayName ||
+    otherParticipant.email ||
+    'U'
+  )
+    .charAt(0)
+    .toUpperCase();
+  const maxBubbleWidth = Math.min(width * 0.7, 280);
 
   useEffect(() => {
     setDraftText('');
-    setDraftAttachments([]);
-    setShowEmojiTray(false);
+    setDraftMedia([]);
+    setShowEmojiPicker(false);
+    setShowAttachSheet(false);
     onTypingChange(false);
   }, [conversation.id, onTypingChange]);
 
   useEffect(() => {
-    if (scrollViewRef.current) {
-      scrollViewRef.current.scrollToEnd({animated: true});
-    }
-  }, [messages]);
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToEnd({animated: true});
+    }, 40);
+
+    return () => clearTimeout(timer);
+  }, [messages.length]);
 
   useEffect(
     () => () => {
@@ -142,6 +483,16 @@ const ChatConversationScreen = ({
     return otherParticipant.email || 'Realtime conversation';
   }, [otherParticipant.email, typingUserName]);
 
+  const setUploadProgress = useCallback((progress: number) => {
+    setDraftMedia(current =>
+      current.map(item => ({
+        ...item,
+        status: 'uploading',
+        progress,
+      })),
+    );
+  }, []);
+
   const handleDraftChange = (value: string) => {
     setDraftText(value);
     onTypingChange(true);
@@ -155,40 +506,169 @@ const ChatConversationScreen = ({
     }, 1200);
   };
 
-  const handleQuickAttach = (kind: 'photo' | 'video' | 'file') => {
-    setDraftAttachments(current => [...current, buildDraftAttachment(kind)]);
-  };
-
-  const handleRemoveAttachment = (fileName: string) => {
-    setDraftAttachments(current =>
-      current.filter(item => item.fileName !== fileName),
-    );
-  };
-
-  const handleSend = async () => {
-    const nextText = draftText.trim();
-
-    if (!nextText && draftAttachments.length === 0) {
+  const appendMediaAssets = useCallback((assets?: any[]) => {
+    if (!assets?.length) {
       return;
     }
 
-    await onSendMessage({
-      text: nextText,
-      attachments: draftAttachments,
+    setDraftMedia(current => [
+      ...current,
+      ...assets
+        .filter(asset => asset?.uri)
+        .map(asset => ({
+          id: `${asset.uri}-${Date.now()}-${Math.random()}`,
+          uri: asset.uri,
+          fileName: asset.fileName || `image-${Date.now()}.jpg`,
+          type: asset.type || 'image/jpeg',
+          width: asset.width,
+          height: asset.height,
+          size: asset.fileSize,
+          progress: 0,
+          status: 'ready' as const,
+        })),
+    ]);
+  }, []);
+
+  const handleOpenGallery = useCallback(async () => {
+    setShowAttachSheet(false);
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 6,
+      quality: 0.9,
     });
 
-    setDraftText('');
-    setDraftAttachments([]);
-    setShowEmojiTray(false);
-    onTypingChange(false);
-  };
+    if (result.didCancel) {
+      return;
+    }
 
-  const showComingSoon = (label: string) => {
-    Alert.alert(
-      label,
-      `${label} UI is ready. Hook in device media/calling services next.`,
-    );
-  };
+    if (result.errorCode) {
+      Alert.alert(
+        'Media unavailable',
+        result.errorMessage || 'Unable to open gallery.',
+      );
+      return;
+    }
+
+    appendMediaAssets(result.assets);
+  }, [appendMediaAssets]);
+
+  const handleOpenCamera = useCallback(async () => {
+    setShowAttachSheet(false);
+    const result = await launchCamera({
+      mediaType: 'photo',
+      quality: 0.9,
+      saveToPhotos: true,
+    });
+
+    if (result.didCancel) {
+      return;
+    }
+
+    if (result.errorCode) {
+      Alert.alert(
+        'Camera unavailable',
+        result.errorMessage || 'Unable to open camera.',
+      );
+      return;
+    }
+
+    appendMediaAssets(result.assets);
+  }, [appendMediaAssets]);
+
+  const handleRemoveAttachment = useCallback((id: string) => {
+    setDraftMedia(current => current.filter(item => item.id !== id));
+  }, []);
+
+  const handleSend = useCallback(async () => {
+    const nextText = draftText.trim();
+
+    if (!nextText && draftMedia.length === 0) {
+      return;
+    }
+
+    try {
+      let uploadedAttachments: ChatAttachment[] = [];
+
+      if (draftMedia.length > 0) {
+        setUploadProgress(0.08);
+        uploadedAttachments = await uploadChatImages(
+          draftMedia.map(item => ({
+            uri: item.uri,
+            fileName: item.fileName,
+            type: item.type,
+          })),
+          progress => setUploadProgress(progress),
+        );
+        setUploadProgress(1);
+      }
+
+      const type: 'text' | 'media' | 'image' | 'emoji' =
+        uploadedAttachments.length > 0
+          ? nextText
+            ? 'media'
+            : 'image'
+          : isEmojiOnlyMessage(nextText)
+          ? 'emoji'
+          : 'text';
+
+      await onSendMessage({
+        text: nextText,
+        attachments:
+          uploadedAttachments.length > 0
+            ? uploadedAttachments
+            : draftMedia.map(item => buildImageAttachment(item)),
+        type,
+      });
+
+      setDraftText('');
+      setDraftMedia([]);
+      setShowEmojiPicker(false);
+      setComposerHeight(46);
+      onTypingChange(false);
+    } catch (error) {
+      setDraftMedia(current =>
+        current.map(item => ({
+          ...item,
+          status: 'failed',
+        })),
+      );
+      Alert.alert(
+        'Send failed',
+        error instanceof Error ? error.message : 'Unable to send your message.',
+      );
+    }
+  }, [
+    draftMedia,
+    draftText,
+    onSendMessage,
+    onTypingChange,
+    setUploadProgress,
+  ]);
+
+  // Emoji: allow multiple selections — do NOT close picker
+  const handleEmojiSelect = useCallback(
+    (emoji: string) => {
+      setDraftText(current => `${current}${emoji}`);
+      onTypingChange(true);
+    },
+    [onTypingChange],
+  );
+
+  const renderItem = useCallback(
+    ({item}: {item: ChatMessage; index: number}) => {
+      const isMine = item.senderId === currentUserId;
+
+      return (
+        <MessageBubble
+          item={item}
+          isMine={isMine}
+          maxBubbleWidth={maxBubbleWidth}
+          onPreviewImage={setPreviewAttachment}
+        />
+      );
+    },
+    [currentUserId, maxBubbleWidth],
+  );
 
   return (
     <View style={styles.root}>
@@ -202,188 +682,271 @@ const ChatConversationScreen = ({
         <View style={styles.glowPrimary} />
         <View style={styles.glowSecondary} />
         <View style={styles.overlay}>
+          {/* Use paddingTop from insets so content clears the notch */}
           <SafeAreaView style={styles.safeArea}>
-            <View style={styles.card}>
-              <View style={styles.headerRow}>
-                <Pressable onPress={onBack} hitSlop={8} style={styles.backButton}>
-                  <Text style={styles.backButtonText}>Back</Text>
-                </Pressable>
-
-                <View style={styles.headerActions}>
+            <KeyboardAvoidingView
+              style={styles.keyboardWrap}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+              keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}>
+              <View style={styles.card}>
+                <View style={styles.headerRow}>
                   <Pressable
-                    style={styles.headerActionButton}
-                    onPress={() => showComingSoon('Voice call')}>
-                    <Text style={styles.headerActionText}>📞</Text>
+                    onPress={onBack}
+                    hitSlop={8}
+                    style={styles.backButton}>
+                    <BackArrowIcon />
                   </Pressable>
-                  <Pressable
-                    style={styles.headerActionButton}
-                    onPress={() => showComingSoon('Video call')}>
-                    <Text style={styles.headerActionText}>🎥</Text>
-                  </Pressable>
+
+                  <View style={styles.headerProfile}>
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarText}>{avatarLabel}</Text>
+                    </View>
+                    <View style={styles.headerText}>
+                      <Text style={styles.chatName} numberOfLines={1}>
+                        {otherParticipant.displayName || otherParticipant.email}
+                      </Text>
+                      <Text style={styles.chatStatus} numberOfLines={1}>
+                        {headerStatus}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.headerActions}>
+                    <Pressable
+                      style={styles.headerActionButton}
+                      onPress={() =>
+                        Alert.alert('Call', 'Call UI is ready for integration.')
+                      }>
+                      <CallIcon />
+                    </Pressable>
+                    <Pressable
+                      style={styles.headerActionButton}
+                      onPress={() =>
+                        Alert.alert(
+                          'Video',
+                          'Video call UI is ready for integration.',
+                        )
+                      }>
+                      <VideoIcon />
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
 
-              <View style={styles.headerProfile}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>
-                    {(otherParticipant.displayName || otherParticipant.email || 'U')
-                      .charAt(0)
-                      .toUpperCase()}
-                  </Text>
-                </View>
-                <View style={styles.headerText}>
-                  <Text style={styles.chatName}>
-                    {otherParticipant.displayName || otherParticipant.email}
-                  </Text>
-                  <Text style={styles.chatStatus}>{headerStatus}</Text>
-                </View>
-              </View>
-
-              <ScrollView
-                ref={scrollViewRef}
-                style={styles.messagesWrap}
-                contentContainerStyle={styles.messagesContent}
-                showsVerticalScrollIndicator={false}>
-                {messages.map(message => {
-                  const isMine = message.senderId === currentUserId;
-                  return (
-                    <View
-                      key={message.id}
-                      style={[
-                        styles.messageRow,
-                        isMine ? styles.messageRowMine : styles.messageRowOther,
-                      ]}>
-                      <View
-                        style={[
-                          styles.messageBubble,
-                          isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
-                        ]}>
-                        {message.text ? (
-                          <Text style={styles.messageText}>{message.text}</Text>
-                        ) : null}
-
-                        {message.attachments.length > 0 ? (
-                          <View style={styles.attachmentList}>
-                            {message.attachments.map(attachment => (
-                              <View
-                                key={`${message.id}-${attachment.fileName}`}
-                                style={styles.attachmentCard}>
-                                <Text style={styles.attachmentName}>
-                                  {attachment.fileName}
-                                </Text>
-                                <Text style={styles.attachmentMeta}>
-                                  {attachment.mimeType} • {formatSize(attachment.size)}
-                                </Text>
-                              </View>
-                            ))}
-                          </View>
-                        ) : null}
-
-                        <Text style={styles.messageTime}>
-                          {formatTime(message.createdAt)}
+                <FlatList
+                  ref={listRef}
+                  data={messages}
+                  keyExtractor={item => item.id}
+                  renderItem={renderItem}
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.messagesContent}
+                  removeClippedSubviews
+                  initialNumToRender={14}
+                  maxToRenderPerBatch={12}
+                  windowSize={10}
+                  keyboardShouldPersistTaps="handled"
+                  ListHeaderComponent={
+                    <View style={styles.dayChipWrap}>
+                      <View style={styles.dayChip}>
+                        <Text style={styles.dayChipText}>
+                          {formatDayLabel(
+                            messages[0]?.createdAt || new Date().toISOString(),
+                          )}
                         </Text>
                       </View>
                     </View>
-                  );
-                })}
+                  }
+                  ListFooterComponent={
+                    <View style={styles.listFooter}>
+                      {typingUserName ? (
+                        <Animated.View
+                          entering={FadeIn.duration(180)}
+                          style={styles.typingBubble}>
+                          <Text style={styles.typingText}>
+                            {typingUserName} is typing...
+                          </Text>
+                        </Animated.View>
+                      ) : null}
+                      {loading ? (
+                        <View style={styles.loadingState}>
+                          <ActivityIndicator color={colors.accent} />
+                        </View>
+                      ) : null}
+                    </View>
+                  }
+                />
 
-                {typingUserName ? (
-                  <View style={styles.typingBubble}>
-                    <Text style={styles.typingText}>{typingUserName} is typing...</Text>
+                {draftMedia.length > 0 ? (
+                  <View style={styles.attachmentTray}>
+                    {draftMedia.map(item => (
+                      <ComposerThumbnail
+                        key={item.id}
+                        item={item}
+                        onRemove={handleRemoveAttachment}
+                      />
+                    ))}
                   </View>
                 ) : null}
 
-                {loading ? (
-                  <View style={styles.loadingState}>
-                    <Text style={styles.loadingText}>Loading conversation...</Text>
-                  </View>
-                ) : null}
-              </ScrollView>
+                <View style={styles.composerShell}>
+                  <View style={styles.composer}>
+                    <Pressable
+                      style={styles.sideComposerButton}
+                      onPress={() => setShowAttachSheet(true)}>
+                      <AttachIcon />
+                    </Pressable>
 
-              {draftAttachments.length > 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.draftAttachmentRow}>
-                  {draftAttachments.map(attachment => (
-                    <View key={attachment.fileName} style={styles.draftAttachmentCard}>
-                      <View style={styles.draftAttachmentCopy}>
-                        <Text style={styles.draftAttachmentName}>
-                          {attachment.fileName}
-                        </Text>
-                        <Text style={styles.draftAttachmentMeta}>
-                          {attachment.mimeType} • {formatSize(attachment.size)}
-                        </Text>
-                      </View>
-                      <Pressable onPress={() => handleRemoveAttachment(attachment.fileName)}>
-                        <Text style={styles.removeAttachmentText}>×</Text>
+                    <View style={styles.inputWrap}>
+                      <TextInput
+                        placeholder="Message"
+                        placeholderTextColor={colors.textMuted}
+                        style={[
+                          styles.input,
+                          {height: Math.max(46, composerHeight)},
+                        ]}
+                        multiline
+                        value={draftText}
+                        onChangeText={handleDraftChange}
+                        onContentSizeChange={event => {
+                          const nextHeight = Math.min(
+                            120,
+                            Math.max(
+                              46,
+                              event.nativeEvent.contentSize.height + 18,
+                            ),
+                          );
+                          setComposerHeight(nextHeight);
+                        }}
+                      />
+                      <Pressable
+                        style={styles.inlineEmojiButton}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setShowEmojiPicker(current => !current);
+                        }}>
+                        <EmojiIcon />
                       </Pressable>
                     </View>
-                  ))}
-                </ScrollView>
-              ) : null}
 
-              {showEmojiTray ? (
-                <View style={styles.emojiTray}>
-                  {EMOJIS.map(emoji => (
-                    <Pressable
-                      key={emoji}
-                      style={styles.emojiButton}
-                      onPress={() => setDraftText(current => `${current}${emoji}`)}>
-                      <Text style={styles.emojiText}>{emoji}</Text>
-                    </Pressable>
-                  ))}
+                    <AnimatedPressable
+                      style={[
+                        styles.sendButton,
+                        sending ? styles.sendButtonDisabled : null,
+                      ]}
+                      onPress={handleSend}
+                      disabled={
+                        sending || (!draftText.trim() && draftMedia.length === 0)
+                      }>
+                      {sending ? (
+                        <ActivityIndicator
+                          color={colors.textPrimary}
+                          size="small"
+                        />
+                      ) : (
+                        <SendPlaneIcon />
+                      )}
+                    </AnimatedPressable>
+                  </View>
                 </View>
-              ) : null}
-
-              <View style={styles.quickActionRow}>
-                <Pressable
-                  style={styles.quickActionButton}
-                  onPress={() => setShowEmojiTray(current => !current)}>
-                  <Text style={styles.quickActionText}>😊</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.quickActionButton}
-                  onPress={() => handleQuickAttach('photo')}>
-                  <Text style={styles.quickActionText}>🖼️</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.quickActionButton}
-                  onPress={() => handleQuickAttach('video')}>
-                  <Text style={styles.quickActionText}>🎬</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.quickActionButton}
-                  onPress={() => handleQuickAttach('file')}>
-                  <Text style={styles.quickActionText}>📎</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.quickActionButton}
-                  onPress={() => showComingSoon('Voice message')}>
-                  <Text style={styles.quickActionText}>🎤</Text>
-                </Pressable>
               </View>
-
-              <View style={styles.composer}>
-                <TextInput
-                  placeholder="Type your message..."
-                  placeholderTextColor={colors.textMuted}
-                  style={styles.input}
-                  multiline
-                  value={draftText}
-                  onChangeText={handleDraftChange}
-                />
-                <Pressable
-                  style={[styles.sendButton, sending ? styles.sendButtonDisabled : null]}
-                  onPress={handleSend}
-                  disabled={sending}>
-                  <Text style={styles.sendButtonText}>{sending ? '...' : 'Send'}</Text>
-                </Pressable>
-              </View>
-            </View>
+            </KeyboardAvoidingView>
           </SafeAreaView>
         </View>
       </LinearGradient>
+
+      <Modal
+        isVisible={showEmojiPicker}
+        onBackdropPress={() => setShowEmojiPicker(false)}
+        onBackButtonPress={() => setShowEmojiPicker(false)}
+        style={styles.bottomModal}
+        backdropOpacity={0.45}>
+        <View
+          style={[
+            styles.sheetCard,
+            {paddingBottom: Math.max(insets.bottom, spacing.md)},
+          ]}>
+          <View style={styles.sheetHandle} />
+          <View style={styles.emojiSheetHeader}>
+            <Text style={styles.sheetTitle}>Emoji</Text>
+            <Pressable onPress={() => setShowEmojiPicker(false)} hitSlop={8}>
+              <CloseIcon size={18} />
+            </Pressable>
+          </View>
+          <ScrollView
+            style={styles.emojiSelectorWrap}
+            contentContainerStyle={styles.emojiScrollContent}
+            showsVerticalScrollIndicator={false}>
+            {EMOJI_GROUPS.map(group => (
+              <View key={group.title} style={styles.emojiGroup}>
+                <Text style={styles.emojiGroupTitle}>{group.title}</Text>
+                <View style={styles.emojiGrid}>
+                  {group.items.map(emoji => (
+                    <Pressable
+                      key={`${group.title}-${emoji}`}
+                      style={styles.emojiCell}
+                      onPress={() => handleEmojiSelect(emoji)}>
+                      <Text style={styles.emojiCellText}>{emoji}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={showAttachSheet}
+        onBackdropPress={() => setShowAttachSheet(false)}
+        onBackButtonPress={() => setShowAttachSheet(false)}
+        style={styles.bottomModal}
+        backdropOpacity={0.45}>
+        <View
+          style={[
+            styles.sheetCard,
+            {paddingBottom: Math.max(insets.bottom, spacing.md)},
+          ]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Add to message</Text>
+          <Pressable style={styles.sheetAction} onPress={handleOpenCamera}>
+            <Text style={styles.sheetActionTitle}>Camera</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Capture a photo and send it instantly.
+            </Text>
+          </Pressable>
+          <Pressable style={styles.sheetAction} onPress={handleOpenGallery}>
+            <Text style={styles.sheetActionTitle}>Gallery</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Choose one or more images from your library.
+            </Text>
+          </Pressable>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={Boolean(previewAttachment)}
+        onBackdropPress={() => setPreviewAttachment(null)}
+        onBackButtonPress={() => setPreviewAttachment(null)}
+        style={styles.previewModal}
+        backdropOpacity={0.96}>
+        <View style={styles.previewCard}>
+          <Pressable
+            onPress={() => setPreviewAttachment(null)}
+            style={styles.previewCloseButton}>
+            <CloseIcon size={18} />
+          </Pressable>
+          {previewAttachment ? (
+            <FastImage
+              source={{
+                uri: previewAttachment.url,
+                priority: FastImage.priority.high,
+                cache: FastImage.cacheControl.immutable,
+              }}
+              style={styles.previewImage}
+              resizeMode={FastImage.resizeMode.contain}
+            />
+          ) : null}
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -422,12 +985,15 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.md,
   },
+  keyboardWrap: {
+    flex: 1,
+  },
   card: {
     flex: 1,
     borderRadius: 34,
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 14,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -440,57 +1006,45 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: spacing.md,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
   },
   backButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
   },
   backButtonText: {
     color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 18,
+    fontWeight: '700',
   },
-  headerActions: {
+  headerProfile: {
+    flex: 1,
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: 12,
+    marginLeft: 12,
+    marginRight: 8,
   },
-  headerActionButton: {
+  avatar: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(111, 169, 255, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(111, 169, 255, 0.28)',
-  },
-  headerActionText: {
-    fontSize: 18,
-  },
-  headerProfile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.md,
-  },
-  avatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(111, 169, 255, 0.18)',
   },
   avatarText: {
     color: colors.textPrimary,
-    fontSize: 22,
+    fontSize: 17,
     fontWeight: '700',
   },
   headerText: {
@@ -498,75 +1052,139 @@ const styles = StyleSheet.create({
   },
   chatName: {
     color: colors.textPrimary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
     marginBottom: 2,
   },
   chatStatus: {
     color: colors.accent,
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: '600',
   },
-  messagesWrap: {
-    flex: 1,
-  },
-  messagesContent: {
-    paddingVertical: spacing.sm,
+  headerActions: {
+    flexDirection: 'row',
     gap: spacing.sm,
   },
-  messageRow: {
-    flexDirection: 'row',
+  headerActionButton: {
+    minWidth: 52,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    backgroundColor: 'rgba(111, 169, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(111, 169, 255, 0.28)',
   },
-  messageRowMine: {
-    justifyContent: 'flex-end',
+  headerActionText: {
+    fontSize: 12,
+    color: colors.textPrimary,
+    fontWeight: '700',
   },
-  messageRowOther: {
-    justifyContent: 'flex-start',
+  messagesContent: {
+    paddingTop: 2,
+    paddingBottom: spacing.md,
+  },
+  dayChipWrap: {
+    alignItems: 'center',
+    paddingTop: 6,
+    paddingBottom: 16,
+  },
+  dayChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  dayChipText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  messageBlock: {
+    marginBottom: 12,
+  },
+  messageBlockMine: {
+    alignItems: 'flex-end',
+  },
+  messageBlockOther: {
+    alignItems: 'flex-start',
   },
   messageBubble: {
-    maxWidth: '84%',
-    borderRadius: 22,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderWidth: 1,
-    gap: spacing.xs,
+    gap: 6,
   },
   messageBubbleMine: {
     backgroundColor: 'rgba(111, 169, 255, 0.18)',
     borderColor: 'rgba(111, 169, 255, 0.35)',
+    borderBottomRightRadius: 8,
   },
   messageBubbleOther: {
     backgroundColor: 'rgba(255, 255, 255, 0.07)',
     borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderBottomLeftRadius: 8,
+  },
+  messageBubbleEmoji: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
   messageText: {
     color: colors.textPrimary,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 15,
+    lineHeight: 22,
   },
-  attachmentList: {
+  emojiMessageText: {
+    fontSize: 30,
+    lineHeight: 38,
+  },
+  imageGrid: {
     gap: spacing.xs,
   },
-  attachmentCard: {
+  imageWrap: {
+    overflow: 'hidden',
     borderRadius: 16,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
   },
-  attachmentName: {
-    color: colors.textPrimary,
-    fontSize: 13,
-    fontWeight: '700',
+  messageImage: {
+    width: 168,
+    maxWidth: '100%',
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  attachmentMeta: {
-    color: colors.textMuted,
-    fontSize: 11,
-    marginTop: 2,
+  messageFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+    minHeight: 16,
+  },
+  messageFooterMine: {
+    justifyContent: 'flex-end',
+  },
+  messageFooterOther: {
+    justifyContent: 'flex-start',
   },
   messageTime: {
     color: colors.textMuted,
     fontSize: 11,
-    marginTop: spacing.xs,
+  },
+  messageTicks: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  messageTicksSeen: {
+    color: '#4FC3F7',
+  },
+  failedStatus: {
+    color: '#FF8A8A',
+  },
+  listFooter: {
+    paddingTop: spacing.xs,
   },
   typingBubble: {
     alignSelf: 'flex-start',
@@ -584,71 +1202,85 @@ const styles = StyleSheet.create({
   },
   loadingState: {
     paddingVertical: spacing.md,
-  },
-  loadingText: {
-    color: colors.textMuted,
-    fontSize: 13,
-  },
-  draftAttachmentRow: {
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  draftAttachmentCard: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  draftAttachmentCopy: {
-    gap: 2,
-  },
-  draftAttachmentName: {
-    color: colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  draftAttachmentMeta: {
-    color: colors.textMuted,
-    fontSize: 11,
-  },
-  removeAttachmentText: {
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  emojiTray: {
+  attachmentTray: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginTop: spacing.sm,
-    padding: spacing.sm,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    marginBottom: 10,
   },
-  emojiButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+  draftAttachmentCard: {
+    width: 96,
+    height: 112,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  draftAttachmentImage: {
+    width: '100%',
+    height: '100%',
+  },
+  draftAttachmentOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    backgroundColor: 'rgba(4, 8, 18, 0.72)',
+  },
+  draftAttachmentName: {
+    color: colors.textPrimary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  draftAttachmentMeta: {
+    color: colors.textSecondary,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  uploadBarTrack: {
+    height: 4,
+    borderRadius: 99,
+    marginTop: 6,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+  },
+  uploadBarFill: {
+    height: '100%',
+    borderRadius: 99,
+    backgroundColor: colors.accent,
+  },
+  removeAttachmentButton: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(4,8,18,0.72)',
   },
-  emojiText: {
-    fontSize: 20,
+  removeAttachmentText: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    lineHeight: 20,
   },
-  quickActionRow: {
+  composerShell: {
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  composer: {
     flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
+    alignItems: 'center',
+    gap: 8,
   },
-  quickActionButton: {
+  sideComposerButton: {
     width: 42,
     height: 42,
     borderRadius: 21,
@@ -660,29 +1292,46 @@ const styles = StyleSheet.create({
   },
   quickActionText: {
     fontSize: 18,
+    color: colors.textPrimary,
   },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-    marginTop: spacing.md,
+  inputWrap: {
+    flex: 1,
+    position: 'relative',
   },
   input: {
     flex: 1,
-    minHeight: 54,
+    minHeight: 46,
     maxHeight: 120,
-    borderRadius: 18,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    borderRadius: 23,
+    paddingHorizontal: 16,
+    paddingTop: 11,
+    paddingBottom: 11,
+    paddingRight: 42,
     color: colors.textPrimary,
     backgroundColor: colors.inputFill,
     borderWidth: 1,
     borderColor: colors.inputBorder,
+    textAlignVertical: 'top',
+  },
+  inlineEmojiButton: {
+    position: 'absolute',
+    right: 10,
+    bottom: 9,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineEmojiText: {
+    color: colors.textSecondary,
+    fontSize: 18,
   },
   sendButton: {
-    height: 54,
-    paddingHorizontal: spacing.md,
-    borderRadius: 18,
+    minWidth: 54,
+    height: 46,
+    paddingHorizontal: 14,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.buttonFill,
@@ -690,12 +1339,123 @@ const styles = StyleSheet.create({
     borderColor: colors.buttonBorder,
   },
   sendButtonDisabled: {
-    opacity: 0.65,
+    opacity: 0.7,
   },
   sendButtonText: {
     color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  bottomModal: {
+    justifyContent: 'flex-end',
+    margin: 0,
+  },
+  sheetCard: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: 'rgba(17, 24, 39, 0.96)',
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 48,
+    height: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    marginBottom: spacing.md,
+  },
+  emojiSheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
+  sheetAction: {
+    paddingVertical: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  sheetActionTitle: {
+    color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '700',
+  },
+  sheetActionSubtitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  emojiSelectorWrap: {
+    maxHeight: 360,
+  },
+  emojiScrollContent: {
+    paddingBottom: spacing.md,
+  },
+  emojiGroup: {
+    marginBottom: spacing.md,
+  },
+  emojiGroupTitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 10,
+  },
+  emojiGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  emojiCell: {
+    width: '16.5%',
+    aspectRatio: 1,
+    minWidth: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  emojiCellText: {
+    fontSize: 24,
+  },
+  previewModal: {
+    margin: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  previewCard: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    backgroundColor: 'rgba(4, 8, 18, 0.92)',
+  },
+  previewCloseButton: {
+    position: 'absolute',
+    top: 54,
+    right: 20,
+    zIndex: 2,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+  },
+  previewCloseText: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  previewImage: {
+    width: '100%',
+    height: '82%',
   },
 });
 

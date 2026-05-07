@@ -27,6 +27,20 @@ export type TypingPayload = {
   };
 };
 
+export type MessageStatusPayload = {
+  conversationId: string;
+  messageId?: string | null;
+  status: 'sent' | 'received' | 'seen';
+  deliveredAt?: string | null;
+  seenAt?: string | null;
+  userId?: string | null;
+};
+
+export type ConversationUpdatePayload = {
+  conversationId: string;
+  conversation: ChatConversationSummary;
+};
+
 export const connectChatSocket = (token: string) =>
   io(SOCKET_BASE_URL, {
     transports: ['websocket'],
@@ -54,13 +68,21 @@ export const emitTypingState = (socket: Socket, conversationId: string, isTyping
   socket.emit('chat:typing', {conversationId, isTyping});
 };
 
+export const emitReadState = (
+  socket: Socket,
+  conversationId: string,
+  readAt = new Date().toISOString(),
+) => {
+  socket.emit('chat:read', {conversationId, readAt});
+};
+
 export const sendRealtimeMessage = (
   socket: Socket,
   payload: {
     conversationId: string;
     text?: string;
     attachments?: ChatAttachment[];
-    type?: 'text' | 'media';
+    type?: 'text' | 'media' | 'image' | 'emoji';
   },
 ) =>
   new Promise<RealtimeMessagePayload>((resolve, reject) => {

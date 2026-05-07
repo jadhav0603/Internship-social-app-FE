@@ -10,10 +10,17 @@ export type ChatParticipant = {
 };
 
 export type ChatAttachment = {
+  kind?: 'image' | 'video' | 'file';
   url: string;
+  thumbnailUrl?: string;
   mimeType: string;
   fileName: string;
   size: number;
+  width?: number | null;
+  height?: number | null;
+  duration?: number | null;
+  publicId?: string;
+  resourceType?: string;
 };
 
 export type ChatMessage = {
@@ -21,13 +28,16 @@ export type ChatMessage = {
   conversationId: string;
   sessionId: string;
   senderId: string;
-  type: 'text' | 'media' | 'system';
+  type: 'text' | 'media' | 'image' | 'emoji' | 'system';
   text: string;
   attachments: ChatAttachment[];
   editedAt: string | null;
   deletedForEveryoneAt: string | null;
   deletedForEveryoneBy: string | null;
   deletedForSelfAt: string | null;
+  deliveryStatus?: 'sending' | 'sent' | 'received' | 'seen' | 'failed';
+  deliveredAt?: string | null;
+  seenAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -50,6 +60,8 @@ export type ChatConversationSummary = {
   unreadCount: number;
   isVisible: boolean;
   clearedAt: string | null;
+  otherParticipantLastReadAt?: string | null;
+  otherParticipantLastDeliveredAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -86,6 +98,16 @@ export type ChatConversationDetail = {
     items: ChatSession[];
     nextCursor: string | null;
   };
+  readState?: {
+    updated: boolean;
+    lastReadAt: string;
+  };
+};
+
+export type ChatUploadAsset = {
+  uri: string;
+  fileName: string;
+  type: string;
 };
 
 type ApiResponse<T> = {
@@ -130,10 +152,60 @@ const callChatApi = async <T>(
   return payload.data;
 };
 
-export const fetchChatUsers = () => callChatApi<ChatDirectoryUser[]>('/chat/users');
+export const uploadChatImages = async (
+  files: ChatUploadAsset[],
+  onProgress?: (progress: number) => void,
+) => {
+  const token = await getAuthToken();
+  const formData = new FormData();
+
+  files.forEach((file, index) => {
+    formData.append('files', {
+      uri: file.uri,
+      name: file.fileName || `image-${index}.jpg`,
+      type: file.type || 'image/jpeg',
+    } as any);
+  });
+
+  return new Promise<ChatAttachment[]>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_BASE_URL}/chat/media`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = event => {
+      if (!event.lengthComputable || !onProgress) {
+        return;
+      }
+
+      onProgress(event.loaded / event.total);
+    };
+    xhr.onerror = () => reject(new Error('Image upload failed.'));
+    xhr.onload = () => {
+      try {
+        const response = JSON.parse(xhr.responseText) as ApiResponse<{
+          attachments: ChatAttachment[];
+        }>;
+
+        if (xhr.status < 200 || xhr.status >= 300 || !response.success) {
+          reject(new Error(response.message || 'Image upload failed.'));
+          return;
+        }
+
+        resolve(response.data?.attachments || []);
+      } catch {
+        reject(new Error('Unable to read the upload response.'));
+      }
+    };
+    xhr.send(formData);
+  });
+};
+
+export const fetchChatUsers = () =>
+  callChatApi<ChatDirectoryUser[]>('/chat/users');
 
 export const fetchConversations = () =>
-  callChatApi<{items: ChatConversationSummary[]; nextCursor: string | null}>('/chat/conversations');
+  callChatApi<{items: ChatConversationSummary[]; nextCursor: string | null}>(
+    '/chat/conversations',
+  );
 
 export const ensureConversation = (participantUserId: string) =>
   callChatApi<ChatConversationSummary>('/chat/conversations', {
@@ -146,9 +218,32 @@ export const fetchConversationDetail = (conversationId: string) =>
 
 export const sendChatMessage = (
   conversationId: string,
-  body: {text?: string; attachments?: ChatAttachment[]; type?: 'text' | 'media'},
+  body: {
+    text?: string;
+    attachments?: ChatAttachment[];
+    type?: 'text' | 'media' | 'image' | 'emoji';
+  },
 ) =>
-  callChatApi<{session: ChatSession; message: ChatMessage}>(`/chat/conversations/${conversationId}/messages`, {
+  callChatApi<{session: ChatSession; message: ChatMessage}>(
+    `/chat/conversations/${conversationId}/messages`,
+    {
+      method: 'POST',
+      body,
+    },
+  );
+
+export const pinConversation = (conversationId: string) =>
+  callChatApi<void>(`/chat/conversations/${conversationId}/pin`, {
     method: 'POST',
-    body,
+  });
+
+export const muteConversation = (conversationId: string, type: 'messages' | 'calls') =>
+  callChatApi<void>(`/chat/conversations/${conversationId}/mute`, {
+    method: 'POST',
+    body: {type},
+  });
+
+export const clearConversation = (conversationId: string) =>
+  callChatApi<void>(`/chat/conversations/${conversationId}/clear`, {
+    method: 'DELETE',
   });

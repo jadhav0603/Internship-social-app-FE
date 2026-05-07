@@ -20,14 +20,20 @@ import {
 import {
   connectChatSocket,
   emitTypingState,
+  emitReadState,
   joinConversationRoom,
   leaveConversationRoom,
   sendRealtimeMessage,
+  type ConversationUpdatePayload,
+  type MessageStatusPayload,
   type RealtimeMessagePayload,
   type TypingPayload,
 } from '../../services/chatmessaging/chatSocket';
+import {useChatStore} from '../../store/chatStore';
 import ChatConversationScreen from './ChatConversationScreen';
 import ChatListScreen from './ChatListScreen';
+
+type DeliveryStatus = NonNullable<ChatMessage['deliveryStatus']>;
 
 const sortConversations = (items: ChatConversationSummary[]) =>
   [...items].sort((left, right) => {
@@ -55,13 +61,148 @@ const upsertMessage = (items: ChatMessage[], message: ChatMessage) => {
   );
 };
 
+const applyReceiptWindowToMessage = (
+  message: ChatMessage,
+  currentUserId: string,
+  receiptWindow: {
+    deliveredAt?: string | null;
+    seenAt?: string | null;
+  },
+): ChatMessage => {
+  if (message.senderId !== currentUserId) {
+    return message;
+  }
+
+  if (message.deliveryStatus === 'failed' || message.deliveryStatus === 'sending') {
+    return message;
+  }
+
+  const messageTime = new Date(message.createdAt).getTime();
+  const seenTime = receiptWindow.seenAt
+    ? new Date(receiptWindow.seenAt).getTime()
+    : Number.NaN;
+  const deliveredTime = receiptWindow.deliveredAt
+    ? new Date(receiptWindow.deliveredAt).getTime()
+    : Number.NaN;
+
+  if (Number.isFinite(seenTime) && messageTime <= seenTime) {
+    return {
+      ...message,
+      deliveryStatus: 'seen',
+      deliveredAt:
+        message.deliveredAt || receiptWindow.deliveredAt || receiptWindow.seenAt,
+      seenAt: receiptWindow.seenAt || message.seenAt || null,
+    };
+  }
+
+  if (Number.isFinite(deliveredTime) && messageTime <= deliveredTime) {
+    return {
+      ...message,
+      deliveryStatus: 'received',
+      deliveredAt: receiptWindow.deliveredAt || message.deliveredAt || null,
+    };
+  }
+
+  return {
+    ...message,
+    deliveryStatus: 'sent',
+  };
+};
+
+const applyConversationReceipts = (
+  items: ChatMessage[],
+  conversation: ChatConversationSummary,
+  currentUserId: string,
+): ChatMessage[] =>
+  items.map(message =>
+    applyReceiptWindowToMessage(message, currentUserId, {
+      deliveredAt: conversation.otherParticipantLastDeliveredAt,
+      seenAt: conversation.otherParticipantLastReadAt,
+    }),
+  );
+
+const applyStatusPayload = (
+  items: ChatMessage[],
+  payload: MessageStatusPayload,
+  currentUserId: string,
+): ChatMessage[] =>
+  items.map(message =>
+    applyReceiptWindowToMessage(message, currentUserId, {
+      deliveredAt: payload.deliveredAt,
+      seenAt: payload.seenAt,
+    }),
+  );
+
+const replaceMessage = (
+  items: ChatMessage[],
+  targetId: string,
+  replacement: ChatMessage,
+) => {
+  const next = items.map(item => (item.id === targetId ? replacement : item));
+  return next.sort(
+    (left, right) =>
+      new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime(),
+  );
+};
+
+const createTempMessage = (
+  conversationId: string,
+  currentUserId: string,
+  payload: {
+    text: string;
+    attachments: ChatAttachment[];
+    type: 'text' | 'media' | 'image' | 'emoji';
+  },
+): ChatMessage => {
+  const now = new Date().toISOString();
+
+  return {
+    id: `temp-${Date.now()}-${Math.random()}`,
+    conversationId,
+    sessionId: 'pending',
+    senderId: currentUserId,
+    type: payload.type,
+    text: payload.text,
+    attachments: payload.attachments,
+    editedAt: null,
+    deletedForEveryoneAt: null,
+    deletedForEveryoneBy: null,
+    deletedForSelfAt: null,
+    deliveryStatus: 'sending',
+    seenAt: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+};
+
+const buildOptimisticConversation = (
+  conversation: ChatConversationSummary,
+  message: ChatMessage,
+): ChatConversationSummary => ({
+  ...conversation,
+  lastMessage: {
+    messageId: message.id,
+    sessionId: message.sessionId,
+    senderId: message.senderId,
+    type: message.type,
+    textPreview:
+      message.text ||
+      (message.type === 'image'
+        ? 'Photo'
+        : message.type === 'media'
+        ? 'Media message'
+        : 'Message'),
+    createdAt: message.createdAt,
+  },
+  updatedAt: message.updatedAt,
+});
+
 const ChatMessagingScreen = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const {setTotalUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
-  const [conversations, setConversations] = useState<ChatConversationSummary[]>(
-    [],
-  );
+  const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
   const [users, setUsers] = useState<ChatDirectoryUser[]>([]);
   const [selectedConversation, setSelectedConversation] =
     useState<ChatConversationSummary | null>(null);
@@ -73,6 +214,8 @@ const ChatMessagingScreen = () => {
   const socketRef = useRef<Socket | null>(null);
   const selectedConversationRef = useRef<ChatConversationSummary | null>(null);
   const currentUserIdRef = useRef('');
+  const typingStateRef = useRef(false);
+  const lastReadAtRef = useRef<string | null>(null);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -91,8 +234,12 @@ const ChatMessagingScreen = () => {
         fetchChatUsers(),
       ]);
 
-      setConversations(sortConversations(conversationResponse.items));
+      const sorted = sortConversations(conversationResponse.items);
+      setConversations(sorted);
       setUsers(directoryUsers);
+      // Update global unread badge
+      const total = sorted.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+      setTotalUnread(total);
     } catch (error) {
       const message =
         error instanceof Error
@@ -102,19 +249,54 @@ const ChatMessagingScreen = () => {
     } finally {
       setDirectoryLoading(false);
     }
-  }, []);
+  }, [setTotalUnread]);
 
   const applyRealtimePayload = useCallback((payload: RealtimeMessagePayload) => {
-    setConversations(current =>
-      upsertConversationSummary(current, payload.conversation),
-    );
+    setConversations(current => {
+      const updated = upsertConversationSummary(current, payload.conversation);
+      // Keep global unread badge in sync
+      const total = updated.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+      setTotalUnread(total);
+      return updated;
+    });
 
     if (selectedConversationRef.current?.id !== payload.conversationId) {
       return;
     }
 
     setSelectedConversation(payload.conversation);
-    setMessages(current => upsertMessage(current, payload.message));
+    setMessages(current =>
+      applyConversationReceipts(
+        upsertMessage(current, payload.message),
+        payload.conversation,
+        currentUserIdRef.current,
+      ),
+    );
+  }, [setTotalUnread]);
+
+  const markSelectedConversationRead = useCallback((readAt?: string | null) => {
+    const activeConversationId = selectedConversationRef.current?.id;
+
+    if (!activeConversationId || !socketRef.current?.connected) {
+      return;
+    }
+
+    if (readAt && lastReadAtRef.current) {
+      const nextReadAt = new Date(readAt).getTime();
+      const previousReadAt = new Date(lastReadAtRef.current).getTime();
+
+      if (
+        Number.isFinite(nextReadAt) &&
+        Number.isFinite(previousReadAt) &&
+        nextReadAt <= previousReadAt
+      ) {
+        return;
+      }
+    }
+
+    const nextReadAt = readAt || new Date().toISOString();
+    lastReadAtRef.current = nextReadAt;
+    emitReadState(socketRef.current, activeConversationId, nextReadAt);
   }, []);
 
   useEffect(() => {
@@ -138,8 +320,46 @@ const ChatMessagingScreen = () => {
         const socket = connectChatSocket(token);
         socketRef.current = socket;
 
-        socket.on('chat:message:new', applyRealtimePayload);
-        socket.on('chat:message:sent', applyRealtimePayload);
+        socket.on('chat:message:new', (payload: RealtimeMessagePayload) => {
+          applyRealtimePayload(payload);
+
+          if (
+            payload.conversationId === selectedConversationRef.current?.id &&
+            payload.message.senderId !== currentUserIdRef.current
+          ) {
+            markSelectedConversationRead(payload.message.createdAt);
+          }
+        });
+        // NOTE: chat:message:sent is intentionally NOT wired here.
+        // The sender already handles the confirmed message via the socket ack
+        // inside sendRealtimeMessage(). Wiring both caused messages to appear twice.
+        socket.on('chat:message:status', (payload: MessageStatusPayload) => {
+          if (payload.conversationId !== selectedConversationRef.current?.id) {
+            return;
+          }
+
+          setMessages(current =>
+            applyStatusPayload(current, payload, currentUserIdRef.current),
+          );
+        });
+        socket.on('chat:conversation:update', (payload: ConversationUpdatePayload) => {
+          setConversations(current =>
+            upsertConversationSummary(current, payload.conversation),
+          );
+
+          if (payload.conversationId !== selectedConversationRef.current?.id) {
+            return;
+          }
+
+          setSelectedConversation(payload.conversation);
+          setMessages(current =>
+            applyConversationReceipts(
+              current,
+              payload.conversation,
+              currentUserIdRef.current,
+            ),
+          );
+        });
         socket.on('chat:typing', (payload: TypingPayload) => {
           if (payload.conversationId !== selectedConversationRef.current?.id) {
             return;
@@ -187,12 +407,13 @@ const ChatMessagingScreen = () => {
       socketRef.current?.disconnect();
       socketRef.current = null;
     };
-  }, [applyRealtimePayload, refreshChatDirectory]);
+  }, [applyRealtimePayload, markSelectedConversationRead, refreshChatDirectory]);
 
   const openConversation = useCallback(
     async (params: {conversationId?: string; participantUserId?: string}) => {
       setConversationLoading(true);
       setTypingUserName(null);
+      typingStateRef.current = false;
 
       try {
         let targetConversation =
@@ -235,7 +456,15 @@ const ChatMessagingScreen = () => {
         setConversations(current =>
           upsertConversationSummary(current, detail.conversation),
         );
-        setMessages(detail.messages.items);
+        lastReadAtRef.current =
+          detail.readState?.lastReadAt || new Date().toISOString();
+        setMessages(
+          applyConversationReceipts(
+            detail.messages.items,
+            detail.conversation,
+            currentUserIdRef.current,
+          ),
+        );
       } catch (error) {
         const message =
           error instanceof Error
@@ -255,6 +484,8 @@ const ChatMessagingScreen = () => {
     }
 
     setTypingUserName(null);
+    typingStateRef.current = false;
+    lastReadAtRef.current = null;
     setMessages([]);
     setSelectedConversation(null);
   }, []);
@@ -264,6 +495,12 @@ const ChatMessagingScreen = () => {
       return;
     }
 
+    if (typingStateRef.current === isTyping) {
+      return;
+    }
+
+    typingStateRef.current = isTyping;
+
     emitTypingState(
       socketRef.current,
       selectedConversationRef.current.id,
@@ -272,53 +509,95 @@ const ChatMessagingScreen = () => {
   }, []);
 
   const handleSendMessage = useCallback(
-    async (payload: {text: string; attachments: ChatAttachment[]}) => {
-      if (!selectedConversationRef.current) {
+    async (payload: {
+      text: string;
+      attachments: ChatAttachment[];
+      type: 'text' | 'media' | 'image' | 'emoji';
+    }) => {
+      if (!selectedConversationRef.current || !currentUserIdRef.current) {
         return;
       }
 
+      const activeConversation = selectedConversationRef.current;
+      const optimisticMessage = createTempMessage(
+        activeConversation.id,
+        currentUserIdRef.current,
+        payload,
+      );
+
       setSending(true);
+      setMessages(current => upsertMessage(current, optimisticMessage));
+      setSelectedConversation(current =>
+        current ? buildOptimisticConversation(current, optimisticMessage) : current,
+      );
+      setConversations(current =>
+        upsertConversationSummary(
+          current,
+          buildOptimisticConversation(activeConversation, optimisticMessage),
+        ),
+      );
 
       try {
         if (socketRef.current?.connected) {
-          await sendRealtimeMessage(socketRef.current, {
-            conversationId: selectedConversationRef.current.id,
+          const realtimePayload = await sendRealtimeMessage(socketRef.current, {
+            conversationId: activeConversation.id,
             text: payload.text,
             attachments: payload.attachments,
-            type: payload.attachments.length > 0 ? 'media' : 'text',
-          });
-        } else {
-          const response = await sendChatMessage(selectedConversationRef.current.id, {
-            text: payload.text,
-            attachments: payload.attachments,
-            type: payload.attachments.length > 0 ? 'media' : 'text',
+            type: payload.type,
           });
 
-          setMessages(current => upsertMessage(current, response.message));
-          setConversations(current => {
-            const activeConversation = selectedConversationRef.current;
-            if (!activeConversation) {
-              return current;
-            }
-
-            return upsertConversationSummary(current, {
-              ...activeConversation,
-              lastMessage: {
-                messageId: response.message.id,
-                sessionId: response.session.id,
-                senderId: response.message.senderId,
-                type: response.message.type,
-                textPreview: response.message.text,
-                createdAt: response.message.createdAt,
-              },
-              updatedAt: response.message.updatedAt,
-            });
-          });
+          setSelectedConversation(realtimePayload.conversation);
+          setConversations(current =>
+            upsertConversationSummary(current, realtimePayload.conversation),
+          );
+          setMessages(current =>
+            applyConversationReceipts(
+              replaceMessage(current, optimisticMessage.id, realtimePayload.message),
+              realtimePayload.conversation,
+              currentUserIdRef.current,
+            ),
+          );
+          return;
         }
+
+        const response = await sendChatMessage(activeConversation.id, {
+          text: payload.text,
+          attachments: payload.attachments,
+          type: payload.type,
+        });
+
+        const nextConversation = {
+          ...activeConversation,
+          lastMessage: {
+            messageId: response.message.id,
+            sessionId: response.session.id,
+            senderId: response.message.senderId,
+            type: response.message.type,
+            textPreview: response.message.text || (response.message.type === 'image' ? 'Photo' : 'Media message'),
+            createdAt: response.message.createdAt,
+          },
+          updatedAt: response.message.updatedAt,
+        };
+
+        setSelectedConversation(nextConversation);
+        setConversations(current =>
+          upsertConversationSummary(current, nextConversation),
+        );
+        setMessages(current =>
+          replaceMessage(current, optimisticMessage.id, {
+            ...response.message,
+            deliveryStatus: response.message.seenAt ? 'seen' : 'sent',
+          }),
+        );
       } catch (error) {
-        const message =
-          error instanceof Error ? error.message : 'Unable to send your message.';
-        Alert.alert('Send failed', message);
+        setMessages(current =>
+          current.map(message =>
+            message.id === optimisticMessage.id
+              ? {...message, deliveryStatus: 'failed'}
+              : message,
+          ),
+        );
+        throw error;
       } finally {
         setSending(false);
       }
@@ -336,6 +615,7 @@ const ChatMessagingScreen = () => {
           onBack={() => navigation.goBack()}
           onRefresh={refreshChatDirectory}
           onOpenConversation={openConversation}
+          onConversationUpdate={refreshChatDirectory}
         />
       );
     }
