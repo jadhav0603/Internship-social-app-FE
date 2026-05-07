@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
+import Svg, {Circle, Line, Path, Polyline} from 'react-native-svg';
 import {
   type ChatConversationSummary,
   type ChatDirectoryUser,
@@ -95,6 +95,36 @@ const TrashIcon = () => (
     <Path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"
       stroke="#FF5C5C" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
+);
+
+const FilterTab = ({
+  type,
+  label,
+  badge,
+  activeFilter,
+  onPress,
+}: {
+  type: FilterType;
+  label: string;
+  badge?: number;
+  activeFilter: FilterType;
+  onPress: (type: FilterType) => void;
+}) => (
+  <Pressable
+    style={[styles.filterTab, activeFilter === type && styles.filterTabActive]}
+    onPress={() => onPress(type)}>
+    <View style={styles.filterTabInner}>
+      <Text style={[styles.filterTabText, activeFilter === type && styles.filterTabTextActive]}>
+        {label}
+      </Text>
+      {badge != null && badge > 0 ? (
+        <View style={styles.filterBadge}>
+          <Text style={styles.filterBadgeText}>{badge > 99 ? '99+' : badge}</Text>
+        </View>
+      ) : null}
+    </View>
+    {activeFilter === type && <View style={styles.filterUnderline} />}
+  </Pressable>
 );
 
 const ChatListScreen = ({
@@ -248,23 +278,7 @@ const ChatListScreen = ({
     [selectedItem, onConversationUpdate, onRefresh],
   );
 
-  const FilterTab = ({type, label, badge}: {type: FilterType; label: string; badge?: number}) => (
-    <Pressable
-      style={[styles.filterTab, activeFilter === type && styles.filterTabActive]}
-      onPress={() => setActiveFilter(type)}>
-      <View style={styles.filterTabInner}>
-        <Text style={[styles.filterTabText, activeFilter === type && styles.filterTabTextActive]}>
-          {label}
-        </Text>
-        {badge != null && badge > 0 ? (
-          <View style={styles.filterBadge}>
-            <Text style={styles.filterBadgeText}>{badge > 99 ? '99+' : badge}</Text>
-          </View>
-        ) : null}
-      </View>
-      {activeFilter === type && <View style={styles.filterUnderline} />}
-    </Pressable>
-  );
+
 
   return (
     <View style={styles.root}>
@@ -299,10 +313,10 @@ const ChatListScreen = ({
               </View>
 
               <View style={styles.filterRow}>
-                <FilterTab type="unread" label="Unread" badge={unreadCount} />
-                <FilterTab type="recent" label="Recent" badge={unreadCount} />
-                <FilterTab type="friends" label="Friends" />
-                <FilterTab type="all" label="All" badge={unreadCount} />
+                <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="recent" label="Recent" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="all" label="All" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
               </View>
 
               {loading || actionLoading ? (

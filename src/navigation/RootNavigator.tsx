@@ -59,3 +59,4 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
     </Stack.Navigator>
   </NavigationContainer>
 );
+

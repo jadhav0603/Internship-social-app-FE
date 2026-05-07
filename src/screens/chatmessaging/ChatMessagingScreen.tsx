@@ -33,7 +33,7 @@ import {useChatStore} from '../../store/chatStore';
 import ChatConversationScreen from './ChatConversationScreen';
 import ChatListScreen from './ChatListScreen';
 
-type DeliveryStatus = NonNullable<ChatMessage['deliveryStatus']>;
+
 
 const sortConversations = (items: ChatConversationSummary[]) =>
   [...items].sort((left, right) => {
