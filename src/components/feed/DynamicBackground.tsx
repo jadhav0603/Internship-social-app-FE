@@ -45,7 +45,7 @@ export const DynamicBackground: React.FC = () => {
         activeLayer.value = 1;
       }
     }
-  }, [activeUrl, activeLayer, bg1, bg2, layer1Opacity, layer2Opacity]);
+  }, [activeUrl, activeLayer, bg1, bg2, layer1Opacity, layer2Opacity, isFocused]);
 
   const style1 = useAnimatedStyle(() => ({ opacity: layer1Opacity.value }));
   const style2 = useAnimatedStyle(() => ({ opacity: layer2Opacity.value }));

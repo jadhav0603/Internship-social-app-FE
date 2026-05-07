@@ -12,6 +12,8 @@ import {
   Pressable,
   Text,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Animated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -20,6 +22,7 @@ import { useFeed }       from '../../hooks/useFeed';
 import { useFeedStore }  from '../../store/feedStore';
 import { MOCK_STORIES }  from '../../data/mockData';
 import { NAV }           from '../../global/constants';
+import { RootStackParamList } from '../../navigation/RootNavigator';
 
 import { FeedHeader }    from '../../components/feed/FeedHeader';
 import { StoriesRow }    from '../../components/stories/StoriesRow';
@@ -33,6 +36,7 @@ import { Colors }        from '../../theme/colors';
 // ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
   onHeartPress: () => void;
+  onMessengerPress: () => void;
   onSignOut: () => void;
   showSignOut: boolean;
   signingOut: boolean;
@@ -41,13 +45,14 @@ type ListHeaderComponentProps = {
 
 const ListHeaderComponent = ({
   onHeartPress,
+  onMessengerPress,
   onSignOut,
   showSignOut,
   signingOut,
   topInset,
 }: ListHeaderComponentProps) => (
   <View style={[styles.listHeader, { paddingTop: topInset }]}>
-    <FeedHeader onHeartPress={onHeartPress} />
+    <FeedHeader onHeartPress={onHeartPress} onSendPress={onMessengerPress} />
     {showSignOut ? (
       <View style={styles.signOutWrap}>
         <Pressable
@@ -84,6 +89,7 @@ type HomeScreenProps = {
 };
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const [showSignOut, setShowSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -153,6 +159,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
     }
   }, [onSignOut]);
 
+  const handleMessengerPress = useCallback(() => {
+    navigation.navigate('Messenger');
+  }, [navigation]);
+
   // ── Pull-to-refresh control ──────────────────
   const refreshControl = (
     <RefreshControl
@@ -179,7 +189,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
       {/* ── Feed list ── */}
       {isLoading && posts.length === 0 ? (
         <View style={[styles.skeletonWrapper, { paddingTop: insets.top }]}>
-          <FeedHeader onHeartPress={handleHeartPress} />
+          <FeedHeader
+            onHeartPress={handleHeartPress}
+            onSendPress={handleMessengerPress}
+          />
           <FeedSkeleton />
         </View>
       ) : (
@@ -190,6 +203,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
           ListHeaderComponent={
             <ListHeaderComponent
               onHeartPress={handleHeartPress}
+              onMessengerPress={handleMessengerPress}
               onSignOut={handleSignOut}
               showSignOut={showSignOut}
               signingOut={signingOut}
