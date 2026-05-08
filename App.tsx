@@ -1,26 +1,23 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
-  resendForgotPasswordOtp,
-  resendSignupOtp,
-  startForgotPasswordOtp,
-  startSignupOtp,
   syncUserWithBackend,
-  syncUserWithBackendAndFcmToken,
+  syncUserWithBackendAndProfile,
   updateBackendFcmToken,
-  verifyForgotPasswordOtp,
-  verifySignupOtp,
 } from './src/services/backendAuth';
 import {configureGoogleSignIn} from './src/config/firebase';
 import {getFcmToken, subscribeToFcmTokenRefresh} from './src/services/fcmToken';
 import {
+  resendEmailVerification,
+  resetPassword,
   signInWithEmail,
   signInWithGoogle,
   signOutUser,
+  signUpWithEmail,
 } from './src/services/firebaseAuth';
 import {Colors} from './src/theme';
 
@@ -29,25 +26,46 @@ const App = () => {
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
+  const signUpInProgress = useRef(false);
+  const shouldAllowAuthenticatedApp =
+    !!user &&
+    (user.emailVerified ||
+      (user.providerData.length > 0 &&
+        !user.providerData.some(provider => provider.providerId === 'password')));
 
-  const syncCurrentUserToBackend = useCallback(async (nextUser: FirebaseAuthTypes.User | null) => {
-    if (!nextUser) {
-      return null;
-    }
+  const syncCurrentUserToBackend = useCallback(
+    async (nextUser: FirebaseAuthTypes.User | null, displayName?: string) => {
+      if (!nextUser) {
+        return null;
+      }
 
-    const token = await nextUser.getIdToken(true);
-    const syncedUser = fcmToken
-      ? await syncUserWithBackendAndFcmToken(token, fcmToken)
-      : await syncUserWithBackend(token);
+      const token = await nextUser.getIdToken(true);
+      const body: {displayName?: string; fcmToken?: string} = {};
 
-    return syncedUser;
-  }, [fcmToken]);
+      if (displayName) {
+        body.displayName = displayName;
+      }
+      if (fcmToken) {
+        body.fcmToken = fcmToken;
+      }
+
+      const syncedUser =
+        Object.keys(body).length > 0
+          ? await syncUserWithBackendAndProfile(token, body)
+          : await syncUserWithBackend(token);
+
+      return syncedUser;
+    },
+    [fcmToken],
+  );
 
   useEffect(() => {
     configureGoogleSignIn();
 
     const unsubscribe = auth().onAuthStateChanged(nextUser => {
-      setUser(nextUser);
+      if (!signUpInProgress.current) {
+        setUser(nextUser);
+      }
     });
 
     return unsubscribe;
@@ -82,13 +100,13 @@ const App = () => {
     let cancelled = false;
 
     const syncAuthenticatedUser = async () => {
-      if (!user) {
+      if (!shouldAllowAuthenticatedApp || !user) {
         setBooting(false);
         return;
       }
 
       try {
-        await syncCurrentUserToBackend(user);
+        await syncCurrentUserToBackend(user, user.displayName || undefined);
       } catch {
         // Keep the user in the app even if backend sync is temporarily unavailable.
       } finally {
@@ -103,37 +121,42 @@ const App = () => {
     return () => {
       cancelled = true;
     };
-  }, [syncCurrentUserToBackend, user]);
+  }, [shouldAllowAuthenticatedApp, syncCurrentUserToBackend, user]);
 
-  const handleEmailSignUpStart = (name: string, email: string, password: string) =>
-    startSignupOtp({
-      displayName: name,
-      email,
-      password,
-    });
-
-  const handleEmailSignupVerification = async (email: string, password: string, otp: string) => {
-    await verifySignupOtp({email, otp});
-    await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+  const handleEmailSignUp = async (name: string, email: string, password: string) => {
+    signUpInProgress.current = true;
+    try {
+      await signUpWithEmail(email, password, name);
+      // Best-effort sync: create the MongoDB user record right away.
+      // If this fails (e.g. backend is temporarily unavailable), the record will
+      // be created when the user verifies their email and signs in, because the
+      // syncAuthenticatedUser effect also calls syncCurrentUserToBackend.
+      try {
+        await syncCurrentUserToBackend(auth().currentUser, name);
+      } catch {
+        // Non-blocking: the user is already created in Firebase and will be
+        // synced to MongoDB on first successful sign-in.
+      }
+    } finally {
+      if (auth().currentUser) {
+        await signOutUser();
+      }
+      signUpInProgress.current = false;
+      setUser(null);
+    }
   };
 
-  const handleEmailSignupResendOtp = (email: string) => resendSignupOtp({email});
+  const handleResendVerificationEmail = (email: string, password: string) =>
+    resendEmailVerification(email, password);
 
-  const handleForgotPasswordStart = (email: string) => startForgotPasswordOtp({email});
-
-  const handleForgotPasswordVerify = (email: string, otp: string, newPassword: string) =>
-    verifyForgotPasswordOtp({
-      email,
-      otp,
-      newPassword,
-    }).then(() => undefined);
-
-  const handleForgotPasswordResendOtp = (email: string) => resendForgotPasswordOtp({email});
+  const handleForgotPassword = async (email: string) => {
+    await resetPassword(email);
+  };
 
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    const currentUser = auth().currentUser;
+    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
   };
 
   const handleGoogleAuth = async () => {
@@ -143,17 +166,23 @@ const App = () => {
 
   const handleSignOut = async () => {
     const currentUser = auth().currentUser;
+    let token = '';
 
     if (currentUser) {
       try {
-        const token = await currentUser.getIdToken();
-        await updateBackendFcmToken(token, '');
+        token = await currentUser.getIdToken();
       } catch {
-        // Best effort cleanup so stale tokens are less likely to remain attached.
+        // Sign-out should still continue even if the auth token cannot be refreshed.
       }
     }
 
     await signOutUser();
+
+    if (token) {
+      void updateBackendFcmToken(token, '').catch(() => {
+        // Best effort cleanup so stale tokens are less likely to remain attached.
+      });
+    }
   };
 
   if (booting) {
@@ -168,22 +197,20 @@ const App = () => {
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      {user ? (
+      {shouldAllowAuthenticatedApp ? (
         <RootNavigator onSignOut={handleSignOut} />
       ) : activeScreen === 'signUp' ? (
         <SignUpScreen
-          onEmailSignUp={handleEmailSignUpStart}
-          onVerifyOtp={handleEmailSignupVerification}
-          onResendOtp={handleEmailSignupResendOtp}
+          onEmailSignUp={handleEmailSignUp}
+          onEmailVerificationComplete={handleEmailSignIn}
+          onResendVerificationEmail={handleResendVerificationEmail}
           onGoogleSignUp={handleGoogleAuth}
           onOpenSignIn={() => setActiveScreen('signIn')}
         />
       ) : (
         <SignInScreen
           onEmailSignIn={handleEmailSignIn}
-          onForgotPasswordStart={handleForgotPasswordStart}
-          onForgotPasswordVerify={handleForgotPasswordVerify}
-          onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
+          onForgotPassword={handleForgotPassword}
           onGoogleSignIn={handleGoogleAuth}
           onOpenSignUp={() => setActiveScreen('signUp')}
         />

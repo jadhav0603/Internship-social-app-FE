@@ -14,17 +14,10 @@ export type BackendUser = {
   updatedAt: string;
 };
 
-export type SignupOtpState = {
-  email: string;
-  resendAvailableInSeconds: number;
-  otpExpiresInSeconds: number;
-};
-
 type BackendAuthResponse<T> = {
   success: boolean;
   message?: string;
   data?: T;
-  resendAvailableInSeconds?: number;
 };
 
 const callBackendAuth = async <TResponse>(
@@ -51,37 +44,6 @@ const callBackendAuth = async <TResponse>(
   return payload.data;
 };
 
-type PublicApiError = Error & {
-  resendAvailableInSeconds?: number;
-};
-
-const callPublicAuthEndpoint = async <TResponse>(
-  path: string,
-  body: Record<string, string | undefined>,
-): Promise<TResponse> => {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  });
-
-  const payload = (await response.json()) as BackendAuthResponse<TResponse>;
-
-  if (!response.ok || !payload.success || !payload.data) {
-    const error = new Error(payload.message || 'Request failed.') as PublicApiError;
-
-    if (typeof payload.resendAvailableInSeconds === 'number') {
-      error.resendAvailableInSeconds = payload.resendAvailableInSeconds;
-    }
-
-    throw error;
-  }
-
-  return payload.data;
-};
-
 export const syncUserWithBackend = (token: string) =>
   callBackendAuth<BackendUser>('/auth/sync', token, 'POST');
 
@@ -98,27 +60,3 @@ export const syncUserWithBackendAndFcmToken = (token: string, fcmToken: string) 
 
 export const updateBackendFcmToken = (token: string, fcmToken: string) =>
   callBackendAuth<BackendUser>('/auth/device-token', token, 'PUT', {fcmToken});
-
-export const startSignupOtp = (body: {
-  displayName: string;
-  email: string;
-  password: string;
-}) => callPublicAuthEndpoint<SignupOtpState>('/auth/signup/start', body);
-
-export const verifySignupOtp = (body: {email: string; otp: string}) =>
-  callPublicAuthEndpoint<{email: string; user: BackendUser}>('/auth/signup/verify', body);
-
-export const resendSignupOtp = (body: {email: string}) =>
-  callPublicAuthEndpoint<SignupOtpState>('/auth/signup/resend-otp', body);
-
-export const startForgotPasswordOtp = (body: {email: string}) =>
-  callPublicAuthEndpoint<SignupOtpState>('/auth/forgot-password/start', body);
-
-export const verifyForgotPasswordOtp = (body: {
-  email: string;
-  otp: string;
-  newPassword: string;
-}) => callPublicAuthEndpoint<{email: string}>('/auth/forgot-password/verify', body);
-
-export const resendForgotPasswordOtp = (body: {email: string}) =>
-  callPublicAuthEndpoint<SignupOtpState>('/auth/forgot-password/resend-otp', body);

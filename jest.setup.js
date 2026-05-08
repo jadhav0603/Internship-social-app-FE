@@ -8,8 +8,26 @@ jest.mock('@react-navigation/native', () => {
     useNavigation: () => ({
       navigate: jest.fn(),
     }),
+    useIsFocused: () => true,
     useRoute: () => ({
       name: 'Home',
+    }),
+  };
+});
+
+jest.mock('@react-navigation/bottom-tabs', () => {
+  const React = require('react');
+
+  return {
+    createBottomTabNavigator: () => ({
+      Navigator: ({children}) => React.createElement(React.Fragment, null, children),
+      Screen: ({children, component: Component}) => {
+        if (typeof children === 'function') {
+          return children({});
+        }
+
+        return Component ? React.createElement(Component) : null;
+      },
     }),
   };
 });
@@ -64,10 +82,14 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: {
+      createAnimatedComponent: jest.fn((Component) => Component),
       FlatList: MockFlatList,
       Image: ReactNative.Image,
       View: ReactNative.View,
     },
+    FadeIn: {},
+    FadeInDown: {},
+    Layout: {},
     Easing: {
       ease: jest.fn(),
       out: jest.fn((easing) => easing),
@@ -88,6 +110,16 @@ jest.mock('react-native-linear-gradient', () => {
   return ReactNative.View;
 });
 
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(() => Promise.resolve({assets: []})),
+  launchImageLibrary: jest.fn(() => Promise.resolve({assets: []})),
+}));
+
+jest.mock('react-native-modal', () => {
+  const ReactNative = require('react-native');
+  return ReactNative.View;
+});
+
 jest.mock('@react-native-community/blur', () => {
   const ReactNative = require('react-native');
   return {
@@ -97,6 +129,9 @@ jest.mock('@react-native-community/blur', () => {
 
 jest.mock('@react-native-firebase/auth', () => {
   const currentUser = {
+    emailVerified: false,
+    reload: jest.fn(() => Promise.resolve()),
+    sendEmailVerification: jest.fn(() => Promise.resolve()),
     updateProfile: jest.fn(() => Promise.resolve()),
   };
 
@@ -173,3 +208,15 @@ jest.mock('@react-native-firebase/messaging', () => {
     AuthorizationStatus: messagingModule.AuthorizationStatus,
   };
 });
+
+const ReactNative = require('react-native');
+
+const createAnimationMock = () => ({
+  start: jest.fn((callback) => callback?.({finished: true})),
+  stop: jest.fn(),
+  reset: jest.fn(),
+});
+
+ReactNative.Animated.timing = jest.fn(() => createAnimationMock());
+ReactNative.Animated.spring = jest.fn(() => createAnimationMock());
+ReactNative.Animated.decay = jest.fn(() => createAnimationMock());
