@@ -38,7 +38,7 @@ type RootNavigatorProps = {
   onSignOut: () => Promise<void>;
 };
 
-const MainTabs: React.FC = () => (
+const MainTabs: React.FC<{onSignOut: () => Promise<void>}> = ({onSignOut}) => (
   <Tab.Navigator
     initialRouteName="Home"
     screenOptions={{
@@ -67,7 +67,9 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
         animation: 'default',
         contentStyle: {backgroundColor: Colors.bg.primary},
       }}>
-      <Stack.Screen name="MainTabs" component={MainTabs} />
+      <Stack.Screen name="MainTabs">
+        {() => <MainTabs onSignOut={onSignOut} />}
+      </Stack.Screen>
       <Stack.Screen name="Settings" component={SettingsScreen} />
       <Stack.Screen
         name="Messenger"
