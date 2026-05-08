@@ -15,7 +15,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -28,7 +27,7 @@ import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import Modal from 'react-native-modal';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
 import {
   type ChatAttachment,
@@ -648,6 +647,7 @@ const ChatConversationScreen = ({
     (emoji: string) => {
       setDraftText(current => `${current}${emoji}`);
       onTypingChange(true);
+      setComposerHeight(current => Math.min(120, Math.max(46, current)));
     },
     [onTypingChange],
   );
@@ -681,10 +681,10 @@ const ChatConversationScreen = ({
         <View style={styles.glowSecondary} />
         <View style={styles.overlay}>
           {/* Use paddingTop from insets so content clears the notch */}
-          <SafeAreaView style={styles.safeArea}>
+          <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
             <KeyboardAvoidingView
               style={styles.keyboardWrap}
-              behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
               keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}>
               <View style={styles.card}>
                 <View style={styles.headerRow}>
@@ -785,7 +785,50 @@ const ChatConversationScreen = ({
                   </View>
                 ) : null}
 
-                <View style={styles.composerShell}>
+                {showEmojiPicker ? (
+                  <Animated.View
+                    entering={FadeInDown.duration(180)}
+                    style={[
+                      styles.inlineEmojiSheet,
+                      {maxHeight: Math.min(320, Math.max(220, width * 0.64))},
+                    ]}>
+                    <View style={styles.emojiSheetHeader}>
+                      <Text style={styles.sheetTitle}>Emoji</Text>
+                      <Pressable
+                        onPress={() => setShowEmojiPicker(false)}
+                        hitSlop={8}>
+                        <CloseIcon size={18} />
+                      </Pressable>
+                    </View>
+                    <ScrollView
+                      style={styles.emojiSelectorWrap}
+                      contentContainerStyle={styles.emojiScrollContent}
+                      keyboardShouldPersistTaps="handled"
+                      showsVerticalScrollIndicator={false}>
+                      {EMOJI_GROUPS.map(group => (
+                        <View key={group.title} style={styles.emojiGroup}>
+                          <Text style={styles.emojiGroupTitle}>{group.title}</Text>
+                          <View style={styles.emojiGrid}>
+                            {group.items.map(emoji => (
+                              <Pressable
+                                key={`${group.title}-${emoji}`}
+                                style={styles.emojiCell}
+                                onPress={() => handleEmojiSelect(emoji)}>
+                                <Text style={styles.emojiCellText}>{emoji}</Text>
+                              </Pressable>
+                            ))}
+                          </View>
+                        </View>
+                      ))}
+                    </ScrollView>
+                  </Animated.View>
+                ) : null}
+
+                <View
+                  style={[
+                    styles.composerShell,
+                    {paddingBottom: Math.max(insets.bottom, spacing.xs)},
+                  ]}>
                   <View style={styles.composer}>
                     <Pressable
                       style={styles.sideComposerButton}
@@ -802,6 +845,9 @@ const ChatConversationScreen = ({
                           {height: Math.max(46, composerHeight)},
                         ]}
                         multiline
+                        textAlignVertical="top"
+                        scrollEnabled
+                        blurOnSubmit={false}
                         value={draftText}
                         onChangeText={handleDraftChange}
                         onContentSizeChange={event => {
@@ -850,47 +896,6 @@ const ChatConversationScreen = ({
           </SafeAreaView>
         </View>
       </LinearGradient>
-
-      <Modal
-        isVisible={showEmojiPicker}
-        onBackdropPress={() => setShowEmojiPicker(false)}
-        onBackButtonPress={() => setShowEmojiPicker(false)}
-        style={styles.bottomModal}
-        backdropOpacity={0.45}>
-        <View
-          style={[
-            styles.sheetCard,
-            {paddingBottom: Math.max(insets.bottom, spacing.md)},
-          ]}>
-          <View style={styles.sheetHandle} />
-          <View style={styles.emojiSheetHeader}>
-            <Text style={styles.sheetTitle}>Emoji</Text>
-            <Pressable onPress={() => setShowEmojiPicker(false)} hitSlop={8}>
-              <CloseIcon size={18} />
-            </Pressable>
-          </View>
-          <ScrollView
-            style={styles.emojiSelectorWrap}
-            contentContainerStyle={styles.emojiScrollContent}
-            showsVerticalScrollIndicator={false}>
-            {EMOJI_GROUPS.map(group => (
-              <View key={group.title} style={styles.emojiGroup}>
-                <Text style={styles.emojiGroupTitle}>{group.title}</Text>
-                <View style={styles.emojiGrid}>
-                  {group.items.map(emoji => (
-                    <Pressable
-                      key={`${group.title}-${emoji}`}
-                      style={styles.emojiCell}
-                      onPress={() => handleEmojiSelect(emoji)}>
-                      <Text style={styles.emojiCellText}>{emoji}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-            ))}
-          </ScrollView>
-        </View>
-      </Modal>
 
       <Modal
         isVisible={showAttachSheet}
@@ -979,7 +984,7 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
   },
   keyboardWrap: {
     flex: 1,
@@ -989,7 +994,6 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     paddingHorizontal: 16,
     paddingTop: 14,
-    paddingBottom: 14,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.cardBorder,
@@ -1204,7 +1208,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
+    marginTop: 8,
     marginBottom: 10,
+  },
+  inlineEmojiSheet: {
+    marginTop: 8,
+    marginBottom: 8,
+    borderRadius: 24,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.md,
+    backgroundColor: 'rgba(17, 24, 39, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   draftAttachmentCard: {
     width: 96,
@@ -1273,7 +1288,7 @@ const styles = StyleSheet.create({
   },
   composer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     gap: 8,
   },
   sideComposerButton: {
@@ -1293,9 +1308,9 @@ const styles = StyleSheet.create({
   inputWrap: {
     flex: 1,
     position: 'relative',
+    minHeight: 46,
   },
   input: {
-    flex: 1,
     minHeight: 46,
     maxHeight: 120,
     borderRadius: 23,
@@ -1307,6 +1322,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.inputFill,
     borderWidth: 1,
     borderColor: colors.inputBorder,
+    fontSize: 15,
+    lineHeight: 20,
     textAlignVertical: 'top',
   },
   inlineEmojiButton: {
@@ -1369,6 +1386,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.md,
   },
+  sheetTitle: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
   sheetAction: {
     paddingVertical: spacing.md,
     borderTopWidth: 1,
@@ -1386,7 +1408,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   emojiSelectorWrap: {
-    maxHeight: 360,
+    maxHeight: 300,
   },
   emojiScrollContent: {
     paddingBottom: spacing.md,
