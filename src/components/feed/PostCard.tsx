@@ -115,14 +115,14 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginHorizontal: Spacing.base,
+    marginHorizontal: Spacing.sm,
     marginBottom: Spacing.itemGap,
   },
   card: {
     overflow: 'hidden',
   },
   textPostBody: {
-    minHeight: 220,
+    minHeight: 200,
     marginHorizontal: 14,
     marginBottom: 6,
     borderRadius: 22,
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 22,
-    paddingVertical: 28,
+    paddingVertical: 20,
   },
   textPostContent: {
     color: Colors.text.primary,
@@ -143,8 +143,8 @@ const styles = StyleSheet.create({
   },
   captionArea: {
     paddingHorizontal: 14,
-    paddingBottom: 14,
-    gap: 5,
+    paddingBottom: 10,
+    gap: 4,
   },
   likes: {
     color: Colors.text.primary,

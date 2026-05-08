@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14, paddingVertical: 10,
+    paddingHorizontal: 14, paddingVertical: 8,
   },
   leftRow: { flexDirection: 'row', alignItems: 'center', gap: 20 },
 });
