@@ -2,7 +2,7 @@
 //  BottomNavBar — Floating glassmorphism nav
 //  Animations via React Native built-in Animated
 // ─────────────────────────────────────────────
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   View, TouchableOpacity, StyleSheet, Dimensions, Animated,
 } from 'react-native';
@@ -12,6 +12,8 @@ import { BlurView } from '@react-native-community/blur';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import LinearGradient from 'react-native-linear-gradient';
 import { useFeedStore } from '../../store/feedStore';
+import { useReelsStore } from '../../store/reelsStore';
+import { reelsApi } from '../../api/reelsApi';
 import { RootStackParamList } from '../../navigation/RootNavigator';
 import { Colors }      from '../../theme/colors';
 import { Gradients }   from '../../theme/gradients';
@@ -95,9 +97,37 @@ export const BottomNavBar: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
   const { setActiveTab } = useFeedStore();
+  const { reels, setReels } = useReelsStore();
+  const prefetchingReelsRef = useRef(false);
+  const prefetchedReelsRef = useRef(false);
+
+  const prefetchReels = useCallback(async () => {
+    if (prefetchedReelsRef.current || reels.length > 0 || prefetchingReelsRef.current) return;
+
+    prefetchingReelsRef.current = true;
+    prefetchedReelsRef.current = true;
+
+    try {
+      const response = await reelsApi.getFeed(1, 10);
+      if (response && Array.isArray(response.data)) {
+        setReels(response.data);
+      }
+    } catch {
+      // Keep background prefetch silent; the reels screen handles visible errors.
+    } finally {
+      prefetchingReelsRef.current = false;
+    }
+  }, [reels.length, setReels]);
+
+  useEffect(() => {
+    prefetchReels();
+  }, [prefetchReels]);
 
   const handlePress = (name: keyof RootStackParamList) => {
     setActiveTab(name);
+    if (name === 'Reels') {
+      prefetchReels();
+    }
     if (route.name !== name) {
       navigation.navigate(name as any);
     }

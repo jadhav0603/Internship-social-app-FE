@@ -44,11 +44,15 @@ export const useReelsStore = create<ReelsState>((set) => ({
   setReels: (reels) => set({ reels, page: 2, hasMore: reels.length >= 10, error: null }),
 
   appendReels: (newReels) =>
-    set((state) => ({
-      reels: [...state.reels, ...newReels],
-      page: state.page + 1,
-      hasMore: newReels.length >= 10,
-    })),
+    set((state) => {
+      const existingIds = new Set(state.reels.map((r) => r.id));
+      const filtered = newReels.filter((r) => !existingIds.has(r.id));
+      return {
+        reels: [...state.reels, ...filtered],
+        page: state.page + 1,
+        hasMore: newReels.length >= 10,
+      };
+    }),
 
   setLoading: (loading) => set({ isLoading: loading }),
 
