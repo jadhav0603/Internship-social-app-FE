@@ -23,6 +23,7 @@ import {
   signInWithGoogle,
   signOutUser,
 } from './src/services/firebaseAuth';
+import {setCachedProfile} from './src/services/profile';
 import {Colors} from './src/theme';
 
 const App = () => {
@@ -33,6 +34,7 @@ const App = () => {
 
   const syncCurrentUserToBackend = useCallback(async (nextUser: FirebaseAuthTypes.User | null) => {
     if (!nextUser) {
+      setCachedProfile(null);
       return null;
     }
 
@@ -41,6 +43,7 @@ const App = () => {
       ? await syncUserWithBackendAndFcmToken(token, fcmToken)
       : await syncUserWithBackend(token);
 
+    setCachedProfile(syncedUser);
     return syncedUser;
   }, [fcmToken]);
 
@@ -84,6 +87,7 @@ const App = () => {
 
     const syncAuthenticatedUser = async () => {
       if (!user) {
+        setCachedProfile(null);
         setBooting(false);
         return;
       }
@@ -155,6 +159,7 @@ const App = () => {
     }
 
     await signOutUser();
+    setCachedProfile(null);
   };
 
   let content;

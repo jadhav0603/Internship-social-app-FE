@@ -1,70 +1,128 @@
 import React from 'react';
 import {NavigationContainer} from '@react-navigation/native';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {HomeScreen} from '../screens/home/HomeScreen';
 import {SearchScreen} from '../screens/search/SearchScreen';
 import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
+import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
+import {PostsScreen} from '../screens/profile/PostsScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import {SettingsScreen} from '../screens/settings/SettingsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
-import { CreatePostScreen } from '../screens/createPost/CreatePostScreen';
+import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
+import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
 
 export type RootStackParamList = {
-  Home: undefined;
-  Search: undefined;
-  RecentSearches: {recentSearches?: RecentSearchItem[]} | undefined;
+  MainTabs: undefined;
   Profile: undefined;
-  Reels: undefined;
+  Posts: {initialPostId?: string; filter?: 'all' | 'videos'} | undefined;
   Settings: undefined;
   Messenger: undefined;
   CreatePost: undefined;
+  EditProfile: undefined;
+  RecentSearches:
+    | {recentSearches?: RecentSearchItem[]}
+    | undefined;
+};
+
+export type AppTabParamList = {
+  Home: undefined;
+  Search: undefined;
+  Profile: undefined;
+  Reels: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<AppTabParamList>();
 
 type RootNavigatorProps = {
   onSignOut: () => Promise<void>;
 };
 
-export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
+const MainTabs: React.FC<RootNavigatorProps> = ({onSignOut}) => (
+  <Tab.Navigator
+    initialRouteName="Home"
+    screenOptions={{
+      headerShown: false,
+      lazy: true,
+      freezeOnBlur: true,
+      animation: 'none',
+      sceneStyle: {backgroundColor: Colors.bg.primary},
+    }}
+    tabBar={props => <BottomNavBar {...props} />}>
+    <Tab.Screen name="Home">
+      {() => <HomeScreen onSignOut={onSignOut} />}
+    </Tab.Screen>
+
+    <Tab.Screen name="Search" component={SearchScreen} />
+
+    <Tab.Screen name="Reels" component={ReelsScreen} />
+
+    <Tab.Screen name="Profile">
+      {() => <ProfileScreen onSignOut={onSignOut} />}
+    </Tab.Screen>
+  </Tab.Navigator>
+);
+
+export const RootNavigator: React.FC<RootNavigatorProps> = ({
+  onSignOut,
+}) => (
   <NavigationContainer>
     <Stack.Navigator
-      initialRouteName="Home"
+      initialRouteName="MainTabs"
       screenOptions={{
         headerShown: false,
-        animation: 'fade',
+        animation: 'default',
         contentStyle: {backgroundColor: Colors.bg.primary},
       }}>
-      <Stack.Screen name="Home">
-        {() => <HomeScreen onSignOut={onSignOut} />}
+      <Stack.Screen name="MainTabs">
+        {() => <MainTabs onSignOut={onSignOut} />}
       </Stack.Screen>
-      <Stack.Screen name="Search" component={SearchScreen} />
+
+      <Stack.Screen name="Profile">
+        {() => <ProfileScreen onSignOut={onSignOut} />}
+      </Stack.Screen>
+
+      <Stack.Screen
+        name="EditProfile"
+        component={EditProfileScreen}
+      />
+
+      <Stack.Screen
+        name="Posts"
+        component={PostsScreen}
+      />
+
+      <Stack.Screen
+        name="Settings"
+        component={SettingsScreen}
+      />
+
       <Stack.Screen
         name="RecentSearches"
         component={RecentSearchesScreen}
         options={{animation: 'slide_from_right'}}
       />
-      <Stack.Screen name="Profile" component={ProfileScreen} />
-      <Stack.Screen name="Reels" component={ReelsScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
+
       <Stack.Screen
         name="Messenger"
         component={ChatMessagingScreen}
         options={{animation: 'slide_from_right'}}
       />
+
       <Stack.Screen
         name="CreatePost"
         component={CreatePostScreen}
         options={{
           presentation: 'transparentModal',
           animation: 'fade_from_bottom',
-          contentStyle: { backgroundColor: 'transparent' },
+          contentStyle: {backgroundColor: 'transparent'},
         }}
       />
     </Stack.Navigator>
   </NavigationContainer>
 );
-

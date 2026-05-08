@@ -3,7 +3,6 @@ import {View, StyleSheet} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Search from './Search';
-import {BottomNavBar} from '../../components/navigation/BottomNavBar';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
@@ -25,7 +24,6 @@ export const SearchScreen = () => {
         onGoBack={handleGoBack}
         onOpenRecentSearches={handleOpenRecentSearches}
       />
-      <BottomNavBar />
     </View>
   );
 };

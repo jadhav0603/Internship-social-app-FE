@@ -43,9 +43,10 @@ export type ConversationUpdatePayload = {
 
 export const connectChatSocket = (token: string) =>
   io(SOCKET_BASE_URL, {
-    transports: ['websocket'],
+    transports: ['websocket', 'polling'],
     auth: {token},
     reconnection: true,
+    withCredentials: true,
   });
 
 export const joinConversationRoom = (socket: Socket, conversationId: string) =>

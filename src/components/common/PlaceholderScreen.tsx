@@ -11,8 +11,6 @@ interface PlaceholderProps {
   emoji?: string;
 }
 
-import { BottomNavBar } from '../navigation/BottomNavBar';
-
 export const PlaceholderScreen: React.FC<PlaceholderProps> = ({
   title, emoji = '🚧',
 }) => (
@@ -22,7 +20,6 @@ export const PlaceholderScreen: React.FC<PlaceholderProps> = ({
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.sub}>Coming soon</Text>
     </View>
-    <BottomNavBar />
   </View>
 );
 
