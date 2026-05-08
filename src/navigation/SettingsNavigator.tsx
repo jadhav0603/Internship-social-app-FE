@@ -7,6 +7,7 @@ import {PrivacySettingsScreen} from '../screens/settings/PrivacySettingsScreen';
 import {SavedPostsScreen} from '../screens/settings/SavedPostsScreen';
 import {BlockedAccountsScreen} from '../screens/settings/BlockedAccountsScreen';
 import {TimeManagementScreen} from '../screens/settings/TimeManagementScreen';
+import {AboutScreen} from '../screens/settings/AboutScreen';
 
 export type SettingsStackParamList = {
   SettingsHome: undefined;
@@ -16,6 +17,7 @@ export type SettingsStackParamList = {
   SavedPosts: undefined;
   BlockedAccounts: undefined;
   TimeManagement: undefined;
+  About: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
@@ -40,5 +42,6 @@ export const SettingsNavigator: React.FC<SettingsNavigatorProps> = ({onSignOut})
     <Stack.Screen name="SavedPosts" component={SavedPostsScreen} />
     <Stack.Screen name="BlockedAccounts" component={BlockedAccountsScreen} />
     <Stack.Screen name="TimeManagement" component={TimeManagementScreen} />
+    <Stack.Screen name="About" component={AboutScreen} />
   </Stack.Navigator>
 );

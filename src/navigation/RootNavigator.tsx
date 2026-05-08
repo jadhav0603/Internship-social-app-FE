@@ -5,7 +5,7 @@ import {HomeScreen} from '../screens/home/HomeScreen';
 import {SearchScreen} from '../screens/search/SearchScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
-import {SettingsScreen} from '../screens/settings/SettingsScreen';
+import {SettingsNavigator} from './SettingsNavigator';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
 import { CreatePostScreen } from '../screens/createPost/CreatePostScreen';
@@ -41,7 +41,9 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
       <Stack.Screen name="Search" component={SearchScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Reels" component={ReelsScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="Settings" options={{animation: 'slide_from_right'}}>
+        {() => <SettingsNavigator onSignOut={onSignOut} />}
+      </Stack.Screen>
       <Stack.Screen
         name="Messenger"
         component={ChatMessagingScreen}

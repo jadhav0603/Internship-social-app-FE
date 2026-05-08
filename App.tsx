@@ -389,29 +389,31 @@ const App = () => {
   }
 
   return (
-    <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      {user ? (
-        <RootNavigator onSignOut={handleSignOut} />
-      ) : activeScreen === 'signUp' ? (
-        <SignUpScreen
-          onEmailSignUp={handleEmailSignUpStart}
-          onVerifyOtp={handleEmailSignupVerification}
-          onResendOtp={handleEmailSignupResendOtp}
-          onGoogleSignUp={handleGoogleAuth}
-          onOpenSignIn={() => setActiveScreen('signIn')}
-        />
-      ) : (
-        <SignInScreen
-          onEmailSignIn={handleEmailSignIn}
-          onForgotPasswordStart={handleForgotPasswordStart}
-          onForgotPasswordVerify={handleForgotPasswordVerify}
-          onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
-          onGoogleSignIn={handleGoogleAuth}
-          onOpenSignUp={() => setActiveScreen('signUp')}
-        />
-      )}
-    </View>
+    <ThemeProvider>
+      <View style={styles.root}>
+        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        {user ? (
+          <RootNavigator onSignOut={handleSignOut} />
+        ) : activeScreen === 'signUp' ? (
+          <SignUpScreen
+            onEmailSignUp={handleEmailSignUpStart}
+            onVerifyOtp={handleEmailSignupVerification}
+            onResendOtp={handleEmailSignupResendOtp}
+            onGoogleSignUp={handleGoogleAuth}
+            onOpenSignIn={() => setActiveScreen('signIn')}
+          />
+        ) : (
+          <SignInScreen
+            onEmailSignIn={handleEmailSignIn}
+            onForgotPasswordStart={handleForgotPasswordStart}
+            onForgotPasswordVerify={handleForgotPasswordVerify}
+            onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
+            onGoogleSignIn={handleGoogleAuth}
+            onOpenSignUp={() => setActiveScreen('signUp')}
+          />
+        )}
+      </View>
+    </ThemeProvider>
   );
 };
 
