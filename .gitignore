@@ -48,6 +48,8 @@ DerivedData/
 # ===========================================
 android/.gradle/
 android/build/
+AndroidManifest.xml
+package-lock.json
 *.iml
 .idea/
 local.properties
