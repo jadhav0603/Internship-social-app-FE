@@ -11,6 +11,11 @@ import {PostActions} from './PostActions';
 import {PostHeader} from './PostHeader';
 import {PostImage} from './PostImage';
 
+const DEFAULT_TEXT_POST_STYLE = {
+  backgroundColor: 'rgba(255,255,255,0.03)',
+  textColor: Colors.text.primary,
+};
+
 interface PostCardProps {
   post: Post;
   onLike: (id: string) => void;
@@ -84,6 +89,8 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
     prevProps.post.likesCount === nextProps.post.likesCount &&
     prevProps.post.commentsCount === nextProps.post.commentsCount &&
     prevProps.post.caption === nextProps.post.caption &&
+    prevProps.post.textStyle?.backgroundColor === nextProps.post.textStyle?.backgroundColor &&
+    prevProps.post.textStyle?.textColor === nextProps.post.textStyle?.textColor &&
     prevProps.post.mediaUrl === nextProps.post.mediaUrl &&
     prevProps.post.imageUrl === nextProps.post.imageUrl
   );
@@ -104,14 +111,12 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     borderWidth: 1,
     borderColor: 'rgba(123,97,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 22,
     paddingVertical: 20,
   },
   textPostContent: {
-    color: Colors.text.primary,
     fontSize: Fonts.size.xxl,
     fontWeight: Fonts.weight.semibold,
     lineHeight: 34,
