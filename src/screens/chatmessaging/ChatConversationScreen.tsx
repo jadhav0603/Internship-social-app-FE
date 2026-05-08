@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -23,7 +24,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import FastImage from 'react-native-fast-image';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import Modal from 'react-native-modal';
 import LinearGradient from 'react-native-linear-gradient';
@@ -318,14 +318,20 @@ const MessageBubble = memo(
                     key={`${item.id}-${attachment.url}`}
                     onPress={() => onPreviewImage(attachment)}
                     style={styles.imageWrap}>
-                    <FastImage
+                    <Image
                       source={{
                         uri: attachment.thumbnailUrl || attachment.url,
-                        priority: FastImage.priority.normal,
-                        cache: FastImage.cacheControl.immutable,
                       }}
-                      style={[styles.messageImage, messageImageStyle]}
-                      resizeMode={FastImage.resizeMode.cover}
+                      style={[
+                        styles.messageImage,
+                        {
+                          aspectRatio:
+                            aspectRatio > 0.6 && aspectRatio < 1.8
+                              ? aspectRatio
+                              : 1,
+                        },
+                      ]}
+                      resizeMode="cover"
                     />
                   </Pressable>
                 );
@@ -379,10 +385,10 @@ const ComposerThumbnail = memo(
     <Animated.View
       entering={FadeIn.duration(160)}
       style={styles.draftAttachmentCard}>
-      <FastImage
-        source={{uri: item.uri, cache: FastImage.cacheControl.web}}
+      <Image
+        source={{uri: item.uri}}
         style={styles.draftAttachmentImage}
-        resizeMode={FastImage.resizeMode.cover}
+        resizeMode="cover"
       />
       <View style={styles.draftAttachmentOverlay}>
         <Text style={styles.draftAttachmentName} numberOfLines={1}>
@@ -931,14 +937,12 @@ const ChatConversationScreen = ({
             <CloseIcon size={18} />
           </Pressable>
           {previewAttachment ? (
-            <FastImage
+            <Image
               source={{
                 uri: previewAttachment.url,
-                priority: FastImage.priority.high,
-                cache: FastImage.cacheControl.immutable,
               }}
               style={styles.previewImage}
-              resizeMode={FastImage.resizeMode.contain}
+              resizeMode="contain"
             />
           ) : null}
         </View>
