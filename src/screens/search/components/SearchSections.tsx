@@ -205,7 +205,7 @@ const DefaultSearchContentComponent = ({
   recentSearches: RecentSearchItem[];
   trendingSearches: TrendingSearchItem[];
 }) => {
-  const previewRecentSearches = recentSearches.slice(0, 9);
+  const previewRecentSearches = recentSearches.slice(0, 5);
 
   return (
     <View style={styles.container}>
@@ -290,6 +290,14 @@ const ForYouResults = memo(
     highlightQuery: string;
     results: SearchResultsByType;
   }) => {
+    console.log('[search][frontend] Rendering ForYou results.', {
+      highlightQuery,
+      accountsCount: results.accounts.length,
+      postsCount: results.posts.length,
+      placesCount: results.places.length,
+      tagsCount: results.tags.length,
+    });
+
     const hasAnyResult =
       results.accounts.length > 0 ||
       results.posts.length > 0 ||
@@ -300,7 +308,7 @@ const ForYouResults = memo(
       return (
         <View style={styles.container}>
           <EmptyStateCard
-            title="No matches yet"
+            title="No results found"
             description="Try another keyword, handle, tag, or place."
           />
         </View>
@@ -408,34 +416,42 @@ const AccountsResults = memo(
   }: {
     highlightQuery: string;
     results: SearchResultsByType;
-  }) => (
-    <View style={styles.container}>
-      {results.accounts.length > 0 ? (
-        <View style={styles.card}>
-          <SectionTitle title="Accounts" />
-          {results.accounts.map(account => (
-            <AccountCard
-              key={account.id}
-              avatarUri={account.avatarUri}
-              bio={account.bio}
-              followers={account.followers}
-              handle={account.handle}
-              highlightQuery={highlightQuery}
-              name={account.name}
-              posts={account.posts}
-              tint={account.accent}
-              verified={account.verified}
-            />
-          ))}
-        </View>
-      ) : (
-        <EmptyStateCard
-          title="No accounts found"
-          description="Try searching with a full handle or creator name."
-        />
-      )}
-    </View>
-  ),
+  }) => {
+    console.log('[search][frontend] Rendering account results.', {
+      highlightQuery,
+      count: results.accounts.length,
+      ids: results.accounts.map(account => account.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.accounts.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Accounts" />
+            {results.accounts.map(account => (
+              <AccountCard
+                key={account.id}
+                avatarUri={account.avatarUri}
+                bio={account.bio}
+                followers={account.followers}
+                handle={account.handle}
+                highlightQuery={highlightQuery}
+                name={account.name}
+                posts={account.posts}
+                tint={account.accent}
+                verified={account.verified}
+              />
+            ))}
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No accounts found"
+            description="Try searching with a full handle or creator name."
+          />
+        )}
+      </View>
+    );
+  },
 );
 
 const PostsResults = memo(
@@ -445,21 +461,29 @@ const PostsResults = memo(
   }: {
     highlightQuery: string;
     results: SearchResultsByType;
-  }) => (
-    <View style={styles.container}>
-      {results.posts.length > 0 ? (
-        <View style={styles.card}>
-          <SectionTitle title="Posts" />
-          <PostsGrid highlightQuery={highlightQuery} posts={results.posts} />
-        </View>
-      ) : (
-        <EmptyStateCard
-          title="No posts found"
-          description="Try broader keywords or switch back to For You."
-        />
-      )}
-    </View>
-  ),
+  }) => {
+    console.log('[search][frontend] Rendering post results.', {
+      highlightQuery,
+      count: results.posts.length,
+      ids: results.posts.map(post => post.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.posts.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Posts" />
+            <PostsGrid highlightQuery={highlightQuery} posts={results.posts} />
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No posts found"
+            description="Try broader keywords or switch back to For You."
+          />
+        )}
+      </View>
+    );
+  },
 );
 
 const PlacesResults = memo(
@@ -469,56 +493,64 @@ const PlacesResults = memo(
   }: {
     highlightQuery: string;
     results: SearchResultsByType;
-  }) => (
-    <View style={styles.container}>
-      {results.places.length > 0 ? (
-        <View style={styles.card}>
-          <SectionTitle title="Places" />
-          {results.places.map(place => (
-            <View key={place.id} style={styles.placeRow}>
-              <View style={styles.placeThumbWrap}>
-                {place.thumbnailUri ? (
-                  <SearchFadeImage
-                    style={styles.placeThumb}
-                    tintColor="rgba(45, 212, 255, 0.22)"
-                    uri={place.thumbnailUri}
+  }) => {
+    console.log('[search][frontend] Rendering place results.', {
+      highlightQuery,
+      count: results.places.length,
+      ids: results.places.map(place => place.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.places.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Places" />
+            {results.places.map(place => (
+              <View key={place.id} style={styles.placeRow}>
+                <View style={styles.placeThumbWrap}>
+                  {place.thumbnailUri ? (
+                    <SearchFadeImage
+                      style={styles.placeThumb}
+                      tintColor="rgba(45, 212, 255, 0.22)"
+                      uri={place.thumbnailUri}
+                    />
+                  ) : (
+                    <View style={styles.placeDot} />
+                  )}
+                </View>
+                <View style={styles.placeBody}>
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.placeName}
+                    text={place.name}
                   />
-                ) : (
-                  <View style={styles.placeDot} />
-                )}
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.placeMeta}
+                    text={place.meta}
+                  />
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    numberOfLines={2}
+                    query={highlightQuery}
+                    style={styles.placeVibe}
+                    text={place.vibe}
+                  />
+                </View>
               </View>
-              <View style={styles.placeBody}>
-                <HighlightedText
-                  highlightStyle={styles.highlightText}
-                  query={highlightQuery}
-                  style={styles.placeName}
-                  text={place.name}
-                />
-                <HighlightedText
-                  highlightStyle={styles.highlightText}
-                  query={highlightQuery}
-                  style={styles.placeMeta}
-                  text={place.meta}
-                />
-                <HighlightedText
-                  highlightStyle={styles.highlightText}
-                  numberOfLines={2}
-                  query={highlightQuery}
-                  style={styles.placeVibe}
-                  text={place.vibe}
-                />
-              </View>
-            </View>
-          ))}
-        </View>
-      ) : (
-        <EmptyStateCard
-          title="No places found"
-          description="Try a city, neighborhood, landmark, or venue name."
-        />
-      )}
-    </View>
-  ),
+            ))}
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No places found"
+            description="Try a city, neighborhood, landmark, or venue name."
+          />
+        )}
+      </View>
+    );
+  },
 );
 
 const TagsResults = memo(
@@ -528,34 +560,42 @@ const TagsResults = memo(
   }: {
     highlightQuery: string;
     results: SearchResultsByType;
-  }) => (
-    <View style={styles.container}>
-      {results.tags.length > 0 ? (
-        <View style={styles.card}>
-          <SectionTitle title="Tags" />
-          {results.tags.map(tag => (
-            <View key={tag.id} style={styles.tagCard}>
-              <View>
-                <HighlightedText
-                  highlightStyle={styles.highlightText}
-                  query={highlightQuery}
-                  style={styles.tagName}
-                  text={tag.tag}
-                />
-                <Text style={styles.tagMeta}>{tag.posts}</Text>
+  }) => {
+    console.log('[search][frontend] Rendering tag results.', {
+      highlightQuery,
+      count: results.tags.length,
+      ids: results.tags.map(tag => tag.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.tags.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Tags" />
+            {results.tags.map(tag => (
+              <View key={tag.id} style={styles.tagCard}>
+                <View>
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.tagName}
+                    text={tag.tag}
+                  />
+                  <Text style={styles.tagMeta}>{tag.posts}</Text>
+                </View>
+                <Text style={styles.tagPulse}>{tag.pulse}</Text>
               </View>
-              <Text style={styles.tagPulse}>{tag.pulse}</Text>
-            </View>
-          ))}
-        </View>
-      ) : (
-        <EmptyStateCard
-          title="No tags found"
-          description="Try a topic, hashtag, or trending phrase."
-        />
-      )}
-    </View>
-  ),
+            ))}
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No tags found"
+            description="Try a topic, hashtag, or trending phrase."
+          />
+        )}
+      </View>
+    );
+  },
 );
 
 const SearchResultsContentComponent = ({
@@ -573,6 +613,19 @@ const SearchResultsContentComponent = ({
   query: string;
   results: SearchResultsByType;
 }) => {
+  console.log('[search][frontend] SearchResultsContent render.', {
+    activeTab,
+    canSearch,
+    error,
+    query,
+    counts: {
+      accounts: results.accounts.length,
+      posts: results.posts.length,
+      places: results.places.length,
+      tags: results.tags.length,
+    },
+  });
+
   if (!canSearch) {
     return (
       <View style={styles.container}>
@@ -612,7 +665,7 @@ const SearchResultsContentComponent = ({
     return (
       <View style={styles.container}>
         <EmptyStateCard
-          title="No matches yet"
+          title="No results found"
           description={`No results found for "${query}".`}
         />
       </View>

@@ -27,12 +27,25 @@ export type SearchTagItem = {
   postsCount: number;
 };
 
+export type PlaceSearchItem = {
+  _id: string;
+  name: string;
+  meta: string;
+  vibe: string;
+  thumbnailUrl?: string;
+};
+
+export type SearchResponseData = {
+  users: UserSearchItem[];
+  posts: PostSearchItem[];
+  hashtags: SearchTagItem[];
+  places: PlaceSearchItem[];
+};
+
 export type SearchResponse = {
   success: true;
   query: string;
-  users: UserSearchItem[];
-  posts: PostSearchItem[];
-  tags?: SearchTagItem[];
+  data: SearchResponseData;
   pagination: {
     page: number;
     limit: number;
@@ -54,7 +67,7 @@ type SearchRequestParams = {
   query: string;
   page: number;
   limit: number;
-  persistRecent?: boolean;
+  trackSearch?: boolean;
 };
 
 type SearchApiErrorPayload = {
@@ -79,6 +92,16 @@ type ClearRecentSearchesResponse = {
   deletedCount?: number;
   message?: string;
 };
+
+type SearchResponsePayload = Partial<SearchResponse> &
+  SearchApiErrorPayload & {
+    data?: Partial<SearchResponseData> | null;
+    users?: UserSearchItem[] | null;
+    posts?: PostSearchItem[] | null;
+    hashtags?: SearchTagItem[] | null;
+    tags?: SearchTagItem[] | null;
+    places?: PlaceSearchItem[] | null;
+  };
 
 const getJsonHeaders = (token?: string) => {
   const headers: Record<string, string> = {
@@ -106,9 +129,17 @@ const getCurrentUserToken = async (required: boolean) => {
   return currentUser.getIdToken();
 };
 
-const parseJsonResponse = async <TPayload>(response: Response) => {
-  const responseText = await response.text();
+const assertSuccessfulResponse = (
+  response: Response,
+  payload: SearchApiErrorPayload | null,
+  fallbackMessage: string,
+) => {
+  if (!response.ok || payload?.success === false) {
+    throw new Error(payload?.message || fallbackMessage);
+  }
+};
 
+const parseJsonPayload = <TPayload>(responseText: string) => {
   if (!responseText) {
     return null;
   }
@@ -120,58 +151,123 @@ const parseJsonResponse = async <TPayload>(response: Response) => {
   }
 };
 
-const assertSuccessfulResponse = (
-  response: Response,
-  payload: SearchApiErrorPayload | null,
-  fallbackMessage: string,
-) => {
-  if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.message || fallbackMessage);
-  }
+const normalizeSearchData = (
+  payload: SearchResponsePayload,
+): SearchResponseData => {
+  const nestedData = payload.data;
+
+  return {
+    users: Array.isArray(nestedData?.users)
+      ? nestedData.users
+      : Array.isArray(payload.users)
+        ? payload.users
+        : [],
+    posts: Array.isArray(nestedData?.posts)
+      ? nestedData.posts
+      : Array.isArray(payload.posts)
+        ? payload.posts
+        : [],
+    hashtags: Array.isArray(nestedData?.hashtags)
+      ? nestedData.hashtags
+      : Array.isArray(payload.hashtags)
+        ? payload.hashtags
+        : Array.isArray(payload.tags)
+          ? payload.tags
+          : [],
+    places: Array.isArray(nestedData?.places)
+      ? nestedData.places
+      : Array.isArray(payload.places)
+        ? payload.places
+        : [],
+  };
 };
+
+const normalizeSearchResponse = (
+  payload: SearchResponsePayload,
+  fallbackQuery: string,
+  fallbackPage: number,
+  fallbackLimit: number,
+): SearchResponse => ({
+  success: true,
+  query: typeof payload.query === 'string' ? payload.query : fallbackQuery,
+  data: normalizeSearchData(payload),
+  pagination: {
+    page:
+      typeof payload.pagination?.page === 'number'
+        ? payload.pagination.page
+        : fallbackPage,
+    limit:
+      typeof payload.pagination?.limit === 'number'
+        ? payload.pagination.limit
+        : fallbackLimit,
+    hasMore:
+      typeof payload.pagination?.hasMore === 'boolean'
+        ? payload.pagination.hasMore
+        : false,
+  },
+});
 
 export const getSearchResults = async ({
   limit,
   page,
-  persistRecent = false,
+  trackSearch = false,
   query,
 }: SearchRequestParams): Promise<SearchResponse> => {
-  const token = persistRecent ? await getCurrentUserToken(true) : '';
+  const token = trackSearch ? await getCurrentUserToken(false) : '';
+  const shouldTrackSearch = trackSearch && query.trim().length >= 2;
   const searchParams = new URLSearchParams({
     q: query,
     page: `${page}`,
     limit: `${limit}`,
-    persistRecent: persistRecent ? 'true' : 'false',
+    persistRecent: shouldTrackSearch ? 'true' : 'false',
   });
 
-  console.log('[search][frontend] Requesting search results.', {
+  console.log(
+    shouldTrackSearch
+      ? '[search][frontend] Confirmed search request.'
+      : '[search][frontend] Live search request.',
+    {
     query,
     page,
     limit,
-    persistRecent,
-  });
+    trackSearch: shouldTrackSearch,
+    },
+  );
 
   const response = await fetch(`${API_BASE_URL}/search?${searchParams.toString()}`, {
     method: 'GET',
     headers: getJsonHeaders(token),
   });
 
-  const payload = await parseJsonResponse<SearchResponse & SearchApiErrorPayload>(response);
+  const responseText = await response.text();
+  console.log('[search][frontend] Search API raw response text.', {
+    query,
+    status: response.status,
+    ok: response.ok,
+    responseText,
+  });
+
+  const payload = parseJsonPayload<SearchResponsePayload>(responseText);
   assertSuccessfulResponse(response, payload, 'Unable to load search results right now.');
 
   if (!payload) {
     throw new Error('Search response was empty.');
   }
 
+  const normalizedPayload = normalizeSearchResponse(payload, query, page, limit);
+
+  console.log('[search][frontend] Search API parsed response.', payload);
   console.log('[search][frontend] Search API response received.', {
-    query,
-    usersCount: Array.isArray(payload.users) ? payload.users.length : 0,
-    postsCount: Array.isArray(payload.posts) ? payload.posts.length : 0,
-    tagsCount: Array.isArray(payload.tags) ? payload.tags.length : 0,
-    pagination: payload.pagination,
+    query: normalizedPayload.query,
+    usersCount: normalizedPayload.data.users.length,
+    postsCount: normalizedPayload.data.posts.length,
+    hashtagsCount: normalizedPayload.data.hashtags.length,
+    placesCount: normalizedPayload.data.places.length,
+    pagination: normalizedPayload.pagination,
+    normalizedPayload,
   });
 
-  return payload;
+  return normalizedPayload;
 };
 
 export const getRecentSearches = async () => {
@@ -181,7 +277,7 @@ export const getRecentSearches = async () => {
     headers: getJsonHeaders(token),
   });
 
-  const payload = await parseJsonResponse<RecentSearchesResponse>(response);
+  const payload = parseJsonPayload<RecentSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to load recent searches right now.');
 
   console.log('[search][frontend] Recent searches response received.', {
@@ -198,7 +294,7 @@ export const clearRecentSearches = async () => {
     headers: getJsonHeaders(token),
   });
 
-  const payload = await parseJsonResponse<ClearRecentSearchesResponse>(response);
+  const payload = parseJsonPayload<ClearRecentSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to clear recent searches right now.');
 
   console.log('[search][frontend] Recent searches cleared.', {
@@ -220,7 +316,7 @@ export const getTrendingSearches = async (limit = 10) => {
     headers: getJsonHeaders(),
   });
 
-  const payload = await parseJsonResponse<TrendingSearchesResponse>(response);
+  const payload = parseJsonPayload<TrendingSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to load trending searches right now.');
 
   console.log('[search][frontend] Trending searches response received.', {

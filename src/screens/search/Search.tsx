@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -90,6 +90,43 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
     return items;
   }, [canSearch, hasInputQuery, suggestions.length]);
 
+  useEffect(() => {
+    console.log('[search][frontend] Search screen render snapshot.', {
+      query,
+      activeTab,
+      canSearch,
+      hasInputQuery,
+      loading,
+      loadingMore,
+      refreshing,
+      error,
+      pagination,
+      listDataLength: listData.length,
+      listData,
+      suggestionsCount: suggestions.length,
+      resultsCount: {
+        accounts: results.accounts.length,
+        posts: results.posts.length,
+        places: results.places.length,
+        tags: results.tags.length,
+      },
+      results,
+    });
+  }, [
+    activeTab,
+    canSearch,
+    error,
+    hasInputQuery,
+    listData,
+    loading,
+    loadingMore,
+    pagination,
+    query,
+    refreshing,
+    results,
+    suggestions.length,
+  ]);
+
   const headerBackdropOpacity = scrollY.interpolate({
     inputRange: [0, 56, 140],
     outputRange: [0, 0.35, 1],
@@ -147,6 +184,14 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
 
   const renderItem = useCallback(
     ({item}: {item: SearchListItem}) => {
+      console.log('[search][frontend] FlashList renderItem payload.', {
+        item,
+        query,
+        activeTab,
+        loading,
+        canSearch,
+      });
+
       if (item.type === 'suggestions') {
         return (
           <SearchSuggestionsContent
@@ -232,7 +277,7 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
         decelerationRate="fast"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        keyExtractor={item => item.id}
+        keyExtractor={item => `search-section-${item.type}-${item.id}`}
         ListFooterComponent={renderFooter}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.35}

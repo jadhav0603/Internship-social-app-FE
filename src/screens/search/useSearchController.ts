@@ -10,8 +10,6 @@ import {useFocusEffect} from '@react-navigation/native';
 import {Keyboard} from 'react-native';
 
 import {
-  clearRecentSearches as clearRecentSearchesApi,
-  getRecentSearches as getRecentSearchesApi,
   getSearchResults,
   getTrendingSearches as getTrendingSearchesApi,
   RecentSearchItem,
@@ -20,6 +18,7 @@ import {
 import {
   MIN_SEARCH_QUERY_LENGTH,
   SEARCH_DEBOUNCE_MS,
+  SEARCH_MAX_RECENTS,
   SEARCH_PAGE_LIMIT,
   SearchTabKey,
 } from './data';
@@ -65,7 +64,7 @@ const upsertRecentSearchRecord = (
       searchedAt: new Date().toISOString(),
     },
     ...currentRecentSearches.filter(item => normalizeSearchKey(item.keyword) !== keywordKey),
-  ].slice(0, 10);
+  ].slice(0, SEARCH_MAX_RECENTS);
 };
 
 type ExecuteSearchOptions = {
@@ -133,25 +132,12 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
 
   const hydrateRecentSearches = useCallback(async () => {
     const localRecentSearches = await loadRecentSearches();
-
-    try {
-      const backendRecentSearches = await getRecentSearchesApi();
-      const mergedRecentSearches = backendRecentSearches.length
-        ? backendRecentSearches
-        : localRecentSearches.map(keyword => ({
-            keyword,
-            searchedAt: new Date().toISOString(),
-          }));
-
-      applyRecentSearches(mergedRecentSearches);
-    } catch {
-      applyRecentSearches(
-        localRecentSearches.map(keyword => ({
-          keyword,
-          searchedAt: new Date().toISOString(),
-        })),
-      );
-    }
+    applyRecentSearches(
+      localRecentSearches.map(keyword => ({
+        keyword,
+        searchedAt: new Date().toISOString(),
+      })),
+    );
   }, [applyRecentSearches]);
 
   const hydrateTrendingSearches = useCallback(async () => {
@@ -242,16 +228,9 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
   }, []);
 
   const handleClearRecentSearches = useCallback(async () => {
-    try {
-      await clearRecentSearchesApi();
-      await clearRecentSearchesStorage();
-      dismissedRecentSearchKeys.clear();
-      applyRecentSearches([]);
-    } catch {
-      await clearRecentSearchesStorage();
-      dismissedRecentSearchKeys.clear();
-      applyRecentSearches([]);
-    }
+    await clearRecentSearchesStorage();
+    dismissedRecentSearchKeys.clear();
+    applyRecentSearches([]);
   }, [applyRecentSearches]);
 
   const executeSearch = useCallback(
@@ -300,7 +279,7 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
           query: normalizedValue,
           page,
           limit: SEARCH_PAGE_LIMIT,
-          persistRecent,
+          trackSearch: persistRecent,
         });
 
         if (!isMountedRef.current || requestId !== requestIdRef.current) {
@@ -311,10 +290,12 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
         console.log('[search][frontend] Search results ready for screen.', {
           query: normalizedValue,
           page,
+          response,
           accountsCount: mappedResults.accounts.length,
           postsCount: mappedResults.posts.length,
           placesCount: mappedResults.places.length,
           tagsCount: mappedResults.tags.length,
+          mappedResults,
         });
 
         setResults(currentResults =>
@@ -330,6 +311,11 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
         });
 
         if (persistRecent && page === 1) {
+          console.log('[search][frontend] Confirmed search save.', {
+            query: normalizedValue,
+            page,
+            tab,
+          });
           await persistRecentSearchLocally(normalizedValue);
         }
       } catch (searchError) {
@@ -388,7 +374,7 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
     const debounceTimeout = setTimeout(() => {
       void executeSearchRef.current?.({
         page: 1,
-        persistRecent: true,
+        persistRecent: false,
         searchQuery: normalizedQuery,
         tab: activeTab,
       });
@@ -570,6 +556,38 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
       }),
     [normalizedDeferredQuery, recentSearches, results, trendingSearches],
   );
+
+  useEffect(() => {
+    console.log('[search][frontend] Search controller state updated.', {
+      query,
+      activeTab,
+      loading,
+      refreshing,
+      loadingMore,
+      error,
+      pagination,
+      results,
+      resultsCount: {
+        accounts: results.accounts.length,
+        posts: results.posts.length,
+        places: results.places.length,
+        tags: results.tags.length,
+      },
+      recentSearchesCount: recentSearches.length,
+      suggestionsCount: suggestions.length,
+    });
+  }, [
+    activeTab,
+    error,
+    loading,
+    loadingMore,
+    pagination,
+    query,
+    recentSearches.length,
+    refreshing,
+    results,
+    suggestions.length,
+  ]);
 
   return {
     activeTab,

@@ -9,6 +9,7 @@ import {
   TagResult,
 } from './data';
 import {
+  PlaceSearchItem,
   PostSearchItem,
   RecentSearchItem,
   SearchResponse,
@@ -53,6 +54,11 @@ const formatCompactNumber = (value: number) => {
   return `${value}`;
 };
 
+const ensureEntityId = (value: string | undefined, fallback: string) => {
+  const normalizedValue = normalizeSearchQuery(value || '');
+  return normalizedValue || fallback;
+};
+
 const ensureHandle = (displayName: string) => {
   const normalizedValue =
     normalizeSearchQuery(displayName).replace(/\s+/g, '').toLowerCase() || 'user';
@@ -79,7 +85,7 @@ const extractHashtagsFromText = (value: string) =>
   Array.from(new Set((normalizeSearchQuery(value).match(/#[a-z0-9_]+/gi) || []).map(item => item.toLowerCase())));
 
 const mapUserToAccountResult = (user: UserSearchItem, index: number): AccountResult => ({
-  id: user._id,
+  id: ensureEntityId(user._id, `account-${index}`),
   name: normalizeSearchQuery(user.displayName) || 'Unknown account',
   handle: ensureHandle(user.displayName),
   followers: 'Creator',
@@ -91,7 +97,7 @@ const mapUserToAccountResult = (user: UserSearchItem, index: number): AccountRes
 });
 
 const mapPostToPostResult = (post: PostSearchItem, index: number): PostResult => ({
-  id: post._id,
+  id: ensureEntityId(post._id, `post-${index}`),
   title: getPostTitle(post, index),
   tint: postTints[index % postTints.length],
   imageUri: post.mediaType === 'image' && post.mediaUrl ? post.mediaUrl : undefined,
@@ -107,10 +113,18 @@ const mapPostToPostResult = (post: PostSearchItem, index: number): PostResult =>
 });
 
 const mapSearchTagToTagResult = (tag: SearchTagItem): TagResult => ({
-  id: tag._id,
+  id: ensureEntityId(tag._id, `tag-${normalizeSearchKey(tag.tag) || 'unknown'}`),
   tag: tag.tag.startsWith('#') ? tag.tag : `#${tag.tag}`,
   posts: `${formatCompactNumber(tag.postsCount)} posts`,
   pulse: 'Trending',
+});
+
+const mapPlaceToPlaceResult = (place: PlaceSearchItem, index: number): PlaceResult => ({
+  id: ensureEntityId(place._id, `place-${index}`),
+  name: normalizeSearchQuery(place.name) || `Place ${index + 1}`,
+  meta: normalizeSearchQuery(place.meta) || 'Location details unavailable',
+  vibe: normalizeSearchQuery(place.vibe) || 'Shared from this place',
+  thumbnailUri: place.thumbnailUrl || undefined,
 });
 
 export const derivePlacesFromPosts = (posts: PostResult[]): PlaceResult[] => {
@@ -193,19 +207,26 @@ export const deriveTagsFromPosts = (posts: PostSearchItem[]): TagResult[] => {
 export const mapSearchResponseToResults = (
   payload: SearchResponse,
 ): SearchResultsByType => {
-  const accounts = payload.users.map(mapUserToAccountResult);
-  const posts = payload.posts.map(mapPostToPostResult);
-  const places = derivePlacesFromPosts(posts);
-  const tags = Array.isArray(payload.tags) && payload.tags.length
-    ? payload.tags.map(mapSearchTagToTagResult)
-    : deriveTagsFromPosts(payload.posts);
+  const accounts = payload.data.users.map(mapUserToAccountResult);
+  const posts = payload.data.posts.map(mapPostToPostResult);
+  const places = payload.data.places.length
+    ? payload.data.places.map(mapPlaceToPlaceResult)
+    : derivePlacesFromPosts(posts);
+  const tags = payload.data.hashtags.length
+    ? payload.data.hashtags.map(mapSearchTagToTagResult)
+    : deriveTagsFromPosts(payload.data.posts);
 
   console.log('[search][frontend] Mapping search payload for UI.', {
     query: payload.query,
+    payload,
     usersCount: accounts.length,
     postsCount: posts.length,
     placesCount: places.length,
     tagsCount: tags.length,
+    accounts,
+    posts,
+    places,
+    tags,
   });
 
   return {
