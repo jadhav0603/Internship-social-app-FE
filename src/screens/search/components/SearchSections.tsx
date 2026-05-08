@@ -1,0 +1,679 @@
+import React, {memo} from 'react';
+import {Pressable, Text, View} from 'react-native';
+
+import {
+  SearchResultsByType,
+  SearchSuggestion,
+  SearchTabKey,
+} from '../data';
+import {
+  RecentSearchItem,
+  TrendingSearchItem,
+} from '../../../services/searchService';
+import {getResultCountForTab} from '../search.utils';
+import {HighlightedText} from './HighlightedText';
+import {RecentSearchList} from './RecentSearchList';
+import {SearchFadeImage} from './SearchFadeImage';
+import styles from './searchSections.styles';
+
+const SectionTitle = memo(({title}: {title: string}) => (
+  <Text style={styles.sectionTitle}>{title}</Text>
+));
+
+const SuggestionSourcePill = memo(
+  ({source}: {source: SearchSuggestion['source']}) => (
+    <View style={styles.suggestionPill}>
+      <Text style={styles.suggestionPillText}>{source}</Text>
+    </View>
+  ),
+);
+
+const AvatarBadge = memo(
+  ({
+    avatarUri,
+    label,
+    tint,
+  }: {
+    avatarUri?: string;
+    label: string;
+    tint: string;
+  }) => (
+    <View style={[styles.avatar, {backgroundColor: `${tint}22`}]}>
+      {avatarUri ? (
+        <SearchFadeImage
+          style={styles.avatarImageShell}
+          tintColor={`${tint}22`}
+          uri={avatarUri}
+        />
+      ) : (
+        <Text style={[styles.avatarText, {color: tint}]}>
+          {label.slice(0, 1).toUpperCase()}
+        </Text>
+      )}
+    </View>
+  ),
+);
+
+const AccountCard = memo(
+  ({
+    bio,
+    followers,
+    handle,
+    highlightQuery,
+    name,
+    posts,
+    tint,
+    avatarUri,
+    verified,
+  }: {
+    avatarUri?: string;
+    bio: string;
+    followers: string;
+    handle: string;
+    highlightQuery: string;
+    name: string;
+    posts: string;
+    tint: string;
+    verified?: boolean;
+  }) => (
+    <View style={styles.accountCard}>
+      <AvatarBadge avatarUri={avatarUri} label={name} tint={tint} />
+      <View style={styles.accountBody}>
+        <View style={styles.accountHeader}>
+          <View style={styles.accountIdentity}>
+            <View style={styles.accountNameRow}>
+              <HighlightedText
+                highlightStyle={styles.highlightText}
+                query={highlightQuery}
+                style={styles.accountName}
+                text={name}
+              />
+              {verified ? <View style={styles.verifiedDot} /> : null}
+            </View>
+            <HighlightedText
+              highlightStyle={styles.highlightText}
+              query={highlightQuery}
+              style={styles.accountHandle}
+              text={handle}
+            />
+          </View>
+          <View style={styles.accountMetaPill}>
+            <Text style={styles.accountMeta}>{followers}</Text>
+            <Text style={styles.accountMeta}>{posts}</Text>
+          </View>
+        </View>
+        <HighlightedText
+          highlightStyle={styles.highlightText}
+          numberOfLines={2}
+          query={highlightQuery}
+          style={styles.accountBio}
+          text={bio}
+        />
+      </View>
+    </View>
+  ),
+);
+
+const PostsGrid = memo(
+  ({
+    compact,
+    highlightQuery,
+    posts,
+  }: {
+    compact?: boolean;
+    highlightQuery: string;
+    posts: SearchResultsByType['posts'];
+  }) => (
+    <View style={styles.grid}>
+      {posts.map(post => (
+        <View
+          key={post.id}
+          style={[
+            styles.postTile,
+            compact ? styles.postTileCompact : null,
+            {backgroundColor: post.tint},
+          ]}>
+          {post.imageUri ? (
+            <SearchFadeImage
+              style={styles.postImage}
+              tintColor={post.tint}
+              uri={post.imageUri}
+            />
+          ) : null}
+          <View style={styles.postScrim} />
+          <HighlightedText
+            highlightStyle={styles.highlightText}
+            numberOfLines={2}
+            query={highlightQuery}
+            style={styles.postLabel}
+            text={post.title}
+          />
+        </View>
+      ))}
+    </View>
+  ),
+);
+
+const EmptyStateCard = memo(
+  ({
+    description,
+    title,
+  }: {
+    description: string;
+    title: string;
+  }) => (
+    <View style={[styles.card, styles.stateCard]}>
+      <View style={styles.emptyStateOrb}>
+        <View style={styles.emptyStateOrbCore} />
+      </View>
+      <Text style={styles.stateTitle}>{title}</Text>
+      <Text style={styles.stateText}>{description}</Text>
+    </View>
+  ),
+);
+
+const ErrorStateCard = memo(
+  ({
+    onRetry,
+    query,
+  }: {
+    onRetry: () => void;
+    query: string;
+  }) => (
+    <View style={[styles.card, styles.stateCard]}>
+      <Text style={styles.stateTitle}>Search unavailable</Text>
+      <Text style={styles.stateText}>{`We couldn't load results for "${query}" right now.`}</Text>
+      <Pressable onPress={onRetry} style={styles.stateButton}>
+        <Text style={styles.stateButtonText}>Try Again</Text>
+      </Pressable>
+    </View>
+  ),
+);
+
+const DefaultSearchContentComponent = ({
+  onOpenRecentSearches,
+  onRemoveRecentSearch,
+  onSelectRecentSearch,
+  onSelectTrendingSearch,
+  recentSearches,
+  trendingSearches,
+}: {
+  onOpenRecentSearches: () => void;
+  onRemoveRecentSearch: (value: string) => void;
+  onSelectRecentSearch: (value: string) => void;
+  onSelectTrendingSearch: (value: string) => void;
+  recentSearches: RecentSearchItem[];
+  trendingSearches: TrendingSearchItem[];
+}) => {
+  const previewRecentSearches = recentSearches.slice(0, 5);
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.recentSection}>
+        <View style={styles.sectionHeaderRow}>
+          <SectionTitle title="Recent" />
+          <Pressable onPress={onOpenRecentSearches} style={styles.seeAllButton}>
+            <Text style={styles.seeAllText}>See all</Text>
+          </Pressable>
+        </View>
+        <RecentSearchList
+          items={previewRecentSearches}
+          onRemoveItem={onRemoveRecentSearch}
+          onSelectItem={onSelectRecentSearch}
+        />
+      </View>
+
+      <View style={styles.card}>
+        <SectionTitle title="Trending Searches" />
+        <View style={styles.trendingWrap}>
+          {trendingSearches.map(item => (
+            <Pressable
+              key={item.keyword}
+              onPress={() => onSelectTrendingSearch(item.keyword)}
+              style={styles.trendingPill}>
+              <Text style={styles.trendingPillText}>{item.keyword}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+};
+
+export const DefaultSearchContent = memo(DefaultSearchContentComponent);
+
+const SearchSuggestionsContentComponent = ({
+  onSelectSuggestion,
+  query,
+  suggestions,
+}: {
+  onSelectSuggestion: (value: string) => void;
+  query: string;
+  suggestions: SearchSuggestion[];
+}) => (
+  <View style={styles.container}>
+    <View style={styles.card}>
+      <View style={styles.suggestionHeader}>
+        <SectionTitle title="Suggestions" />
+        <Text style={styles.suggestionHint}>Auto-complete</Text>
+      </View>
+      {suggestions.map(suggestion => (
+        <Pressable
+          key={suggestion.id}
+          onPress={() => onSelectSuggestion(suggestion.label)}
+          style={styles.suggestionRow}>
+          <View style={styles.suggestionTextBlock}>
+            <HighlightedText
+              highlightStyle={styles.highlightText}
+              query={query}
+              style={styles.suggestionText}
+              text={suggestion.label}
+            />
+            {suggestion.subtitle ? (
+              <Text style={styles.suggestionSubtitle}>{suggestion.subtitle}</Text>
+            ) : null}
+          </View>
+          <SuggestionSourcePill source={suggestion.source} />
+        </Pressable>
+      ))}
+    </View>
+  </View>
+);
+
+export const SearchSuggestionsContent = memo(SearchSuggestionsContentComponent);
+
+const ForYouResults = memo(
+  ({
+    highlightQuery,
+    results,
+  }: {
+    highlightQuery: string;
+    results: SearchResultsByType;
+  }) => {
+    console.log('[search][frontend] Rendering ForYou results.', {
+      highlightQuery,
+      accountsCount: results.accounts.length,
+      postsCount: results.posts.length,
+      placesCount: results.places.length,
+      tagsCount: results.tags.length,
+    });
+
+    const hasAnyResult =
+      results.accounts.length > 0 ||
+      results.posts.length > 0 ||
+      results.tags.length > 0 ||
+      results.places.length > 0;
+
+    if (!hasAnyResult) {
+      return (
+        <View style={styles.container}>
+          <EmptyStateCard
+            title="No results found"
+            description="Try another keyword, handle, tag, or place."
+          />
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.container}>
+        {results.accounts.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="#Accounts" />
+            {results.accounts.map(account => (
+              <AccountCard
+                key={account.id}
+                avatarUri={account.avatarUri}
+                bio={account.bio}
+                followers={account.followers}
+                handle={account.handle}
+                highlightQuery={highlightQuery}
+                name={account.name}
+                posts={account.posts}
+                tint={account.accent}
+                verified={account.verified}
+              />
+            ))}
+          </View>
+        ) : null}
+
+        {results.posts.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="#Posts" />
+            <PostsGrid compact highlightQuery={highlightQuery} posts={results.posts} />
+          </View>
+        ) : null}
+
+        {results.tags.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="#Tags" />
+            <View style={styles.tagWrap}>
+              {results.tags.map(tag => (
+                <View key={tag.id} style={styles.tagPill}>
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.tagName}
+                    text={tag.tag}
+                  />
+                  <Text style={styles.tagMeta}>{tag.posts}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {results.places.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="#Places" />
+            {results.places.map(place => (
+              <View key={place.id} style={styles.placeRow}>
+                <View style={styles.placeThumbWrap}>
+                  {place.thumbnailUri ? (
+                    <SearchFadeImage
+                      style={styles.placeThumb}
+                      tintColor="rgba(45, 212, 255, 0.22)"
+                      uri={place.thumbnailUri}
+                    />
+                  ) : (
+                    <View style={styles.placeDot} />
+                  )}
+                </View>
+                <View style={styles.placeBody}>
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.placeName}
+                    text={place.name}
+                  />
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.placeMeta}
+                    text={place.meta}
+                  />
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    numberOfLines={2}
+                    query={highlightQuery}
+                    style={styles.placeVibe}
+                    text={place.vibe}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
+  },
+);
+
+const AccountsResults = memo(
+  ({
+    highlightQuery,
+    results,
+  }: {
+    highlightQuery: string;
+    results: SearchResultsByType;
+  }) => {
+    console.log('[search][frontend] Rendering account results.', {
+      highlightQuery,
+      count: results.accounts.length,
+      ids: results.accounts.map(account => account.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.accounts.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Accounts" />
+            {results.accounts.map(account => (
+              <AccountCard
+                key={account.id}
+                avatarUri={account.avatarUri}
+                bio={account.bio}
+                followers={account.followers}
+                handle={account.handle}
+                highlightQuery={highlightQuery}
+                name={account.name}
+                posts={account.posts}
+                tint={account.accent}
+                verified={account.verified}
+              />
+            ))}
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No accounts found"
+            description="Try searching with a full handle or creator name."
+          />
+        )}
+      </View>
+    );
+  },
+);
+
+const PostsResults = memo(
+  ({
+    highlightQuery,
+    results,
+  }: {
+    highlightQuery: string;
+    results: SearchResultsByType;
+  }) => {
+    console.log('[search][frontend] Rendering post results.', {
+      highlightQuery,
+      count: results.posts.length,
+      ids: results.posts.map(post => post.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.posts.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Posts" />
+            <PostsGrid highlightQuery={highlightQuery} posts={results.posts} />
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No posts found"
+            description="Try broader keywords or switch back to For You."
+          />
+        )}
+      </View>
+    );
+  },
+);
+
+const PlacesResults = memo(
+  ({
+    highlightQuery,
+    results,
+  }: {
+    highlightQuery: string;
+    results: SearchResultsByType;
+  }) => {
+    console.log('[search][frontend] Rendering place results.', {
+      highlightQuery,
+      count: results.places.length,
+      ids: results.places.map(place => place.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.places.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Places" />
+            {results.places.map(place => (
+              <View key={place.id} style={styles.placeRow}>
+                <View style={styles.placeThumbWrap}>
+                  {place.thumbnailUri ? (
+                    <SearchFadeImage
+                      style={styles.placeThumb}
+                      tintColor="rgba(45, 212, 255, 0.22)"
+                      uri={place.thumbnailUri}
+                    />
+                  ) : (
+                    <View style={styles.placeDot} />
+                  )}
+                </View>
+                <View style={styles.placeBody}>
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.placeName}
+                    text={place.name}
+                  />
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.placeMeta}
+                    text={place.meta}
+                  />
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    numberOfLines={2}
+                    query={highlightQuery}
+                    style={styles.placeVibe}
+                    text={place.vibe}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No places found"
+            description="Try a city, neighborhood, landmark, or venue name."
+          />
+        )}
+      </View>
+    );
+  },
+);
+
+const TagsResults = memo(
+  ({
+    highlightQuery,
+    results,
+  }: {
+    highlightQuery: string;
+    results: SearchResultsByType;
+  }) => {
+    console.log('[search][frontend] Rendering tag results.', {
+      highlightQuery,
+      count: results.tags.length,
+      ids: results.tags.map(tag => tag.id),
+    });
+
+    return (
+      <View style={styles.container}>
+        {results.tags.length > 0 ? (
+          <View style={styles.card}>
+            <SectionTitle title="Tags" />
+            {results.tags.map(tag => (
+              <View key={tag.id} style={styles.tagCard}>
+                <View>
+                  <HighlightedText
+                    highlightStyle={styles.highlightText}
+                    query={highlightQuery}
+                    style={styles.tagName}
+                    text={tag.tag}
+                  />
+                  <Text style={styles.tagMeta}>{tag.posts}</Text>
+                </View>
+                <Text style={styles.tagPulse}>{tag.pulse}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <EmptyStateCard
+            title="No tags found"
+            description="Try a topic, hashtag, or trending phrase."
+          />
+        )}
+      </View>
+    );
+  },
+);
+
+const SearchResultsContentComponent = ({
+  activeTab,
+  canSearch,
+  error,
+  onRetry,
+  query,
+  results,
+}: {
+  activeTab: SearchTabKey;
+  canSearch: boolean;
+  error: string | null;
+  onRetry: () => void;
+  query: string;
+  results: SearchResultsByType;
+}) => {
+  console.log('[search][frontend] SearchResultsContent render.', {
+    activeTab,
+    canSearch,
+    error,
+    query,
+    counts: {
+      accounts: results.accounts.length,
+      posts: results.posts.length,
+      places: results.places.length,
+      tags: results.tags.length,
+    },
+  });
+
+  if (!canSearch) {
+    return (
+      <View style={styles.container}>
+        <EmptyStateCard
+          title="Keep typing"
+          description="Type at least 2 characters to search users, posts, and places."
+        />
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.container}>
+        <ErrorStateCard onRetry={onRetry} query={query} />
+      </View>
+    );
+  }
+
+  if (activeTab === 'Accounts') {
+    return <AccountsResults highlightQuery={query} results={results} />;
+  }
+
+  if (activeTab === 'Posts') {
+    return <PostsResults highlightQuery={query} results={results} />;
+  }
+
+  if (activeTab === 'Places') {
+    return <PlacesResults highlightQuery={query} results={results} />;
+  }
+
+  if (activeTab === 'Tags') {
+    return <TagsResults highlightQuery={query} results={results} />;
+  }
+
+  if (getResultCountForTab(results, activeTab) === 0) {
+    return (
+      <View style={styles.container}>
+        <EmptyStateCard
+          title="No results found"
+          description={`No results found for "${query}".`}
+        />
+      </View>
+    );
+  }
+
+  return <ForYouResults highlightQuery={query} results={results} />;
+};
+
+export const SearchResultsContent = memo(SearchResultsContentComponent);
+

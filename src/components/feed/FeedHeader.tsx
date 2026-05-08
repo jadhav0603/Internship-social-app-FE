@@ -42,7 +42,6 @@ const SendIcon = () => (
 );
 
 type FeedHeaderProps = {
-  onHeartPress?: () => void;
   onSendPress?: () => void;
 };
 
@@ -55,7 +54,7 @@ const NotificationBadge = ({count}: {count: number}) => {
   );
 };
 
-export const FeedHeader: React.FC<FeedHeaderProps> = ({onHeartPress, onSendPress}) => {
+export const FeedHeader: React.FC<FeedHeaderProps> = ({onSendPress}) => {
   const { totalUnread } = useChatStore();
 
   return (
@@ -65,15 +64,9 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({onHeartPress, onSendPress
 
       {/* Icon buttons */}
       <View style={styles.actions}>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          activeOpacity={0.7}
-          accessibilityLabel="Show sign out"
-          accessibilityRole="button"
-          hitSlop={6}
-          onPress={onHeartPress}>
+        <View style={styles.iconBtn}>
           <HeartOutlineIcon />
-        </TouchableOpacity>
+        </View>
         <TouchableOpacity
           style={styles.iconBtn}
           activeOpacity={0.7}

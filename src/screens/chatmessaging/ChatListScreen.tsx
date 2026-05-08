@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
+import Svg, {Circle, Line, Path, Polyline} from 'react-native-svg';
 import {
   type ChatConversationSummary,
   type ChatDirectoryUser,
@@ -41,6 +41,8 @@ type ChatListScreenProps = {
   }) => void;
   onConversationUpdate?: () => void;
 };
+
+const getSearchableName = (value?: string | null) => value?.toLowerCase().trim() || '';
 
 const formatMessageTime = (value?: string | null) => {
   if (!value) return '';
@@ -198,7 +200,7 @@ const ChatListScreen = ({
   );
 
   const filteredItems = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = getSearchableName(searchQuery);
     const items: ChatListItem[] = [];
 
     if (activeFilter === 'unread') {

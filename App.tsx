@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -165,7 +166,8 @@ const App = () => {
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
-    await syncCurrentUserToBackend(auth().currentUser);
+    const currentUser = auth().currentUser;
+    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
   };
 
   const handleSignOut = async () => {
@@ -192,10 +194,12 @@ const App = () => {
 
   if (booting) {
     return (
+      <SafeAreaProvider>
       <View style={styles.loadingScreen}>
         <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
         <ActivityIndicator size="large" color={Colors.accent.purple} />
       </View>
+      </SafeAreaProvider>
     );
   }
 

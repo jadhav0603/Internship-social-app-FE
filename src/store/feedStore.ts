@@ -10,37 +10,45 @@ interface FeedStore {
   isLoading:    boolean;
   isRefreshing: boolean;
   hasMore:      boolean;
-  page:         number;
+  nextCursor:   string | null;
   activeTab:    string;
   activePostUrl: string | null;
 
   // Actions
-  setPosts:        (posts: Post[]) => void;
+  setPosts:        (posts: Post[], nextCursor: string | null) => void;
   prependPost:     (post: Post) => void;
-  appendPosts:     (posts: Post[]) => void;
+  appendPosts:     (posts: Post[], nextCursor: string | null) => void;
   toggleLike:      (postId: string) => void;
   toggleBookmark:  (postId: string) => void;
   setLoading:      (v: boolean) => void;
   setRefreshing:   (v: boolean) => void;
   setHasMore:      (v: boolean) => void;
-  incrementPage:   () => void;
   resetFeed:       () => void;
   setActiveTab:    (tab: string) => void;
   setActivePostUrl: (url: string | null) => void;
 }
 
 export const useFeedStore = create<FeedStore>((set) => ({
-  posts:        MOCK_POSTS,
+  posts:        [],
   isLoading:    false,
   isRefreshing: false,
   hasMore:      true,
-  page:         1,
+  nextCursor:   null,
   activeTab:    'Home',
   activePostUrl: null,
 
-  setPosts:       (posts) => set({ posts }),
-  prependPost:    (post) => set((s) => ({ posts: [post, ...s.posts] })),
-  appendPosts:    (posts) => set((s) => ({ posts: [...s.posts, ...posts], page: s.page + 1 })),
+  setPosts:       (posts, nextCursor) => set({ posts, nextCursor, hasMore: !!nextCursor }),
+  prependPost:    (post) => set((s) => {
+    // Avoid duplicate if the post already exists (e.g. from a refresh while we were prepending)
+    if (s.posts.some((p) => p.id === post.id)) return s;
+    return { posts: [post, ...s.posts] };
+  }),
+  appendPosts:    (posts, nextCursor) => set((s) => ({
+    // Filter out duplicates
+    posts: [...s.posts, ...posts.filter((p) => !s.posts.some((sp) => sp.id === p.id))],
+    nextCursor,
+    hasMore: !!nextCursor,
+  })),
   toggleLike:     (postId) => set((s) => ({
     posts: s.posts.map((p) =>
       p.id === postId
@@ -56,8 +64,7 @@ export const useFeedStore = create<FeedStore>((set) => ({
   setLoading:     (v) => set({ isLoading:    v }),
   setRefreshing:  (v) => set({ isRefreshing: v }),
   setHasMore:     (v) => set({ hasMore:      v }),
-  incrementPage:  ()  => set((s) => ({ page: s.page + 1 })),
-  resetFeed:      ()  => set({ posts: MOCK_POSTS, page: 1, hasMore: true }),
+  resetFeed:      ()  => set({ posts: [], nextCursor: null, hasMore: true }),
   setActiveTab:   (tab) => set({ activeTab: tab }),
   setActivePostUrl: (url) => set({ activePostUrl: url }),
 }));
