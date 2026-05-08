@@ -25,7 +25,6 @@ import {
 } from 'react-native';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import Modal from 'react-native-modal';
-import LinearGradient from 'react-native-linear-gradient';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
@@ -672,230 +671,222 @@ const ChatConversationScreen = ({
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <LinearGradient
-        colors={['#080A12', '#101828', '#0D0D0F']}
-        start={{x: 0, y: 0}}
-        end={{x: 1, y: 1}}
-        style={styles.background}>
-        <View style={styles.glowPrimary} />
-        <View style={styles.glowSecondary} />
-        <View style={styles.overlay}>
-          {/* Use paddingTop from insets so content clears the notch */}
-          <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-            <KeyboardAvoidingView
-              style={styles.keyboardWrap}
-              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}>
-              <View style={styles.card}>
-                <View style={styles.headerRow}>
-                  <Pressable
-                    onPress={onBack}
-                    hitSlop={8}
-                    style={styles.backButton}>
-                    <BackArrowIcon />
-                  </Pressable>
+      <View style={styles.background}>
+        {/* Use paddingTop from insets so content clears the notch */}
+        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+          <KeyboardAvoidingView
+            style={styles.keyboardWrap}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}>
+            <View style={styles.card}>
+              <View style={styles.headerRow}>
+                <Pressable
+                  onPress={onBack}
+                  hitSlop={8}
+                  style={styles.backButton}>
+                  <BackArrowIcon />
+                </Pressable>
 
-                  <View style={styles.headerProfile}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>{avatarLabel}</Text>
-                    </View>
-                    <View style={styles.headerText}>
-                      <Text style={styles.chatName} numberOfLines={1}>
-                        {otherParticipant.displayName || otherParticipant.email}
-                      </Text>
-                      <Text style={styles.chatStatus} numberOfLines={1}>
-                        {headerStatus}
-                      </Text>
-                    </View>
+                <View style={styles.headerProfile}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{avatarLabel}</Text>
                   </View>
-
-                  <View style={styles.headerActions}>
-                    <Pressable
-                      style={styles.headerActionButton}
-                      onPress={() =>
-                        Alert.alert('Call', 'Call UI is ready for integration.')
-                      }>
-                      <CallIcon />
-                    </Pressable>
-                    <Pressable
-                      style={styles.headerActionButton}
-                      onPress={() =>
-                        Alert.alert(
-                          'Video',
-                          'Video call UI is ready for integration.',
-                        )
-                      }>
-                      <VideoIcon />
-                    </Pressable>
+                  <View style={styles.headerText}>
+                    <Text style={styles.chatName} numberOfLines={1}>
+                      {otherParticipant.displayName || otherParticipant.email}
+                    </Text>
+                    <Text style={styles.chatStatus} numberOfLines={1}>
+                      {headerStatus}
+                    </Text>
                   </View>
                 </View>
 
-                <FlatList
-                  ref={listRef}
-                  data={messages}
-                  keyExtractor={item => item.id}
-                  renderItem={renderItem}
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.messagesContent}
-                  removeClippedSubviews
-                  initialNumToRender={14}
-                  maxToRenderPerBatch={12}
-                  windowSize={10}
-                  keyboardShouldPersistTaps="handled"
-                  ListHeaderComponent={
-                    <View style={styles.dayChipWrap}>
-                      <View style={styles.dayChip}>
-                        <Text style={styles.dayChipText}>
-                          {formatDayLabel(
-                            messages[0]?.createdAt || new Date().toISOString(),
-                          )}
-                        </Text>
-                      </View>
-                    </View>
-                  }
-                  ListFooterComponent={
-                    <View style={styles.listFooter}>
-                      {typingUserName ? (
-                        <Animated.View
-                          entering={FadeIn.duration(180)}
-                          style={styles.typingBubble}>
-                          <Text style={styles.typingText}>
-                            {typingUserName} is typing...
-                          </Text>
-                        </Animated.View>
-                      ) : null}
-                      {loading ? (
-                        <View style={styles.loadingState}>
-                          <ActivityIndicator color={colors.accent} />
-                        </View>
-                      ) : null}
-                    </View>
-                  }
-                />
-
-                {draftMedia.length > 0 ? (
-                  <View style={styles.attachmentTray}>
-                    {draftMedia.map(item => (
-                      <ComposerThumbnail
-                        key={item.id}
-                        item={item}
-                        onRemove={handleRemoveAttachment}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-
-                {showEmojiPicker ? (
-                  <Animated.View
-                    entering={FadeInDown.duration(180)}
-                    style={[
-                      styles.inlineEmojiSheet,
-                      {maxHeight: Math.min(320, Math.max(220, width * 0.64))},
-                    ]}>
-                    <View style={styles.emojiSheetHeader}>
-                      <Text style={styles.sheetTitle}>Emoji</Text>
-                      <Pressable
-                        onPress={() => setShowEmojiPicker(false)}
-                        hitSlop={8}>
-                        <CloseIcon size={18} />
-                      </Pressable>
-                    </View>
-                    <ScrollView
-                      style={styles.emojiSelectorWrap}
-                      contentContainerStyle={styles.emojiScrollContent}
-                      keyboardShouldPersistTaps="handled"
-                      showsVerticalScrollIndicator={false}>
-                      {EMOJI_GROUPS.map(group => (
-                        <View key={group.title} style={styles.emojiGroup}>
-                          <Text style={styles.emojiGroupTitle}>{group.title}</Text>
-                          <View style={styles.emojiGrid}>
-                            {group.items.map(emoji => (
-                              <Pressable
-                                key={`${group.title}-${emoji}`}
-                                style={styles.emojiCell}
-                                onPress={() => handleEmojiSelect(emoji)}>
-                                <Text style={styles.emojiCellText}>{emoji}</Text>
-                              </Pressable>
-                            ))}
-                          </View>
-                        </View>
-                      ))}
-                    </ScrollView>
-                  </Animated.View>
-                ) : null}
-
-                <View
-                  style={[
-                    styles.composerShell,
-                    {paddingBottom: Math.max(insets.bottom, spacing.xs)},
-                  ]}>
-                  <View style={styles.composer}>
-                    <Pressable
-                      style={styles.sideComposerButton}
-                      onPress={() => setShowAttachSheet(true)}>
-                      <AttachIcon />
-                    </Pressable>
-
-                    <View style={styles.inputWrap}>
-                      <TextInput
-                        placeholder="Message"
-                        placeholderTextColor={colors.textMuted}
-                        style={[
-                          styles.input,
-                          {height: Math.max(46, composerHeight)},
-                        ]}
-                        multiline
-                        textAlignVertical="top"
-                        scrollEnabled
-                        blurOnSubmit={false}
-                        value={draftText}
-                        onChangeText={handleDraftChange}
-                        onContentSizeChange={event => {
-                          const nextHeight = Math.min(
-                            120,
-                            Math.max(
-                              46,
-                              event.nativeEvent.contentSize.height + 18,
-                            ),
-                          );
-                          setComposerHeight(nextHeight);
-                        }}
-                      />
-                      <Pressable
-                        style={styles.inlineEmojiButton}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setShowEmojiPicker(current => !current);
-                        }}>
-                        <EmojiIcon />
-                      </Pressable>
-                    </View>
-
-                    <AnimatedPressable
-                      style={[
-                        styles.sendButton,
-                        sending ? styles.sendButtonDisabled : null,
-                      ]}
-                      onPress={handleSend}
-                      disabled={
-                        sending || (!draftText.trim() && draftMedia.length === 0)
-                      }>
-                      {sending ? (
-                        <ActivityIndicator
-                          color={colors.textPrimary}
-                          size="small"
-                        />
-                      ) : (
-                        <SendPlaneIcon />
-                      )}
-                    </AnimatedPressable>
-                  </View>
+                <View style={styles.headerActions}>
+                  <Pressable
+                    style={styles.headerActionButton}
+                    onPress={() =>
+                      Alert.alert('Call', 'Call UI is ready for integration.')
+                    }>
+                    <CallIcon />
+                  </Pressable>
+                  <Pressable
+                    style={styles.headerActionButton}
+                    onPress={() =>
+                      Alert.alert(
+                        'Video',
+                        'Video call UI is ready for integration.',
+                      )
+                    }>
+                    <VideoIcon />
+                  </Pressable>
                 </View>
               </View>
-            </KeyboardAvoidingView>
-          </SafeAreaView>
-        </View>
-      </LinearGradient>
+
+              <FlatList
+                ref={listRef}
+                data={messages}
+                keyExtractor={item => item.id}
+                renderItem={renderItem}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.messagesContent}
+                removeClippedSubviews
+                initialNumToRender={14}
+                maxToRenderPerBatch={12}
+                windowSize={10}
+                keyboardShouldPersistTaps="handled"
+                ListHeaderComponent={
+                  <View style={styles.dayChipWrap}>
+                    <View style={styles.dayChip}>
+                      <Text style={styles.dayChipText}>
+                        {formatDayLabel(
+                          messages[0]?.createdAt || new Date().toISOString(),
+                        )}
+                      </Text>
+                    </View>
+                  </View>
+                }
+                ListFooterComponent={
+                  <View style={styles.listFooter}>
+                    {typingUserName ? (
+                      <Animated.View
+                        entering={FadeIn.duration(180)}
+                        style={styles.typingBubble}>
+                        <Text style={styles.typingText}>
+                          {typingUserName} is typing...
+                        </Text>
+                      </Animated.View>
+                    ) : null}
+                    {loading ? (
+                      <View style={styles.loadingState}>
+                        <ActivityIndicator color={colors.accent} />
+                      </View>
+                    ) : null}
+                  </View>
+                }
+              />
+
+              {draftMedia.length > 0 ? (
+                <View style={styles.attachmentTray}>
+                  {draftMedia.map(item => (
+                    <ComposerThumbnail
+                      key={item.id}
+                      item={item}
+                      onRemove={handleRemoveAttachment}
+                    />
+                  ))}
+                </View>
+              ) : null}
+
+              {showEmojiPicker ? (
+                <Animated.View
+                  entering={FadeInDown.duration(180)}
+                  style={[
+                    styles.inlineEmojiSheet,
+                    {maxHeight: Math.min(320, Math.max(220, width * 0.64))},
+                  ]}>
+                  <View style={styles.emojiSheetHeader}>
+                    <Text style={styles.sheetTitle}>Emoji</Text>
+                    <Pressable
+                      onPress={() => setShowEmojiPicker(false)}
+                      hitSlop={8}>
+                      <CloseIcon size={18} />
+                    </Pressable>
+                  </View>
+                  <ScrollView
+                    style={styles.emojiSelectorWrap}
+                    contentContainerStyle={styles.emojiScrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}>
+                    {EMOJI_GROUPS.map(group => (
+                      <View key={group.title} style={styles.emojiGroup}>
+                        <Text style={styles.emojiGroupTitle}>{group.title}</Text>
+                        <View style={styles.emojiGrid}>
+                          {group.items.map(emoji => (
+                            <Pressable
+                              key={`${group.title}-${emoji}`}
+                              style={styles.emojiCell}
+                              onPress={() => handleEmojiSelect(emoji)}>
+                              <Text style={styles.emojiCellText}>{emoji}</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      </View>
+                    ))}
+                  </ScrollView>
+                </Animated.View>
+              ) : null}
+
+              <View
+                style={[
+                  styles.composerShell,
+                  {paddingBottom: Math.max(insets.bottom, spacing.xs)},
+                ]}>
+                <View style={styles.composer}>
+                  <Pressable
+                    style={styles.sideComposerButton}
+                    onPress={() => setShowAttachSheet(true)}>
+                    <AttachIcon />
+                  </Pressable>
+
+                  <View style={styles.inputWrap}>
+                    <TextInput
+                      placeholder="Message"
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.input,
+                        {height: Math.max(46, composerHeight)},
+                      ]}
+                      multiline
+                      textAlignVertical="top"
+                      scrollEnabled
+                      blurOnSubmit={false}
+                      value={draftText}
+                      onChangeText={handleDraftChange}
+                      onContentSizeChange={event => {
+                        const nextHeight = Math.min(
+                          120,
+                          Math.max(
+                            46,
+                            event.nativeEvent.contentSize.height + 18,
+                          ),
+                        );
+                        setComposerHeight(nextHeight);
+                      }}
+                    />
+                    <Pressable
+                      style={styles.inlineEmojiButton}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setShowEmojiPicker(current => !current);
+                      }}>
+                      <EmojiIcon />
+                    </Pressable>
+                  </View>
+
+                  <AnimatedPressable
+                    style={[
+                      styles.sendButton,
+                      sending ? styles.sendButtonDisabled : null,
+                    ]}
+                    onPress={handleSend}
+                    disabled={
+                      sending || (!draftText.trim() && draftMedia.length === 0)
+                    }>
+                    {sending ? (
+                      <ActivityIndicator
+                        color={colors.textPrimary}
+                        size="small"
+                      />
+                    ) : (
+                      <SendPlaneIcon />
+                    )}
+                  </AnimatedPressable>
+                </View>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </View>
 
       <Modal
         isVisible={showAttachSheet}
@@ -959,28 +950,7 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-  },
-  glowPrimary: {
-    position: 'absolute',
-    top: -110,
-    left: -70,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: 'rgba(78, 205, 196, 0.15)',
-  },
-  glowSecondary: {
-    position: 'absolute',
-    right: -100,
-    bottom: -130,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: 'rgba(123, 97, 255, 0.18)',
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(4, 8, 18, 0.62)',
+    backgroundColor: colors.background,
   },
   safeArea: {
     flex: 1,
