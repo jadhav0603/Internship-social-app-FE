@@ -316,7 +316,7 @@ const ChatListScreen = ({
                 <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
                 <FilterTab type="recent" label="Recent" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
                 <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
-                <FilterTab type="all" label="All" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
               </View>
 
               {loading || actionLoading ? (
