@@ -28,6 +28,7 @@ export type ChatMessage = {
   conversationId: string;
   sessionId: string;
   senderId: string;
+  clientMessageId?: string | null;
   type: 'text' | 'media' | 'image' | 'emoji' | 'system';
   text: string;
   attachments: ChatAttachment[];

@@ -14,6 +14,7 @@ import {colors, spacing} from '../../theme';
 
 type AuthHomeScreenProps = {
   backendUser?: BackendUser | null;
+  onOpenProfile: () => void;
   onOpenChat: () => void;
   onSignOut: () => Promise<void>;
   onDismissSuccessMessage: () => void;
@@ -24,6 +25,7 @@ type AuthHomeScreenProps = {
 const AuthHomeScreen = ({
   backendUser,
   onOpenChat,
+  onOpenProfile,
   onSignOut,
   onDismissSuccessMessage,
   successMessage,
@@ -94,6 +96,7 @@ const AuthHomeScreen = ({
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>What You Can Build Next</Text>
+          <Text style={styles.sectionItem}>Open the new profile screen from here and wire more actions.</Text>
           <Text style={styles.sectionItem}>Connect this screen to your real feed or dashboard.</Text>
           <Text style={styles.sectionItem}>Load user profile data from your backend and MongoDB.</Text>
           <Text style={styles.sectionItem}>Protect app routes with backend-verified Firebase tokens.</Text>
@@ -307,6 +310,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.buttonBorder,
     marginTop: spacing.sm,
+  },
+  secondaryButton: {
+    height: 54,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  secondaryButtonText: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
   },
   buttonText: {
     color: colors.textPrimary,

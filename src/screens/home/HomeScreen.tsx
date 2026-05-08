@@ -1,4 +1,8 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+// ─────────────────────────────────────────────
+//  HomeScreen — Main feed screen
+// ─────────────────────────────────────────────
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   ListRenderItem,
@@ -10,23 +14,40 @@ import {
   View,
   ViewToken,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {MOCK_STORIES} from '../../data/mockData';
-import {NAV} from '../../global/constants';
-import {RootStackParamList} from '../../navigation/RootNavigator';
-import {Colors} from '../../theme/colors';
-import {Post} from '../../types';
-import {PostCard} from '../../components/feed/PostCard';
-import {FeedHeader} from '../../components/feed/FeedHeader';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
-import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
-import {StoriesRow} from '../../components/stories/StoriesRow';
-import {useFeed} from '../../hooks/useFeed';
-import {useFeedStore} from '../../store/feedStore';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Animated, {
+  useSharedValue,
+  useAnimatedScrollHandler,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Post } from '../../types';
+import { useFeed } from '../../hooks/useFeed';
+import { useFeedStore } from '../../store/feedStore';
+import { MOCK_STORIES } from '../../data/mockData';
+import { NAV } from '../../global/constants';
+import { RootStackParamList } from '../../navigation/RootNavigator';
+
+import { FeedHeader } from '../../components/feed/FeedHeader';
+import { StoriesRow } from '../../components/stories/StoriesRow';
+import { PostCard } from '../../components/feed/PostCard';
+import { FeedSkeleton } from '../../components/loaders/SkeletonLoader';
+import { DynamicBackground } from '../../components/feed/DynamicBackground';
+
+import {
+  ensureChatSocketConnected,
+  subscribeToChatSocketEvent,
+  subscribeToChatSocketLifecycle,
+  syncUnreadConversations,
+  type ConversationUpdatePayload,
+  type RealtimeMessagePayload,
+} from '../../services/chatmessaging/chatSocketManager';
+import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
+import { Colors } from '../../theme/colors';
+import { useChatStore } from '../../store/chatStore';
+
+// ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
   onHeartPress: () => void;
   onMessengerPress: () => void;
@@ -45,7 +66,7 @@ const ListHeaderComponent = React.memo(
     signingOut,
     topInset,
   }: ListHeaderComponentProps) => (
-    <View style={[styles.listHeader, {paddingTop: topInset}]}>
+    <View style={[styles.listHeader, { paddingTop: topInset }]}>
       <FeedHeader onHeartPress={onHeartPress} onSendPress={onMessengerPress} />
       {showSignOut ? (
         <View style={styles.signOutWrap}>
@@ -69,7 +90,7 @@ const ListHeaderComponent = React.memo(
   ),
 );
 
-const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
+const ListFooterComponent = React.memo(({ loading }: { loading: boolean }) =>
   loading ? (
     <View style={styles.footer}>
       <ActivityIndicator color={Colors.accent.purple} size="small" />
@@ -81,12 +102,14 @@ type HomeScreenProps = {
   onSignOut: () => Promise<void>;
 };
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
-  const navigation = useNavigation();
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onSignOut }) => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const [showSignOut, setShowSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
+  const { hydrateUnread, upsertConversationUnread, resetUnread } = useChatStore();
   const {
     posts,
     isLoading,
@@ -100,7 +123,74 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
 
   useEffect(() => {
     loadFeed();
-  }, [loadFeed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    const hydrateUnreadState = async () => {
+      try {
+        const currentUser = auth().currentUser;
+        if (!currentUser) {
+          resetUnread();
+          return;
+        }
+
+        const conversationResponse = await syncUnreadConversations();
+
+        if (!active) {
+          return;
+        }
+
+        hydrateUnread(conversationResponse.items);
+        await ensureChatSocketConnected();
+      } catch {
+        if (active) {
+          resetUnread();
+        }
+      }
+    };
+
+    const unsubscribeMessageNew = subscribeToChatSocketEvent(
+      CHAT_SOCKET_EVENTS.messageNew,
+      (payload: RealtimeMessagePayload) => {
+        upsertConversationUnread(
+          payload.conversationId,
+          payload.conversation.unreadCount,
+        );
+      },
+    );
+
+    const unsubscribeConversationUpdate = subscribeToChatSocketEvent(
+      CHAT_SOCKET_EVENTS.conversationUpdate,
+      (payload: ConversationUpdatePayload) => {
+        upsertConversationUnread(
+          payload.conversationId,
+          payload.conversation.unreadCount,
+        );
+      },
+    );
+
+    const unsubscribeLifecycle = subscribeToChatSocketLifecycle(event => {
+      if (event.type === 'connected') {
+        hydrateUnreadState().catch(() => {
+          resetUnread();
+        });
+      }
+    });
+
+    hydrateUnreadState().catch(() => {
+      resetUnread();
+    });
+
+    return () => {
+      active = false;
+      unsubscribeMessageNew();
+      unsubscribeConversationUpdate();
+      unsubscribeLifecycle();
+    };
+  }, [hydrateUnread, resetUnread, upsertConversationUnread]);
 
   const scrollY = useSharedValue(0);
   const scrollHandler = useAnimatedScrollHandler({
@@ -128,7 +218,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
   }).current;
 
   const renderItem: ListRenderItem<Post> = useCallback(
-    ({item}) => (
+    ({ item }) => (
       <PostCard
         post={item}
         scrollY={scrollY}
@@ -159,9 +249,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
   }, [onSignOut]);
 
   const handleMessengerPress = useCallback(() => {
-    navigation
-      .getParent<NativeStackNavigationProp<RootStackParamList>>()
-      ?.navigate('Messenger');
+    navigation.navigate('Messenger');
   }, [navigation]);
 
   const refreshControl = useMemo(
@@ -185,7 +273,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
       {isLoading && posts.length === 0 ? (
-        <View style={[styles.skeletonWrapper, {paddingTop: insets.top}]}>
+        <View style={[styles.skeletonWrapper, { paddingTop: insets.top }]}>
           <FeedHeader onHeartPress={handleHeartPress} onSendPress={handleMessengerPress} />
           <FeedSkeleton />
         </View>
@@ -212,7 +300,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
           scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
-          contentContainerStyle={[styles.listContent, {paddingBottom: bottomPad}]}
+          contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews
           maxToRenderPerBatch={4}
