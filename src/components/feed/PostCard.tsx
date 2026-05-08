@@ -1,13 +1,6 @@
 import React, {memo, useCallback} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import Animated, {
-  Extrapolation,
-  SharedValue,
-  interpolate,
-  useAnimatedStyle,
-} from 'react-native-reanimated';
 import {formatLikesCount} from '../../data/mockData';
-import {SCREEN_HEIGHT} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
@@ -20,42 +13,25 @@ import {PostImage} from './PostImage';
 
 interface PostCardProps {
   post: Post;
-  scrollY?: SharedValue<number>;
   onLike: (id: string) => void;
   onBookmark: (id: string) => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = memo(({post, scrollY, onLike, onBookmark}) => {
-  const activePostUrl = useFeedStore(state => state.activePostUrl);
+export const PostCard: React.FC<PostCardProps> = memo(({post, onLike, onBookmark}) => {
   const mediaUri =
     post.mediaType === 'video' && post.mediaUrl ? post.mediaUrl : post.imageUrl || '';
   const hasMedia = mediaUri.trim().length > 0;
   const isTextOnlyPost = !hasMedia && post.caption.trim().length > 0;
-  const shouldPlayVideo =
-    post.mediaType === 'video' && Boolean(post.imageUrl) && activePostUrl === post.imageUrl;
+  const isActivePost = useFeedStore(state =>
+    Boolean(post.imageUrl) && state.activePostUrl === post.imageUrl,
+  );
+  const shouldPlayVideo = post.mediaType === 'video' && isActivePost;
 
   const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
   const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
 
-  const animStyle = useAnimatedStyle(() => {
-    if (!scrollY) {
-      return {};
-    }
-
-    const scale = interpolate(
-      scrollY.value,
-      [0, SCREEN_HEIGHT * 1.5],
-      [1, 0.992],
-      Extrapolation.CLAMP,
-    );
-
-    return {
-      transform: [{scale}],
-    };
-  }, [scrollY]);
-
   return (
-    <Animated.View style={[styles.wrapper, animStyle]}>
+    <View style={styles.wrapper}>
       <GlassCard style={styles.card}>
         <PostHeader post={post} onMenuPress={() => {}} />
         {hasMedia ? (
@@ -96,7 +72,7 @@ export const PostCard: React.FC<PostCardProps> = memo(({post, scrollY, onLike, o
           <Text style={styles.timestamp}>{post.createdAt}</Text>
         </View>
       </GlassCard>
-    </Animated.View>
+    </View>
   );
 }, areEqual);
 

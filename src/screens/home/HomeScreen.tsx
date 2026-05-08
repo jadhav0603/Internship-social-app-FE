@@ -1,26 +1,21 @@
 // ─────────────────────────────────────────────
 //  HomeScreen — Main feed screen
 // ─────────────────────────────────────────────
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   ListRenderItem,
-  Pressable,
   Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
-  Text,
   View,
   ViewToken,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Animated, {
-  useSharedValue,
-  useAnimatedScrollHandler,
-} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Post } from '../../types';
@@ -162,13 +157,6 @@ export const HomeScreen: React.FC = () => {
     };
   }, [hydrateUnread, resetUnread, upsertConversationUnread]);
 
-  const scrollY = useSharedValue(0);
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: event => {
-      scrollY.value = event.contentOffset.y;
-    },
-  });
-
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       if (!viewableItems.length) {
@@ -193,12 +181,11 @@ export const HomeScreen: React.FC = () => {
     ({ item }) => (
       <PostCard
         post={item}
-        scrollY={scrollY}
         onLike={handleLike}
         onBookmark={handleBookmark}
       />
     ),
-    [handleBookmark, handleLike, scrollY],
+    [handleBookmark, handleLike],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
@@ -225,6 +212,19 @@ export const HomeScreen: React.FC = () => {
   );
 
   const bottomPad = NAV.height + NAV.bottomOffset + 12 + insets.bottom;
+  const listHeader = useMemo(
+    () => (
+      <ListHeaderComponent
+        onMessengerPress={handleMessengerPress}
+        topInset={insets.top}
+      />
+    ),
+    [handleMessengerPress, insets.top],
+  );
+  const listFooter = useMemo(
+    () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
+    [isLoading, posts.length],
+  );
 
   return (
     <View style={styles.root}>
@@ -241,33 +241,20 @@ export const HomeScreen: React.FC = () => {
           data={posts}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
-          ListHeaderComponent={
-            <ListHeaderComponent
-              onMessengerPress={handleMessengerPress}
-              topInset={insets.top}
-            />
-          }
-          ListFooterComponent={<ListFooterComponent loading={isLoading && posts.length > 0} />}
+          ListHeaderComponent={listHeader}
+          ListFooterComponent={listFooter}
           refreshControl={refreshControl}
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
           showsVerticalScrollIndicator={false}
-          // Performance optimizations
-          removeClippedSubviews={false} // Disabled to prevent potential crashes on Android
-          maxToRenderPerBatch={3}
-          windowSize={5}
-          initialNumToRender={3}
-          updateCellsBatchingPeriod={50}
-          getItemLayout={(_data, index) => ({
-            length: 500, // Approximate height of a PostCard
-            offset: 500 * index,
-            index,
-          })}
+          removeClippedSubviews={Platform.OS === 'android'}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          initialNumToRender={4}
+          updateCellsBatchingPeriod={16}
         />
       )}
     </View>
