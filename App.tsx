@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -161,12 +162,16 @@ const App = () => {
     setCachedProfile(null);
   };
 
+  let content;
+
   if (booting) {
     return (
+      <SafeAreaProvider>
       <View style={styles.loadingScreen}>
         <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
         <ActivityIndicator size="large" color={Colors.accent.purple} />
       </View>
+      </SafeAreaProvider>
     );
   }
 
