@@ -33,8 +33,10 @@ import {createPost, uploadMedia} from '../../services/createPost';
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
+type AndroidPermission =
+  (typeof PermissionsAndroid.PERMISSIONS)[keyof typeof PermissionsAndroid.PERMISSIONS];
 
-const requestAndroidPermission = async (permission?: string | null) => {
+const requestAndroidPermission = async (permission?: AndroidPermission | null) => {
   if (Platform.OS !== 'android' || !permission) {
     return true;
   }
@@ -170,7 +172,9 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    const nextMedia = mapAssetToDraft(asset, resourceType);
+    const nextResourceType: MediaResourceType =
+      resourceType === 'text' ? 'image' : resourceType;
+    const nextMedia = mapAssetToDraft(asset, nextResourceType);
     setMedia(nextMedia);
     setError('');
     await uploadPickedMedia(nextMedia);
