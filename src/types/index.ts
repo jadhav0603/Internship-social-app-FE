@@ -34,6 +34,11 @@ export interface PostMedia {
   bytes?: number;
 }
 
+export interface TextPostStyle {
+  backgroundColor: string;
+  textColor: string;
+}
+
 export interface Post {
   id: string;
   user: User;
@@ -51,6 +56,7 @@ export interface Post {
   sharesCount: number;
   isLiked: boolean;
   isBookmarked: boolean;
+  textStyle?: TextPostStyle;
   createdAt: string;
   aspectRatio?: number; // width/height — defaults to 1 (square)
 }
@@ -94,6 +100,7 @@ export interface CreatePostPayload {
   postType?: PostType;
   location?: string;
   media?: CreatePostMediaPayload;
+  textStyle?: TextPostStyle;
   privacy?: 'public' | 'friends' | 'private';
 }
 

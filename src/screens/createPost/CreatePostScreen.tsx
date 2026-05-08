@@ -35,7 +35,12 @@ import {
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {Colors} from '../../theme/colors';
 import {useFeedStore} from '../../store/feedStore';
-import {CreatePostMediaPayload, LocalMediaDraft, MediaResourceType} from '../../types';
+import {
+  CreatePostMediaPayload,
+  LocalMediaDraft,
+  MediaResourceType,
+  TextPostStyle,
+} from '../../types';
 import {createPost, uploadMedia} from '../../services/createPost';
 
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
@@ -49,6 +54,26 @@ const IMAGE_FILTER_OPTIONS: {key: ImageFilterKey; label: string}[] = [
   {key: 'mono', label: 'Mono'},
   {key: 'cool', label: 'Cool'},
   {key: 'warm', label: 'Warm'},
+];
+const DEFAULT_TEXT_POST_STYLE: TextPostStyle = {
+  backgroundColor: '#2F3642',
+  textColor: '#F8FAFC',
+};
+const TEXT_POST_BACKGROUND_OPTIONS = [
+  '#2F3642',
+  '#7C3AED',
+  '#0F766E',
+  '#BE123C',
+  '#1D4ED8',
+  '#92400E',
+];
+const TEXT_POST_TEXT_COLOR_OPTIONS = [
+  '#F8FAFC',
+  '#FDE68A',
+  '#BFDBFE',
+  '#FBCFE8',
+  '#C7F9CC',
+  '#1F2937',
 ];
 const PREVIEW_IMAGE_HEIGHT = 220;
 const FILTER_TRANSFORMATIONS: Record<Exclude<ImageFilterKey, 'original'>, string> = {
@@ -178,11 +203,13 @@ export const CreatePostScreen: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<ImageFilterKey>('original');
   const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
   const uploadRequestRef = useRef(0);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
   const isImagePost = resourceType === 'image';
+  const textPreviewCopy = caption.trim() || 'Your text post preview will show here.';
   const canSubmit = useMemo(() => {
     if (isTextOnlyPost) {
       return charCount > 0 && !isSubmitting;
@@ -288,6 +315,7 @@ export const CreatePostScreen: React.FC = () => {
     setUploadedMedia(null);
     setSelectedFilter('original');
     setIsImageLoaded(false);
+    setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
     setError('');
     setIsUploading(false);
   };
@@ -396,6 +424,7 @@ export const CreatePostScreen: React.FC = () => {
           caption: trimmedCaption,
           postType: 'text',
           location: location.trim(),
+          textStyle: textPostStyle,
           privacy: 'public',
         });
 
@@ -499,16 +528,72 @@ export const CreatePostScreen: React.FC = () => {
             </View>
 
             {isTextOnlyPost ? (
-              <View style={styles.previewCard}>
-                <LinearGradient
-                  colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
-                  style={[styles.previewPlaceholder, styles.textPreviewPlaceholder]}>
-                  <Text style={styles.previewTitle}>Text post</Text>
-                  <Text style={styles.previewMeta}>
-                    Share a quick thought without adding any image or video.
-                  </Text>
-                </LinearGradient>
-              </View>
+              <>
+                <View style={styles.previewCard}>
+                  <View
+                    style={[
+                      styles.previewPlaceholder,
+                      styles.textPreviewPlaceholder,
+                      {backgroundColor: textPostStyle.backgroundColor},
+                    ]}>
+                    <Text
+                      style={[
+                        styles.textPostPreviewContent,
+                        {color: textPostStyle.textColor},
+                        !caption.trim() && styles.textPostPreviewPlaceholderText,
+                      ]}>
+                      {textPreviewCopy}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.helperText}>
+                  Choose a background and text color for how this post will look in the feed.
+                </Text>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Background color</Text>
+                  <View style={styles.colorOptionRow}>
+                    {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
+                      const active = textPostStyle.backgroundColor === color;
+                      return (
+                        <Pressable
+                          key={color}
+                          onPress={() => setTextPostStyle((current) => ({...current, backgroundColor: color}))}
+                          style={[
+                            styles.colorSwatch,
+                            {backgroundColor: color},
+                            active && styles.colorSwatchActive,
+                          ]}>
+                          {active ? <View style={styles.colorSwatchInner} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Text color</Text>
+                  <View style={styles.colorOptionRow}>
+                    {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
+                      const active = textPostStyle.textColor === color;
+                      return (
+                        <Pressable
+                          key={color}
+                          onPress={() => setTextPostStyle((current) => ({...current, textColor: color}))}
+                          style={[
+                            styles.colorSwatch,
+                            styles.textColorSwatch,
+                            {backgroundColor: color},
+                            active && styles.colorSwatchActive,
+                          ]}>
+                          {active ? <View style={styles.textColorSwatchInner} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </>
             ) : (
               <>
                 <View style={styles.previewCard}>
@@ -746,6 +831,15 @@ const styles = StyleSheet.create({
   textPreviewPlaceholder: {
     minHeight: 160,
   },
+  textPostPreviewContent: {
+    fontSize: 28,
+    fontWeight: '700',
+    lineHeight: 38,
+    textAlign: 'center',
+  },
+  textPostPreviewPlaceholderText: {
+    opacity: 0.78,
+  },
   helperText: {
     color: Colors.text.tertiary,
     fontSize: 13,
@@ -753,6 +847,38 @@ const styles = StyleSheet.create({
   },
   fieldGroup: {
     gap: 8,
+  },
+  colorOptionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  colorSwatch: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  colorSwatchActive: {
+    borderColor: Colors.white,
+  },
+  colorSwatchInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
+  textColorSwatch: {
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  textColorSwatchInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: 'rgba(15,23,42,0.86)',
   },
   pickerActions: {
     flexDirection: 'row',

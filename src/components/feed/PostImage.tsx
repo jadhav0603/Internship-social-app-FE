@@ -136,7 +136,10 @@ export const PostImage: React.FC<PostImageProps> = ({
             onLoad={() => setLoading(false)}
             onError={() => setLoading(false)}
           />
-          <Pressable style={styles.videoTapLayer} onPress={handleVideoPress}>
+          <Pressable
+            style={styles.videoTapLayer}
+            onPress={handleVideoPress}
+            pointerEvents="box-none">
             {isPaused ? (
               <View pointerEvents="none" style={styles.playBadge}>
                 <PlayIcon />
@@ -203,13 +206,12 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 1,
     elevation: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   playBadge: {
-    position: 'absolute',
-    top: '50%',
-    left: '50%',
-    transform: [{ translateX: -38 }, { translateY: -18 }],
+    marginTop: 300,
     minWidth: 76,
     paddingHorizontal: 16,
     paddingVertical: 9,
