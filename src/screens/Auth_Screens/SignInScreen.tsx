@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Image,
   Modal,
   Pressable,
   StatusBar,
@@ -19,7 +20,7 @@ import {validateEmail, validateRequiredPassword} from '../../utils/authValidatio
 
 const {width} = Dimensions.get('window');
 
-const socialOptions = [{id: 'google', label: 'G', color: colors.google}];
+const googleLogo = require('../../assets/images/auth/g logo.png');
 
 type SignInScreenProps = {
   onEmailSignIn: (email: string, password: string) => Promise<void>;
@@ -172,21 +173,16 @@ const SignInScreen = ({
             </View>
 
             <View style={styles.socialRow}>
-              {socialOptions.map(option => (
-                <Pressable
-                  key={option.id}
-                  style={[styles.socialButton, loadingAction ? styles.buttonDisabled : null]}
-                  onPress={handleGoogleSignIn}
-                  disabled={loadingAction !== null}>
-                  {loadingAction === 'google' ? (
-                    <ActivityIndicator color={colors.textPrimary} />
-                  ) : (
-                    <Text style={[styles.socialLabel, {color: option.color}]}>
-                      {option.label}
-                    </Text>
-                  )}
-                </Pressable>
-              ))}
+              <Pressable
+                style={[styles.socialButton, loadingAction ? styles.buttonDisabled : null]}
+                onPress={handleGoogleSignIn}
+                disabled={loadingAction !== null}>
+                {loadingAction === 'google' ? (
+                  <ActivityIndicator color={colors.textPrimary} />
+                ) : (
+                  <Image source={googleLogo} style={styles.socialLogo} resizeMode="contain" />
+                )}
+              </Pressable>
             </View>
 
             <Pressable onPress={onOpenSignUp} hitSlop={8}>
@@ -432,14 +428,14 @@ const styles = StyleSheet.create({
   },
   socialRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginBottom: 20,
   },
   socialButton: {
-    flex: 1,
-    height: 46,
-    borderRadius: 23,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.34)',
@@ -450,10 +446,9 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     shadowOffset: {width: 0, height: 0},
   },
-  socialLabel: {
-    fontSize: 20,
-    fontWeight: '700',
-    textTransform: 'none',
+  socialLogo: {
+    width: 30,
+    height: 30,
   },
   footerText: {
     color: 'rgba(255,255,255,0.82)',
