@@ -34,7 +34,7 @@ import { FeedHeader } from '../../components/feed/FeedHeader';
 import { StoriesRow } from '../../components/stories/StoriesRow';
 import { PostCard } from '../../components/feed/PostCard';
 import { FeedSkeleton } from '../../components/loaders/SkeletonLoader';
-import { DynamicBackground } from '../../components/feed/DynamicBackground';
+// import { DynamicBackground } from '../../components/feed/DynamicBackground';
 
 import {
   ensureChatSocketConnected,
@@ -76,7 +76,7 @@ const ListFooterComponent = React.memo(({ loading }: { loading: boolean }) =>
 );
 
 export const HomeScreen: React.FC = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const { hydrateUnread, upsertConversationUnread, resetUnread } = useChatStore();
@@ -228,7 +228,7 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      <DynamicBackground />
+      {/* <DynamicBackground /> */}
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
       {isLoading && posts.length === 0 ? (
@@ -258,11 +258,11 @@ export const HomeScreen: React.FC = () => {
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}
           showsVerticalScrollIndicator={false}
           // Performance optimizations
-          removeClippedSubviews={Platform.OS === 'android'}
-          maxToRenderPerBatch={5}
-          windowSize={11}
-          initialNumToRender={5}
-          updateCellsBatchingPeriod={30}
+          removeClippedSubviews={false} // Disabled to prevent potential crashes on Android
+          maxToRenderPerBatch={3}
+          windowSize={5}
+          initialNumToRender={3}
+          updateCellsBatchingPeriod={50}
           getItemLayout={(_data, index) => ({
             length: 500, // Approximate height of a PostCard
             offset: 500 * index,
