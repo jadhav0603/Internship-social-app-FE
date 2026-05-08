@@ -96,7 +96,7 @@ export const PostImage: React.FC<PostImageProps> = ({
   // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
   const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
   const imageHeight = CARD_W / clampedAspectRatio;
-  const isVideo = mediaType === 'video' && HAS_NATIVE_VIDEO_VIEW;
+  const isVideo = mediaType === 'video' ;
   const fallbackImageUri = posterUri || uri;
 
   useEffect(() => {
