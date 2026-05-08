@@ -28,41 +28,17 @@ import {useFeed} from '../../hooks/useFeed';
 import {useFeedStore} from '../../store/feedStore';
 
 type ListHeaderComponentProps = {
-  onHeartPress: () => void;
   onMessengerPress: () => void;
-  onSignOut: () => void;
-  showSignOut: boolean;
-  signingOut: boolean;
   topInset: number;
 };
 
 const ListHeaderComponent = React.memo(
   ({
-    onHeartPress,
     onMessengerPress,
-    onSignOut,
-    showSignOut,
-    signingOut,
     topInset,
   }: ListHeaderComponentProps) => (
     <View style={[styles.listHeader, {paddingTop: topInset}]}>
-      <FeedHeader onHeartPress={onHeartPress} onSendPress={onMessengerPress} />
-      {showSignOut ? (
-        <View style={styles.signOutWrap}>
-          <Pressable
-            style={[styles.signOutButton, signingOut && styles.signOutButtonDisabled]}
-            accessibilityLabel="Sign out"
-            accessibilityRole="button"
-            onPress={onSignOut}
-            disabled={signingOut}>
-            {signingOut ? (
-              <ActivityIndicator color={Colors.text.primary} size="small" />
-            ) : (
-              <Text style={styles.signOutText}>Sign Out</Text>
-            )}
-          </Pressable>
-        </View>
-      ) : null}
+      <FeedHeader onSendPress={onMessengerPress} />
       <StoriesRow stories={MOCK_STORIES} />
       <View style={styles.separator} />
     </View>
@@ -77,15 +53,9 @@ const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
   ) : null,
 );
 
-type HomeScreenProps = {
-  onSignOut: () => Promise<void>;
-};
-
-export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
+export const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const [showSignOut, setShowSignOut] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const {
     posts,
@@ -142,19 +112,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
     loadMore();
   }, [loadMore]);
 
-  const handleHeartPress = useCallback(() => {
-    setShowSignOut(visible => !visible);
-  }, []);
-
-  const handleSignOut = useCallback(async () => {
-    setSigningOut(true);
-
-    try {
-      await onSignOut();
-    } finally {
-      setSigningOut(false);
-    }
-  }, [onSignOut]);
 
   const handleMessengerPress = useCallback(() => {
     navigation
@@ -184,7 +141,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
 
       {isLoading && posts.length === 0 ? (
         <View style={[styles.skeletonWrapper, {paddingTop: insets.top}]}>
-          <FeedHeader onHeartPress={handleHeartPress} onSendPress={handleMessengerPress} />
+          <FeedHeader onSendPress={handleMessengerPress} />
           <FeedSkeleton />
         </View>
       ) : (
@@ -194,11 +151,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
           renderItem={renderItem}
           ListHeaderComponent={
             <ListHeaderComponent
-              onHeartPress={handleHeartPress}
               onMessengerPress={handleMessengerPress}
-              onSignOut={handleSignOut}
-              showSignOut={showSignOut}
-              signingOut={signingOut}
               topInset={insets.top}
             />
           }
@@ -237,30 +190,7 @@ const styles = StyleSheet.create({
   listHeader: {
     marginBottom: 6,
   },
-  signOutWrap: {
-    alignItems: 'flex-end',
-    paddingHorizontal: 18,
-    paddingTop: 10,
-    paddingBottom: 4,
-  },
-  signOutButton: {
-    minWidth: 104,
-    height: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 18,
-    backgroundColor: Colors.accent.purple,
-    borderWidth: 1,
-    borderColor: Colors.accent.purpleLight,
-  },
-  signOutButtonDisabled: {
-    opacity: 0.7,
-  },
-  signOutText: {
-    color: Colors.text.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
+
   separator: {
     marginHorizontal: 16,
     height: 0.5,
