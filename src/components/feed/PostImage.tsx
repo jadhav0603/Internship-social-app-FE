@@ -20,7 +20,7 @@ interface PostImageProps {
 }
 
 const SCREEN_W = Dimensions.get('window').width;
-const CARD_W   = SCREEN_W - 32; // 16 margin each side
+const CARD_W   = SCREEN_W - 16; // 8 margin each side (Spacing.sm)
 
 const SoundIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -93,8 +93,10 @@ export const PostImage: React.FC<PostImageProps> = ({
   const [loading, setLoading] = useState(true);
   const [isPausedByUser, setIsPausedByUser] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
-  const imageHeight = CARD_W / aspectRatio;
-  const isVideo = mediaType === 'video';
+  // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
+  const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
+  const imageHeight = CARD_W / clampedAspectRatio;
+  const isVideo = mediaType === 'video' && HAS_NATIVE_VIDEO_VIEW;
   const fallbackImageUri = posterUri || uri;
 
   useEffect(() => {

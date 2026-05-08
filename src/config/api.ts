@@ -1,6 +1,5 @@
-// @ts-ignore react-native-dotenv is resolved at build time.
-import {BACKEND_BASE_URL} from '@env';
+import { Platform } from 'react-native';
 
-export const SERVER_BASE_URL = BACKEND_BASE_URL;
+export const SERVER_BASE_URL = Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
 export const API_BASE_URL = `${SERVER_BASE_URL}/api`;
 export const SOCKET_BASE_URL = SERVER_BASE_URL;
