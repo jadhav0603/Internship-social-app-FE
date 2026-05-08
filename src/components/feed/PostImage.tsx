@@ -19,7 +19,7 @@ interface PostImageProps {
 }
 
 const SCREEN_W = Dimensions.get('window').width;
-const CARD_W   = SCREEN_W - 32; // 16 margin each side
+const CARD_W   = SCREEN_W - 16; // 8 margin each side (Spacing.sm)
 const HAS_NATIVE_VIDEO_VIEW = Boolean(UIManager.getViewManagerConfig?.('RCTVideo'));
 
 export const PostImage: React.FC<PostImageProps> = ({
@@ -30,7 +30,9 @@ export const PostImage: React.FC<PostImageProps> = ({
   shouldPlay = false,
 }) => {
   const [loading, setLoading] = useState(true);
-  const imageHeight = CARD_W / aspectRatio;
+  // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
+  const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
+  const imageHeight = CARD_W / clampedAspectRatio;
   const isVideo = mediaType === 'video' && HAS_NATIVE_VIDEO_VIEW;
   const fallbackImageUri = posterUri || uri;
 

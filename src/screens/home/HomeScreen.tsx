@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   ListRenderItem,
   Pressable,
+  Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
@@ -85,14 +86,18 @@ export const HomeScreen: React.FC = () => {
         return;
       }
 
-      const nextVisible = viewableItems.find(item => item.isViewable)?.item as Post | undefined;
+      // Pick the first item that is highly visible (>= 80%)
+      const focusedItem = viewableItems.find(item => item.isViewable && (item.percentVisible || 0) >= 80);
+      
+      // Fallback to the first viewable item if none meet the high threshold
+      const nextVisible = (focusedItem || viewableItems[0])?.item as Post | undefined;
       setActivePostUrl(nextVisible?.imageUrl || null);
     },
   ).current;
 
   const viewabilityConfig = useRef({
-    itemVisiblePercentThreshold: 60,
-    minimumViewTime: 120,
+    itemVisiblePercentThreshold: 80,
+    minimumViewTime: 150,
   }).current;
 
   const renderItem: ListRenderItem<Post> = useCallback(
@@ -158,18 +163,24 @@ export const HomeScreen: React.FC = () => {
           ListFooterComponent={<ListFooterComponent loading={isLoading && posts.length > 0} />}
           refreshControl={refreshControl}
           onEndReached={onEndReached}
-          onEndReachedThreshold={0.35}
+          onEndReachedThreshold={0.5}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[styles.listContent, {paddingBottom: bottomPad}]}
           showsVerticalScrollIndicator={false}
-          removeClippedSubviews
-          maxToRenderPerBatch={4}
-          windowSize={7}
-          initialNumToRender={4}
-          updateCellsBatchingPeriod={16}
+          // Performance optimizations
+          removeClippedSubviews={Platform.OS === 'android'}
+          maxToRenderPerBatch={5}
+          windowSize={11}
+          initialNumToRender={5}
+          updateCellsBatchingPeriod={30}
+          getItemLayout={(_data, index) => ({
+            length: 500, // Approximate height of a PostCard
+            offset: 500 * index,
+            index,
+          })}
         />
       )}
     </View>
