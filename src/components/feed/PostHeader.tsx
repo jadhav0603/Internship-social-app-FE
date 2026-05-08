@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     flexDirection:  'row',
     alignItems:     'center',
     paddingHorizontal: 14,
-    paddingVertical:   12,
+    paddingVertical:   10,
   },
 
   avatarRing: {
