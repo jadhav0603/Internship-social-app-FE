@@ -15,7 +15,6 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
-import {BottomNavBar} from '../../components/navigation/BottomNavBar';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -303,8 +302,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           />
         </View>
       </ScrollView>
-
-      <BottomNavBar />
     </SafeAreaView>
   );
 };

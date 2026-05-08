@@ -1,38 +1,32 @@
-// ─────────────────────────────────────────────
-//  PostCard — Full glassmorphism post card
-//  Animations via React Native built-in Animated
-// ─────────────────────────────────────────────
-import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Animated, { 
-  useAnimatedStyle, 
-  interpolate, 
+import React, {memo, useCallback} from 'react';
+import {StyleSheet, Text, View} from 'react-native';
+import Animated, {
   Extrapolation,
   SharedValue,
+  interpolate,
+  useAnimatedStyle,
 } from 'react-native-reanimated';
-import { Post }        from '../../types';
-import { GlassCard }   from '../common/GlassCard';
-import { PostHeader }  from './PostHeader';
-import { PostImage }   from './PostImage';
-import { PostActions } from './PostActions';
-import { Colors }      from '../../theme/colors';
-import { Fonts }       from '../../theme/fonts';
-import { Spacing }     from '../../theme/spacing';
-import { formatLikesCount } from '../../data/mockData';
-import { SCREEN_HEIGHT } from '../../global/constants';
-import { useFeedStore } from '../../store/feedStore';
+import {formatLikesCount} from '../../data/mockData';
+import {SCREEN_HEIGHT} from '../../global/constants';
+import {Colors} from '../../theme/colors';
+import {Fonts} from '../../theme/fonts';
+import {Spacing} from '../../theme/spacing';
+import {Post} from '../../types';
+import {useFeedStore} from '../../store/feedStore';
+import {GlassCard} from '../common/GlassCard';
+import {PostActions} from './PostActions';
+import {PostHeader} from './PostHeader';
+import {PostImage} from './PostImage';
 
 interface PostCardProps {
-  post:       Post;
-  index:      number;
-  scrollY?:   SharedValue<number>;
-  onLike:     (id: string) => void;
+  post: Post;
+  scrollY?: SharedValue<number>;
+  onLike: (id: string) => void;
   onBookmark: (id: string) => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBookmark }) => {
-  const [layout, setLayout] = useState({ y: 0, height: 500 });
-  const activePostUrl = useFeedStore((state) => state.activePostUrl);
+export const PostCard: React.FC<PostCardProps> = memo(({post, scrollY, onLike, onBookmark}) => {
+  const activePostUrl = useFeedStore(state => state.activePostUrl);
   const mediaUri =
     post.mediaType === 'video' && post.mediaUrl ? post.mediaUrl : post.imageUrl || '';
   const hasMedia = mediaUri.trim().length > 0;
@@ -40,53 +34,30 @@ export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBoo
   const shouldPlayVideo =
     post.mediaType === 'video' && Boolean(post.imageUrl) && activePostUrl === post.imageUrl;
 
-  const handleLike     = useCallback(() => onLike(post.id),     [onLike,     post.id]);
+  const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
   const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
 
   const animStyle = useAnimatedStyle(() => {
-    if (!scrollY || layout.y === 0) return {};
-    
-    // Calculate the center of the screen
-    const screenCenter = scrollY.value + SCREEN_HEIGHT / 2;
-    // Calculate the center of this card
-    const cardCenter = layout.y + layout.height / 2;
-    
-    // Distance from center of screen to center of card
-    const distance = Math.abs(screenCenter - cardCenter);
-    const maxDist = SCREEN_HEIGHT / 1.5;
+    if (!scrollY) {
+      return {};
+    }
 
     const scale = interpolate(
-      distance,
-      [0, maxDist],
-      [1, 0.92],
-      Extrapolation.CLAMP
-    );
-
-    const opacity = interpolate(
-      distance,
-      [0, maxDist],
-      [1, 0.7],
-      Extrapolation.CLAMP
+      scrollY.value,
+      [0, SCREEN_HEIGHT * 1.5],
+      [1, 0.992],
+      Extrapolation.CLAMP,
     );
 
     return {
-      transform: [{ scale }],
-      opacity,
+      transform: [{scale}],
     };
-  });
+  }, [scrollY]);
 
   return (
-    <Animated.View 
-      style={[styles.wrapper, animStyle]}
-      onLayout={(e) => {
-        setLayout({ y: e.nativeEvent.layout.y, height: e.nativeEvent.layout.height });
-      }}
-    >
+    <Animated.View style={[styles.wrapper, animStyle]}>
       <GlassCard style={styles.card}>
-        <PostHeader
-          post={post}
-          onMenuPress={() => {}}
-        />
+        <PostHeader post={post} onMenuPress={() => {}} />
         {hasMedia ? (
           <PostImage
             uri={mediaUri}
@@ -119,21 +90,37 @@ export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBoo
               {post.caption}
             </Text>
           ) : null}
-          {post.commentsCount > 0 && (
-            <Text style={styles.viewComments}>
-              View all {post.commentsCount} comments
-            </Text>
-          )}
+          {post.commentsCount > 0 ? (
+            <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
+          ) : null}
           <Text style={styles.timestamp}>{post.createdAt}</Text>
         </View>
       </GlassCard>
     </Animated.View>
   );
-};
+}, areEqual);
+
+function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
+  return (
+    prevProps.post.id === nextProps.post.id &&
+    prevProps.post.isLiked === nextProps.post.isLiked &&
+    prevProps.post.isBookmarked === nextProps.post.isBookmarked &&
+    prevProps.post.likesCount === nextProps.post.likesCount &&
+    prevProps.post.commentsCount === nextProps.post.commentsCount &&
+    prevProps.post.caption === nextProps.post.caption &&
+    prevProps.post.mediaUrl === nextProps.post.mediaUrl &&
+    prevProps.post.imageUrl === nextProps.post.imageUrl
+  );
+}
 
 const styles = StyleSheet.create({
-  wrapper: { marginHorizontal: Spacing.base, marginBottom: Spacing.itemGap },
-  card:    { overflow: 'hidden' },
+  wrapper: {
+    marginHorizontal: Spacing.base,
+    marginBottom: Spacing.itemGap,
+  },
+  card: {
+    overflow: 'hidden',
+  },
   textPostBody: {
     minHeight: 220,
     marginHorizontal: 14,
@@ -154,10 +141,32 @@ const styles = StyleSheet.create({
     lineHeight: 34,
     textAlign: 'center',
   },
-  captionArea: { paddingHorizontal: 14, paddingBottom: 14, gap: 5 },
-  likes:       { color: Colors.text.primary,   fontSize: Fonts.size.sm, fontWeight: Fonts.weight.semibold },
-  caption:     { color: Colors.text.secondary, fontSize: Fonts.size.sm, lineHeight: 18 },
-  captionUser: { color: Colors.text.primary,   fontWeight: Fonts.weight.semibold },
-  viewComments:{ color: Colors.text.muted,     fontSize: Fonts.size.sm },
-  timestamp:   { color: Colors.text.muted,     fontSize: Fonts.size.xs, marginTop: 2 },
+  captionArea: {
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    gap: 5,
+  },
+  likes: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.semibold,
+  },
+  caption: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.sm,
+    lineHeight: 18,
+  },
+  captionUser: {
+    color: Colors.text.primary,
+    fontWeight: Fonts.weight.semibold,
+  },
+  viewComments: {
+    color: Colors.text.muted,
+    fontSize: Fonts.size.sm,
+  },
+  timestamp: {
+    color: Colors.text.muted,
+    fontSize: Fonts.size.xs,
+    marginTop: 2,
+  },
 });

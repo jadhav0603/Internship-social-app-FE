@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -164,40 +164,44 @@ const App = () => {
   if (booting) {
     return (
       <View style={styles.loadingScreen}>
+        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
         <ActivityIndicator size="large" color={Colors.accent.purple} />
       </View>
     );
   }
 
-  if (user) {
-    return <RootNavigator onSignOut={handleSignOut} />;
-  }
-
-  if (activeScreen === 'signUp') {
-    return (
-      <SignUpScreen
-        onEmailSignUp={handleEmailSignUpStart}
-        onVerifyOtp={handleEmailSignupVerification}
-        onResendOtp={handleEmailSignupResendOtp}
-        onGoogleSignUp={handleGoogleAuth}
-        onOpenSignIn={() => setActiveScreen('signIn')}
-      />
-    );
-  }
-
   return (
-    <SignInScreen
-      onEmailSignIn={handleEmailSignIn}
-      onForgotPasswordStart={handleForgotPasswordStart}
-      onForgotPasswordVerify={handleForgotPasswordVerify}
-      onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
-      onGoogleSignIn={handleGoogleAuth}
-      onOpenSignUp={() => setActiveScreen('signUp')}
-    />
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      {user ? (
+        <RootNavigator onSignOut={handleSignOut} />
+      ) : activeScreen === 'signUp' ? (
+        <SignUpScreen
+          onEmailSignUp={handleEmailSignUpStart}
+          onVerifyOtp={handleEmailSignupVerification}
+          onResendOtp={handleEmailSignupResendOtp}
+          onGoogleSignUp={handleGoogleAuth}
+          onOpenSignIn={() => setActiveScreen('signIn')}
+        />
+      ) : (
+        <SignInScreen
+          onEmailSignIn={handleEmailSignIn}
+          onForgotPasswordStart={handleForgotPasswordStart}
+          onForgotPasswordVerify={handleForgotPasswordVerify}
+          onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
+          onGoogleSignIn={handleGoogleAuth}
+          onOpenSignUp={() => setActiveScreen('signUp')}
+        />
+      )}
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.bg.primary,
+  },
   loadingScreen: {
     flex: 1,
     alignItems: 'center',
