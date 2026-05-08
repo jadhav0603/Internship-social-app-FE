@@ -3,7 +3,6 @@
 // ─────────────────────────────────────────────
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { BlurView } from '@react-native-community/blur';
 import Svg, { Path } from 'react-native-svg';
 import { Colors }  from '../../theme/colors';
 import { Fonts }   from '../../theme/fonts';
@@ -61,12 +60,6 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({onHeartPress, onSendPress
 
   return (
     <View style={styles.container}>
-      <BlurView
-        style={StyleSheet.absoluteFill}
-        blurType="dark"
-        blurAmount={15}
-        reducedTransparencyFallbackColor="#0D0D0F"
-      />
       {/* Community title */}
       <Text style={styles.title}>Community</Text>
 
