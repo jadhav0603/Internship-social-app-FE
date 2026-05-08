@@ -5,6 +5,7 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Permission,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -16,7 +17,14 @@ import {
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import {
+  Defs,
+  FeColorMatrix,
+  Filter,
+  Image as SvgImage,
+} from 'react-native-svg';
 import LinearGradient from 'react-native-linear-gradient';
+import Svg from 'react-native-svg';
 import {
   Asset,
   CameraOptions,
@@ -33,8 +41,50 @@ import {createPost, uploadMedia} from '../../services/createPost';
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
+type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
 
-const requestAndroidPermission = async (permission?: string | null) => {
+const IMAGE_FILTER_OPTIONS: {key: ImageFilterKey; label: string}[] = [
+  {key: 'original', label: 'Original'},
+  {key: 'sepia', label: 'Sepia'},
+  {key: 'mono', label: 'Mono'},
+  {key: 'cool', label: 'Cool'},
+  {key: 'warm', label: 'Warm'},
+];
+const PREVIEW_IMAGE_HEIGHT = 220;
+const FILTER_TRANSFORMATIONS: Record<Exclude<ImageFilterKey, 'original'>, string> = {
+  sepia: 'e_sepia',
+  mono: 'e_grayscale',
+  cool: 'e_colorize:30,co_rgb:4f7cff',
+  warm: 'e_colorize:22,co_rgb:f7b267',
+};
+const FILTER_MATRICES: Record<Exclude<ImageFilterKey, 'original'>, number[]> = {
+  sepia: [
+    0.393, 0.769, 0.189, 0, 0,
+    0.349, 0.686, 0.168, 0, 0,
+    0.272, 0.534, 0.131, 0, 0,
+    0, 0, 0, 1, 0,
+  ],
+  mono: [
+    0.33, 0.33, 0.33, 0, 0,
+    0.33, 0.33, 0.33, 0, 0,
+    0.33, 0.33, 0.33, 0, 0,
+    0, 0, 0, 1, 0,
+  ],
+  cool: [
+    0.95, 0, 0, 0, 0,
+    0, 1, 0, 0, 6,
+    0, 0.08, 1.12, 0, 12,
+    0, 0, 0, 1, 0,
+  ],
+  warm: [
+    1.08, 0.05, 0, 0, 12,
+    0, 1, 0, 0, 6,
+    0, 0, 0.9, 0, 0,
+    0, 0, 0, 1, 0,
+  ],
+};
+
+const requestAndroidPermission = async (permission?: Permission | null) => {
   if (Platform.OS !== 'android' || !permission) {
     return true;
   }
@@ -81,6 +131,36 @@ const mapAssetToDraft = (asset: Asset, resourceType: MediaResourceType): LocalMe
   };
 };
 
+const buildTransformedCloudinaryUrl = (url: string, transformation: string) => {
+  const uploadMarker = '/upload/';
+
+  if (!url.includes(uploadMarker)) {
+    return url;
+  }
+
+  return url.replace(uploadMarker, `/upload/${transformation}/`);
+};
+
+const applySelectedFilterToUploadedMedia = (
+  uploaded: CreatePostMediaPayload,
+  filter: ImageFilterKey,
+): CreatePostMediaPayload => {
+  if (filter === 'original' || uploaded.resourceType !== 'image') {
+    return uploaded;
+  }
+
+  const transformation = FILTER_TRANSFORMATIONS[filter];
+
+  return {
+    ...uploaded,
+    secureUrl: buildTransformedCloudinaryUrl(uploaded.secureUrl, transformation),
+    thumbnailUrl: buildTransformedCloudinaryUrl(
+      uploaded.thumbnailUrl || uploaded.secureUrl,
+      transformation,
+    ),
+  };
+};
+
 export const CreatePostScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const {prependPost} = useFeedStore();
@@ -96,17 +176,33 @@ export const CreatePostScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedFilter, setSelectedFilter] = useState<ImageFilterKey>('original');
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
   const uploadRequestRef = useRef(0);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
+  const isImagePost = resourceType === 'image';
   const canSubmit = useMemo(() => {
     if (isTextOnlyPost) {
       return charCount > 0 && !isSubmitting;
     }
 
+    if (isImagePost) {
+      return Boolean(media.uri.trim()) && isImageLoaded && !isUploading && !isSubmitting;
+    }
+
     return Boolean(uploadedMedia && media.uri.trim()) && !isUploading && !isSubmitting;
-  }, [charCount, isSubmitting, isTextOnlyPost, isUploading, media.uri, uploadedMedia]);
+  }, [
+    charCount,
+    isImageLoaded,
+    isImagePost,
+    isSubmitting,
+    isTextOnlyPost,
+    isUploading,
+    media.uri,
+    uploadedMedia,
+  ]);
 
   const mediaPickerOptions = useMemo<CameraOptions & ImageLibraryOptions>(() => ({
     mediaType: resourceType === 'video' ? 'video' : 'photo',
@@ -155,8 +251,14 @@ export const CreatePostScreen: React.FC = () => {
     const nextResourceType = resourceType === 'text' ? 'image' : resourceType;
     const nextMedia = mapAssetToDraft(asset, nextResourceType);
     setMedia(nextMedia);
+    setSelectedFilter('original');
+    setIsImageLoaded(nextResourceType === 'image' ? false : true);
+    setUploadedMedia(null);
     setError('');
-    await uploadPickedMedia(nextMedia);
+
+    if (nextResourceType === 'video') {
+      await uploadPickedMedia(nextMedia);
+    }
   };
 
   const handlePickerResponse = async (
@@ -184,8 +286,49 @@ export const CreatePostScreen: React.FC = () => {
     setResourceType(nextType);
     setMedia(getDefaultMediaDraft(nextType === 'text' ? 'image' : nextType));
     setUploadedMedia(null);
+    setSelectedFilter('original');
+    setIsImageLoaded(false);
     setError('');
     setIsUploading(false);
+  };
+
+  const renderImagePreview = () => {
+    if (!media.uri.trim()) {
+      return null;
+    }
+
+    if (selectedFilter === 'original') {
+      return (
+        <Image
+          source={{uri: media.uri.trim()}}
+          style={styles.previewImage}
+          resizeMode="cover"
+          onLoad={() => setIsImageLoaded(true)}
+          onError={() => {
+            setIsImageLoaded(false);
+            setError('Unable to load the selected image preview.');
+          }}
+        />
+      );
+    }
+
+    return (
+      <Svg width="100%" height={PREVIEW_IMAGE_HEIGHT} viewBox={`0 0 100 ${PREVIEW_IMAGE_HEIGHT}`}>
+        <Defs>
+          <Filter id="postPreviewFilter" x="0%" y="0%" width="100%" height="100%">
+            <FeColorMatrix type="matrix" values={FILTER_MATRICES[selectedFilter]} />
+          </Filter>
+        </Defs>
+        <SvgImage
+          href={{uri: media.uri.trim()}}
+          width="100%"
+          height={PREVIEW_IMAGE_HEIGHT}
+          preserveAspectRatio="xMidYMid slice"
+          filter="url(#postPreviewFilter)"
+          onLoad={() => setIsImageLoaded(true)}
+        />
+      </Svg>
+    );
   };
 
   const ensureCameraPermissions = async () => {
@@ -193,7 +336,7 @@ export const CreatePostScreen: React.FC = () => {
       return true;
     }
 
-    const requiredPermissions = [PermissionsAndroid.PERMISSIONS.CAMERA];
+    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
 
     if (resourceType === 'video') {
       requiredPermissions.push(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
@@ -271,12 +414,14 @@ export const CreatePostScreen: React.FC = () => {
       setError(
         isUploading
           ? 'Please wait for the selected media to finish uploading.'
-          : 'Choose one image or video before posting.',
+          : isImagePost && !isImageLoaded
+            ? 'Please wait for the image preview to finish loading.'
+            : 'Choose one image or video before posting.',
       );
       return;
     }
 
-    if (!uploadedMedia) {
+    if (resourceType === 'video' && !uploadedMedia) {
       setError('The selected media is not ready yet. Please try again in a moment.');
       return;
     }
@@ -285,11 +430,20 @@ export const CreatePostScreen: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      const nextUploadedMedia =
+        resourceType === 'image'
+          ? applySelectedFilterToUploadedMedia(await uploadMedia(media), selectedFilter)
+          : uploadedMedia;
+
+      if (!nextUploadedMedia) {
+        throw new Error('The selected media is not ready yet. Please try again in a moment.');
+      }
+
       const createdPost = await createPost({
         caption: trimmedCaption,
-        postType: uploadedMedia.resourceType,
+        postType: nextUploadedMedia.resourceType,
         location: location.trim(),
-        media: uploadedMedia,
+        media: nextUploadedMedia,
         privacy: 'public',
       });
 
@@ -359,7 +513,9 @@ export const CreatePostScreen: React.FC = () => {
               <>
                 <View style={styles.previewCard}>
                   {resourceType === 'image' && media.uri.trim() ? (
-                    <Image source={{uri: media.uri.trim()}} style={styles.previewImage} resizeMode="cover" />
+                    <View style={styles.previewShot}>
+                      {renderImagePreview()}
+                    </View>
                   ) : (
                     <LinearGradient
                       colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
@@ -375,8 +531,9 @@ export const CreatePostScreen: React.FC = () => {
                 </View>
 
                 <Text style={styles.helperText}>
-                  Pick one {resourceType} from the camera or gallery. It uploads through your backend right after
-                  selection, and the post record is created when you submit.
+                  {resourceType === 'image'
+                    ? 'Pick one image, preview it with an Instagram-style filter, and the filtered result will be captured before upload when you tap Share.'
+                    : 'Pick one video from the camera or gallery. It uploads through your backend right after selection, and the post record is created when you submit.'}
                 </Text>
 
                 <View style={styles.pickerActions}>
@@ -388,10 +545,35 @@ export const CreatePostScreen: React.FC = () => {
                   </Pressable>
                 </View>
 
+                {resourceType === 'image' && media.uri.trim() ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterList}>
+                    {IMAGE_FILTER_OPTIONS.map((filterOption) => {
+                      const active = selectedFilter === filterOption.key;
+                      return (
+                        <Pressable
+                          key={filterOption.key}
+                          style={[styles.filterChip, active && styles.filterChipActive]}
+                          onPress={() => setSelectedFilter(filterOption.key)}>
+                          <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                            {filterOption.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
+
                 {isUploading ? (
-                  <Text style={styles.helperText}>Uploading media...</Text>
+                  <Text style={styles.helperText}>
+                    {resourceType === 'image' ? 'Uploading image...' : 'Uploading media...'}
+                  </Text>
                 ) : uploadedMedia ? (
                   <Text style={styles.helperText}>Selected media is uploaded and ready to post.</Text>
+                ) : resourceType === 'image' && media.uri.trim() ? (
+                  <Text style={styles.helperText}>Selected image is ready. The chosen filter will be saved into the shared post.</Text>
                 ) : null}
               </>
             )}
@@ -537,6 +719,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg.tertiary,
     minHeight: 180,
   },
+  previewShot: {
+    width: '100%',
+  },
   previewImage: {
     width: '100%',
     height: 220,
@@ -587,6 +772,32 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  filterList: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    borderColor: Colors.accent.teal,
+    backgroundColor: 'rgba(78,205,196,0.18)',
+  },
+  filterChipText: {
+    color: Colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  filterChipTextActive: {
+    color: Colors.text.primary,
   },
   row: {
     flexDirection: 'row',
