@@ -175,8 +175,8 @@ export const HomeScreen: React.FC = () => {
         return;
       }
 
-      // Pick the first item that is highly visible (>= 80%)
-      const focusedItem = viewableItems.find(item => item.isViewable && (item.percentVisible || 0) >= 80);
+      // Pick the first item that is highly visible (>= 80% based on viewabilityConfig)
+      const focusedItem = viewableItems.find(item => item.isViewable);
       
       // Fallback to the first viewable item if none meet the high threshold
       const nextVisible = (focusedItem || viewableItems[0])?.item as Post | undefined;
