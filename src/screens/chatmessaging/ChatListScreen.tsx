@@ -42,6 +42,13 @@ type ChatListScreenProps = {
   onConversationUpdate?: () => void;
 };
 
+const getParticipantLabel = (participant?: {
+  displayName?: string | null;
+  email?: string | null;
+}) => participant?.displayName || participant?.email || 'Unknown user';
+
+const getSearchableName = (value?: string | null) => value?.toLowerCase().trim() || '';
+
 const formatMessageTime = (value?: string | null) => {
   if (!value) return '';
   const date = new Date(value);
@@ -153,13 +160,13 @@ const ChatListScreen = ({
   );
 
   const filteredItems = useMemo(() => {
-    const query = searchQuery.toLowerCase().trim();
+    const query = getSearchableName(searchQuery);
     const items: ChatListItem[] = [];
 
     if (activeFilter === 'unread') {
       conversations
         .filter(conv => {
-          const name = (conv.otherParticipant.displayName || conv.otherParticipant.email).toLowerCase();
+          const name = getSearchableName(getParticipantLabel(conv.otherParticipant));
           return conv.unreadCount > 0 && (!query || name.includes(query));
         })
         .sort((a, b) => {
@@ -177,7 +184,7 @@ const ChatListScreen = ({
       // Only show conversations that have at least one message, sorted by latest
       conversations
         .filter(conv => {
-          const name = (conv.otherParticipant.displayName || conv.otherParticipant.email).toLowerCase();
+          const name = getSearchableName(getParticipantLabel(conv.otherParticipant));
           return conv.lastMessage !== null && (!query || name.includes(query));
         })
         .sort((a, b) => {
@@ -194,7 +201,7 @@ const ChatListScreen = ({
     if (activeFilter === 'friends' || activeFilter === 'all') {
       users
         .filter(user => {
-          const name = (user.displayName || user.email).toLowerCase();
+          const name = getSearchableName(getParticipantLabel(user));
           return !query || name.includes(query);
         })
         .forEach(user =>
@@ -211,7 +218,7 @@ const ChatListScreen = ({
       const {conversation} = item;
       setSelectedItem({
         id: conversation.id,
-        name: conversation.otherParticipant.displayName || conversation.otherParticipant.email,
+        name: getParticipantLabel(conversation.otherParticipant),
         type: 'conversation',
       });
     } else if (item.kind === 'user') {
@@ -219,7 +226,7 @@ const ChatListScreen = ({
       if (!user.existingConversationId) return; // no conversation yet, nothing to manage
       setSelectedItem({
         id: user.existingConversationId,
-        name: user.displayName || user.email,
+        name: getParticipantLabel(user),
         type: 'conversation',
       });
     }
@@ -316,7 +323,7 @@ const ChatListScreen = ({
                 <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
                 <FilterTab type="recent" label="Recent" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
                 <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
-                <FilterTab type="all" label="All" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
               </View>
 
               {loading || actionLoading ? (
@@ -333,6 +340,7 @@ const ChatListScreen = ({
                     if (item.kind === 'conversation') {
                       const {conversation} = item;
                       const other = conversation.otherParticipant;
+                      const otherLabel = getParticipantLabel(other);
                       const isUnread = conversation.unreadCount > 0;
                       return (
                         <Pressable
@@ -344,7 +352,7 @@ const ChatListScreen = ({
                           <View style={styles.avatarWrap}>
                             <View style={styles.avatar}>
                               <Text style={styles.avatarText}>
-                                {(other.displayName || other.email || 'U').charAt(0).toUpperCase()}
+                                {otherLabel.charAt(0).toUpperCase()}
                               </Text>
                             </View>
                           </View>
@@ -352,7 +360,7 @@ const ChatListScreen = ({
                           <View style={styles.body}>
                             <View style={styles.topRow}>
                               <Text style={[styles.name, isUnread && styles.nameUnread]}>
-                                {other.displayName || other.email}
+                                {otherLabel}
                               </Text>
                               <Text style={[styles.time, isUnread && styles.timeUnread]}>
                                 {formatMessageTime(conversation.lastMessage?.createdAt)}
@@ -377,6 +385,7 @@ const ChatListScreen = ({
 
                     if (item.kind === 'user') {
                       const {user} = item;
+                      const userLabel = getParticipantLabel(user);
                       return (
                         <Pressable
                           style={styles.rowCard}
@@ -390,16 +399,18 @@ const ChatListScreen = ({
                           <View style={styles.avatarWrap}>
                             <View style={styles.avatarSecondary}>
                               <Text style={styles.avatarText}>
-                                {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
+                                {userLabel.charAt(0).toUpperCase()}
                               </Text>
                             </View>
                           </View>
 
                           <View style={styles.body}>
                             <Text style={styles.name}>
-                              {user.displayName || 'Unnamed User'}
+                              {userLabel}
                             </Text>
-                            <Text style={styles.metaText}>{user.email}</Text>
+                            <Text style={styles.metaText}>
+                              {user.email || 'No email available'}
+                            </Text>
                           </View>
                         </Pressable>
                       );

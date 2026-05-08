@@ -98,7 +98,7 @@ export const DynamicBackground: React.FC = () => {
           source={{uri: bg1}}
           style={[StyleSheet.absoluteFill, style1]}
           resizeMode="cover"
-          blurRadius={7}
+          blurRadius={5}
         />
       ) : null}
 
@@ -107,7 +107,7 @@ export const DynamicBackground: React.FC = () => {
           source={{uri: bg2}}
           style={[StyleSheet.absoluteFill, style2]}
           resizeMode="cover"
-          blurRadius={7}
+          blurRadius={5}
         />
       ) : null}
 

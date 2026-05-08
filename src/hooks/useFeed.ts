@@ -7,50 +7,57 @@ import { feedApi }      from '../api/feedApi';
 
 export function useFeed() {
   const {
-    posts, isLoading, isRefreshing, hasMore, page,
+    posts, isLoading, isRefreshing, hasMore, nextCursor,
     setPosts, appendPosts, setLoading, setRefreshing, setHasMore,
     toggleLike, toggleBookmark,
   } = useFeedStore();
 
   /** Initial load */
   const loadFeed = useCallback(async () => {
-    if (isLoading) return;
+    if (isLoading || posts.length > 0) return;
     setLoading(true);
     try {
-      const data = await feedApi.getPosts(1);
-      setPosts(data);
+      const data = await feedApi.getPosts(null);
+      setPosts(data.posts, data.nextCursor);
+    } catch (error) {
+      console.error('Failed to load feed:', error);
+      setHasMore(false);
     } finally {
       setLoading(false);
     }
-  }, [isLoading, setLoading, setPosts]);
+  }, [isLoading, posts.length, setLoading, setPosts, setHasMore]);
 
   /** Pull-to-refresh */
   const refreshFeed = useCallback(async () => {
     setRefreshing(true);
     try {
-      const data = await feedApi.getPosts(1);
-      setPosts(data);
+      const data = await feedApi.getPosts(null);
+      setPosts(data.posts, data.nextCursor);
+    } catch (error) {
+      console.error('Failed to refresh feed:', error);
     } finally {
       setRefreshing(false);
     }
   }, [setRefreshing, setPosts]);
 
-  /** Infinite scroll — load next page */
+  /** Infinite scroll — load next batch */
   const loadMore = useCallback(async () => {
-    if (!hasMore || isLoading) return;
+    if (!hasMore || isLoading || isRefreshing || !nextCursor) return;
     setLoading(true);
     try {
-      const nextPage = page + 1;
-      const data = await feedApi.getPosts(nextPage);
-      if (data.length === 0) {
+      const data = await feedApi.getPosts(nextCursor);
+      if (data.posts.length === 0) {
         setHasMore(false);
       } else {
-        appendPosts(data);
+        appendPosts(data.posts, data.nextCursor);
       }
+    } catch (error) {
+      console.error('Failed to load more posts:', error);
+      setHasMore(false);
     } finally {
       setLoading(false);
     }
-  }, [hasMore, isLoading, page, setLoading, setHasMore, appendPosts]);
+  }, [hasMore, isLoading, isRefreshing, nextCursor, setLoading, setHasMore, appendPosts]);
 
   const handleLike     = useCallback((id: string) => { toggleLike(id); },     [toggleLike]);
   const handleBookmark = useCallback((id: string) => { toggleBookmark(id); }, [toggleBookmark]);

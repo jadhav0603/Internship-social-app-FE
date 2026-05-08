@@ -131,9 +131,15 @@ const TabButton: React.FC<TabButtonProps> = memo(({active, children, isAdd, onPr
   );
 });
 
-export const BottomNavBar: React.FC<BottomTabBarProps> = ({navigation, state}) => {
+export const BottomNavBar: React.FC<Partial<BottomTabBarProps>> = props => {
+  const {navigation, state} = props;
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const setActiveTab = useFeedStore(store => store.setActiveTab);
+
+  if (!navigation || !state?.routes?.length) {
+    return null;
+  }
+
   const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
 
   const handlePress = useCallback(

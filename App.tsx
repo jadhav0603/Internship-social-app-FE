@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -22,6 +23,7 @@ import {
   signInWithGoogle,
   signOutUser,
 } from './src/services/firebaseAuth';
+import {setCachedProfile} from './src/services/profile';
 import {Colors} from './src/theme';
 
 const App = () => {
@@ -32,6 +34,7 @@ const App = () => {
 
   const syncCurrentUserToBackend = useCallback(async (nextUser: FirebaseAuthTypes.User | null) => {
     if (!nextUser) {
+      setCachedProfile(null);
       return null;
     }
 
@@ -40,13 +43,14 @@ const App = () => {
       ? await syncUserWithBackendAndFcmToken(token, fcmToken)
       : await syncUserWithBackend(token);
 
+    setCachedProfile(syncedUser);
     return syncedUser;
   }, [fcmToken]);
 
   useEffect(() => {
     configureGoogleSignIn();
 
-    const unsubscribe = auth().onAuthStateChanged(nextUser => {
+    const unsubscribe = getAuth().onAuthStateChanged(nextUser => {
       setUser(nextUser);
     });
 
@@ -83,6 +87,7 @@ const App = () => {
 
     const syncAuthenticatedUser = async () => {
       if (!user) {
+        setCachedProfile(null);
         setBooting(false);
         return;
       }
@@ -115,7 +120,7 @@ const App = () => {
   const handleEmailSignupVerification = async (email: string, password: string, otp: string) => {
     await verifySignupOtp({email, otp});
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleEmailSignupResendOtp = (email: string) => resendSignupOtp({email});
@@ -133,16 +138,16 @@ const App = () => {
 
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleSignOut = async () => {
-    const currentUser = auth().currentUser;
+    const currentUser = getAuth().currentUser;
 
     if (currentUser) {
       try {
@@ -154,14 +159,19 @@ const App = () => {
     }
 
     await signOutUser();
+    setCachedProfile(null);
   };
+
+  let content;
 
   if (booting) {
     return (
+      <SafeAreaProvider>
       <View style={styles.loadingScreen}>
         <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
         <ActivityIndicator size="large" color={Colors.accent.purple} />
       </View>
+      </SafeAreaProvider>
     );
   }
 
