@@ -5,6 +5,8 @@ import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {HomeScreen} from '../screens/home/HomeScreen';
 import {SearchScreen} from '../screens/search/SearchScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
+import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
+import {PostsScreen} from '../screens/profile/PostsScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import {SettingsScreen} from '../screens/settings/SettingsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
@@ -14,9 +16,12 @@ import {BottomNavBar} from '../components/navigation/BottomNavBar';
 
 export type RootStackParamList = {
   MainTabs: undefined;
+  Profile: undefined;
+  Posts: {initialPostId?: string; filter?: 'all' | 'videos'} | undefined;
   Settings: undefined;
   Messenger: undefined;
   CreatePost: undefined;
+  EditProfile: undefined;
 };
 
 export type AppTabParamList = {
@@ -47,7 +52,9 @@ const MainTabs: React.FC = () => (
     <Tab.Screen name="Home" component={HomeScreen} />
     <Tab.Screen name="Search" component={SearchScreen} />
     <Tab.Screen name="Reels" component={ReelsScreen} />
-    <Tab.Screen name="Profile" component={ProfileScreen} />
+    <Tab.Screen name="Profile">
+      {() => <ProfileScreen onSignOut={onSignOut} />}
+    </Tab.Screen>
   </Tab.Navigator>
 );
 
@@ -67,6 +74,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
         component={ChatMessagingScreen}
         options={{animation: 'slide_from_right'}}
       />
+
       <Stack.Screen
         name="CreatePost"
         component={CreatePostScreen}
@@ -76,6 +84,7 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({onSignOut}) => (
           contentStyle: {backgroundColor: 'transparent'},
         }}
       />
+      
     </Stack.Navigator>
   </NavigationContainer>
 );
