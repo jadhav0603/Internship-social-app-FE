@@ -23,7 +23,10 @@ export interface Post {
   id: string;
   user: User;
   location?: string;
-  imageUrl: string;
+  imageUrl?: string;
+  mediaUrl?: string;
+  mediaType?: 'image' | 'video';
+  thumbnailUrl?: string;
   caption: string;
   likesCount: number;
   commentsCount: number;
@@ -35,6 +38,49 @@ export interface Post {
 }
 
 export type TabName = 'Home' | 'Search' | 'Add' | 'Reels' | 'Profile';
+
+export type MediaResourceType = 'image' | 'video';
+
+export interface UploadSignatureResponse {
+  apiKey: string;
+  cloudName: string;
+  folder: string;
+  resourceType: MediaResourceType;
+  signature: string;
+  timestamp: number;
+  uploadUrl: string;
+}
+
+export interface LocalMediaDraft {
+  uri: string;
+  name: string;
+  type: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  size?: number;
+}
+
+export interface CreatePostMediaPayload {
+  resourceType: MediaResourceType;
+  secureUrl: string;
+  publicId: string;
+  thumbnailUrl?: string;
+  format?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  bytes?: number;
+}
+
+export interface CreatePostPayload {
+  caption: string;
+  location?: string;
+  media?: CreatePostMediaPayload;
+  mediaUrl?: string;
+  mediaType?: MediaResourceType;
+  privacy?: 'public' | 'friends' | 'private';
+}
 
 export interface FeedState {
   posts: Post[];

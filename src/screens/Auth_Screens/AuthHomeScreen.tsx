@@ -14,6 +14,7 @@ import {colors, spacing} from '../../theme';
 
 type AuthHomeScreenProps = {
   backendUser?: BackendUser | null;
+  onOpenChat: () => void;
   onSignOut: () => Promise<void>;
   onDismissSuccessMessage: () => void;
   successMessage?: string | null;
@@ -22,6 +23,7 @@ type AuthHomeScreenProps = {
 
 const AuthHomeScreen = ({
   backendUser,
+  onOpenChat,
   onSignOut,
   onDismissSuccessMessage,
   successMessage,
@@ -95,6 +97,17 @@ const AuthHomeScreen = ({
           <Text style={styles.sectionItem}>Connect this screen to your real feed or dashboard.</Text>
           <Text style={styles.sectionItem}>Load user profile data from your backend and MongoDB.</Text>
           <Text style={styles.sectionItem}>Protect app routes with backend-verified Firebase tokens.</Text>
+        </View>
+
+        <View style={styles.sectionCard}>
+          <Text style={styles.sectionTitle}>Quick Access</Text>
+          <Text style={styles.sectionItem}>
+            Open the themed chat tab to browse recent conversations and message users.
+          </Text>
+
+          <Pressable style={styles.secondaryButton} onPress={onOpenChat}>
+            <Text style={styles.secondaryButtonText}>Chat</Text>
+          </Pressable>
         </View>
 
         <View style={styles.sectionCard}>
@@ -269,6 +282,21 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginBottom: spacing.sm,
     lineHeight: 21,
+  },
+  secondaryButton: {
+    height: 50,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+    backgroundColor: 'rgba(111, 169, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(111, 169, 255, 0.28)',
+  },
+  secondaryButtonText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
   },
   button: {
     height: 54,

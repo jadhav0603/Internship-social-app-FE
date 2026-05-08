@@ -83,7 +83,7 @@ interface PostActionsProps {
   onBookmark:   () => void;
 }
 
-export const PostActions: React.FC<PostActionsProps> = ({
+export const PostActions: React.FC<PostActionsProps> = React.memo(({
   isLiked, isBookmarked, onLike, onComment, onShare, onBookmark,
 }) => (
   <View style={styles.container}>
@@ -100,7 +100,7 @@ export const PostActions: React.FC<PostActionsProps> = ({
       <BookmarkIcon filled={isBookmarked} />
     </TouchableOpacity>
   </View>
-);
+));
 
 const styles = StyleSheet.create({
   container: {

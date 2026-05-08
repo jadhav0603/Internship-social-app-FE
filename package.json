@@ -3,10 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "react-native run-android",
+    "android": "react-native run-android --active-arch-only",
+    "android:no-packager": "react-native run-android --no-packager --active-arch-only",
+    "android:full": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
+    "start:reset": "react-native start --reset-cache",
     "test": "jest"
   },
   "dependencies": {
@@ -25,13 +28,19 @@
     "axios": "^1.16.0",
     "react": "19.2.3",
     "react-native": "0.85.2",
+    "react-native-emoji-selector": "^0.2.0",
+    "react-native-fast-image": "^8.6.3",
     "react-native-gesture-handler": "^2.31.2",
+    "react-native-image-picker": "^8.2.1",
     "react-native-linear-gradient": "^2.8.3",
+    "react-native-modal": "^14.0.0-rc.1",
     "react-native-reanimated": "^4.3.0",
     "react-native-safe-area-context": "^5.7.0",
     "react-native-screens": "^4.24.0",
     "react-native-svg": "^15.15.4",
+    "react-native-video": "^6.19.2",
     "react-native-worklets": "^0.8.3",
+    "socket.io-client": "^4.8.3",
     "zustand": "^5.0.13"
   },
   "devDependencies": {

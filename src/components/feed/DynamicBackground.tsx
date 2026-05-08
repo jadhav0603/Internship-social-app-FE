@@ -8,11 +8,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { BlurView } from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
+import { useIsFocused } from '@react-navigation/native';
 import { useFeedStore } from '../../store/feedStore';
 
 const TRANSITION_DURATION = 800;
 
 export const DynamicBackground: React.FC = () => {
+  const isFocused = useIsFocused();
   const activeUrl = useFeedStore((s) => s.activePostUrl);
 
   const [bg1, setBg1] = React.useState<string | null>(null);
@@ -24,7 +26,7 @@ export const DynamicBackground: React.FC = () => {
   const layer2Opacity = useSharedValue(0);
 
   useEffect(() => {
-    if (!activeUrl) return;
+    if (!activeUrl || !isFocused) return;
 
     if (activeLayer.value === 1) {
       if (bg1 !== activeUrl) {
@@ -43,7 +45,7 @@ export const DynamicBackground: React.FC = () => {
         activeLayer.value = 1;
       }
     }
-  }, [activeUrl, activeLayer, bg1, bg2, layer1Opacity, layer2Opacity]);
+  }, [activeUrl, activeLayer, bg1, bg2, layer1Opacity, layer2Opacity, isFocused]);
 
   const style1 = useAnimatedStyle(() => ({ opacity: layer1Opacity.value }));
   const style2 = useAnimatedStyle(() => ({ opacity: layer2Opacity.value }));
