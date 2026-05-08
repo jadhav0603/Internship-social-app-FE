@@ -1,92 +1,135 @@
-import React, { useEffect } from 'react';
-import { View, StyleSheet } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  Easing,
-} from 'react-native-reanimated';
-import { BlurView } from '@react-native-community/blur';
+import React, {useEffect, useRef, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
+import {useIsFocused} from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
-import { useFeedStore } from '../../store/feedStore';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import {useFeedStore} from '../../store/feedStore';
 
-const TRANSITION_DURATION = 800;
+const TRANSITION_DURATION = 1100;
+const SWITCH_SETTLE_DELAY = 260;
 
 export const DynamicBackground: React.FC = () => {
-  const activeUrl = useFeedStore((s) => s.activePostUrl);
-
-  const [bg1, setBg1] = React.useState<string | null>(null);
-  const [bg2, setBg2] = React.useState<string | null>(null);
-  
-  // 1 means bg1 is foreground, 2 means bg2 is foreground
+  const isFocused = useIsFocused();
+  const activeUrl = useFeedStore(store => store.activePostUrl);
+  const [bg1, setBg1] = useState<string | null>(null);
+  const [bg2, setBg2] = useState<string | null>(null);
   const activeLayer = useSharedValue<1 | 2>(1);
   const layer1Opacity = useSharedValue(1);
   const layer2Opacity = useSharedValue(0);
+  const pendingUrlRef = useRef<string | null>(null);
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!activeUrl) return;
-
-    if (activeLayer.value === 1) {
-      if (bg1 !== activeUrl) {
-        // Switch to layer 2
-        setBg2(activeUrl);
-        layer2Opacity.value = withTiming(1, { duration: TRANSITION_DURATION, easing: Easing.out(Easing.ease) });
-        layer1Opacity.value = withTiming(0, { duration: TRANSITION_DURATION, easing: Easing.out(Easing.ease) });
-        activeLayer.value = 2;
+    return () => {
+      if (transitionTimerRef.current) {
+        clearTimeout(transitionTimerRef.current);
       }
-    } else {
-      if (bg2 !== activeUrl) {
-        // Switch to layer 1
-        setBg1(activeUrl);
-        layer1Opacity.value = withTiming(1, { duration: TRANSITION_DURATION, easing: Easing.out(Easing.ease) });
-        layer2Opacity.value = withTiming(0, { duration: TRANSITION_DURATION, easing: Easing.out(Easing.ease) });
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!activeUrl || !isFocused) {
+      return;
+    }
+
+    pendingUrlRef.current = activeUrl;
+
+    if (transitionTimerRef.current) {
+      clearTimeout(transitionTimerRef.current);
+    }
+
+    transitionTimerRef.current = setTimeout(() => {
+      const nextUrl = pendingUrlRef.current;
+
+      if (!nextUrl) {
+        return;
+      }
+
+      if (activeLayer.value === 1) {
+        if (bg2 !== nextUrl) {
+          setBg2(nextUrl);
+          layer2Opacity.value = withTiming(1, {
+            duration: TRANSITION_DURATION,
+            easing: Easing.inOut(Easing.quad),
+          });
+          layer1Opacity.value = withTiming(0, {
+            duration: TRANSITION_DURATION,
+            easing: Easing.inOut(Easing.quad),
+          });
+          activeLayer.value = 2;
+        }
+
+        return;
+      }
+
+      if (bg1 !== nextUrl) {
+        setBg1(nextUrl);
+        layer1Opacity.value = withTiming(1, {
+          duration: TRANSITION_DURATION,
+          easing: Easing.inOut(Easing.quad),
+        });
+        layer2Opacity.value = withTiming(0, {
+          duration: TRANSITION_DURATION,
+          easing: Easing.inOut(Easing.quad),
+        });
         activeLayer.value = 1;
       }
-    }
-  }, [activeUrl, activeLayer, bg1, bg2, layer1Opacity, layer2Opacity]);
+    }, SWITCH_SETTLE_DELAY);
 
-  const style1 = useAnimatedStyle(() => ({ opacity: layer1Opacity.value }));
-  const style2 = useAnimatedStyle(() => ({ opacity: layer2Opacity.value }));
+    return () => {
+      if (transitionTimerRef.current) {
+        clearTimeout(transitionTimerRef.current);
+      }
+    };
+  }, [activeLayer, activeUrl, bg1, bg2, isFocused, layer1Opacity, layer2Opacity]);
+
+  const style1 = useAnimatedStyle(() => ({opacity: layer1Opacity.value}));
+  const style2 = useAnimatedStyle(() => ({opacity: layer2Opacity.value}));
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      {/* Background Layer 1 */}
-      {bg1 && (
+      {bg1 ? (
         <Animated.Image
-          source={{ uri: bg1 }}
+          source={{uri: bg1}}
           style={[StyleSheet.absoluteFill, style1]}
           resizeMode="cover"
-          blurRadius={10} // Base blur for performance
+          blurRadius={5}
         />
-      )}
-      
-      {/* Background Layer 2 */}
-      {bg2 && (
+      ) : null}
+
+      {bg2 ? (
         <Animated.Image
-          source={{ uri: bg2 }}
+          source={{uri: bg2}}
           style={[StyleSheet.absoluteFill, style2]}
           resizeMode="cover"
-          blurRadius={10}
+          blurRadius={5}
         />
-      )}
+      ) : null}
 
-      {/* Cinematic Blur Overlay */}
-      <BlurView
-        style={StyleSheet.absoluteFill}
-        blurType="dark"
-        blurAmount={40}
-        reducedTransparencyFallbackColor="#0D0D0F"
-      />
+      <View style={styles.scrim} />
 
-      {/* Vignette Gradient Overlay */}
       <LinearGradient
         colors={[
-          'rgba(13,13,15,0.4)',
-          'rgba(13,13,15,0.6)',
-          'rgba(13,13,15,0.9)',
+          'rgba(11,11,16,0.32)',
+          'rgba(11,11,16,0.52)',
+          'rgba(11,11,16,0.70)',
+          'rgba(11,11,16,0.90)',
         ]}
+        locations={[0, 0.28, 0.62, 1]}
         style={StyleSheet.absoluteFill}
       />
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  scrim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(8,8,12,0.36)',
+  },
+});

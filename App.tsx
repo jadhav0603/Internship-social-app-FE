@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, AppState, StyleSheet, View} from 'react-native';
+import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
+import {ActivityIndicator, StatusBar, AppState, StyleSheet, View} from 'react-native';
+import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
@@ -22,6 +23,7 @@ import {
   signInWithGoogle,
   signOutUser,
 } from './src/services/firebaseAuth';
+import {setCachedProfile} from './src/services/profile';
 import { Colors } from './src/theme';
 import {ThemeProvider} from './src/context/ThemeContext';
 import {useAppUsageStore} from './src/store/appUsageStore';
@@ -52,6 +54,7 @@ const App = () => {
 
   const syncCurrentUserToBackend = useCallback(async (nextUser: FirebaseAuthTypes.User | null) => {
     if (!nextUser) {
+      setCachedProfile(null);
       return null;
     }
 
@@ -60,13 +63,14 @@ const App = () => {
       ? await syncUserWithBackendAndFcmToken(token, fcmToken)
       : await syncUserWithBackend(token);
 
+    setCachedProfile(syncedUser);
     return syncedUser;
   }, [fcmToken]);
 
   useEffect(() => {
     configureGoogleSignIn();
 
-    const unsubscribe = auth().onAuthStateChanged(nextUser => {
+    const unsubscribe = getAuth().onAuthStateChanged(nextUser => {
       const applyAuthState = async () => {
         const nextUid = nextUser?.uid ?? null;
         if (lastUsageScopeUidRef.current !== nextUid) {
@@ -250,6 +254,7 @@ const App = () => {
 
     const syncAuthenticatedUser = async () => {
       if (!user) {
+        setCachedProfile(null);
         setBooting(false);
         return;
       }
@@ -335,7 +340,7 @@ const App = () => {
   const handleEmailSignupVerification = async (email: string, password: string, otp: string) => {
     await verifySignupOtp({email, otp});
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleEmailSignupResendOtp = (email: string) => resendSignupOtp({email});
@@ -353,16 +358,16 @@ const App = () => {
 
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleSignOut = async () => {
-    const currentUser = auth().currentUser;
+    const currentUser = getAuth().currentUser;
 
     // Capture any in-flight active usage before auth state changes.
     await flushActiveSessionToBackend(false);
@@ -377,49 +382,60 @@ const App = () => {
     }
 
     await signOutUser();
+    setCachedProfile(null);
   };
+
+  let content;
 
   if (booting) {
     return (
-      <View style={styles.loadingScreen}>
-        <ActivityIndicator size="large" color={Colors.accent.purple} />
-      </View>
-    );
-  }
-
-  if (user) {
-    return (
-      <ThemeProvider>
-        <RootNavigator onSignOut={handleSignOut} />
-      </ThemeProvider>
-    );
-  }
-
-  if (activeScreen === 'signUp') {
-    return (
-      <SignUpScreen
-        onEmailSignUp={handleEmailSignUpStart}
-        onVerifyOtp={handleEmailSignupVerification}
-        onResendOtp={handleEmailSignupResendOtp}
-        onGoogleSignUp={handleGoogleAuth}
-        onOpenSignIn={() => setActiveScreen('signIn')}
-      />
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <View style={styles.loadingScreen}>
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+            <ActivityIndicator size="large" color={Colors.accent.purple} />
+          </View>
+        </ThemeProvider>
+      </SafeAreaProvider>
     );
   }
 
   return (
-    <SignInScreen
-      onEmailSignIn={handleEmailSignIn}
-      onForgotPasswordStart={handleForgotPasswordStart}
-      onForgotPasswordVerify={handleForgotPasswordVerify}
-      onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
-      onGoogleSignIn={handleGoogleAuth}
-      onOpenSignUp={() => setActiveScreen('signUp')}
-    />
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <View style={styles.root}>
+          <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+          {user ? (
+            <RootNavigator onSignOut={handleSignOut} />
+          ) : activeScreen === 'signUp' ? (
+            <SignUpScreen
+              onEmailSignUp={handleEmailSignUpStart}
+              onVerifyOtp={handleEmailSignupVerification}
+              onResendOtp={handleEmailSignupResendOtp}
+              onGoogleSignUp={handleGoogleAuth}
+              onOpenSignIn={() => setActiveScreen('signIn')}
+            />
+          ) : (
+            <SignInScreen
+              onEmailSignIn={handleEmailSignIn}
+              onForgotPasswordStart={handleForgotPasswordStart}
+              onForgotPasswordVerify={handleForgotPasswordVerify}
+              onForgotPasswordResendOtp={handleForgotPasswordResendOtp}
+              onGoogleSignIn={handleGoogleAuth}
+              onOpenSignUp={() => setActiveScreen('signUp')}
+            />
+          )}
+        </View>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 };
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.bg.primary,
+  },
   loadingScreen: {
     flex: 1,
     alignItems: 'center',

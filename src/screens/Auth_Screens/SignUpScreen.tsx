@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
@@ -13,7 +14,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import AuthActionButton from '../../components/auth/AuthActionButton';
+import PasswordVisibilityIcon from '../../components/auth/PasswordVisibilityIcon';
 import {SignupOtpState} from '../../services/backendAuth';
 import {colors, spacing} from '../../theme';
 import {
@@ -24,8 +28,8 @@ import {
   validatePasswordConfirmation,
 } from '../../utils/authValidation';
 
-const BACKGROUND_IMAGE =
-  'https://images.unsplash.com/photo-1519608487953-e999c86e7455?q=80&w=1600&auto=format&fit=crop';
+const {width} = Dimensions.get('window');
+const BACKGROUND_IMAGE = require('../../assets/images/auth/signup.png');
 
 const socialOptions = [{id: 'google', label: 'G', color: colors.google}];
 
@@ -63,6 +67,7 @@ const SignUpScreen = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
   const [otp, setOtp] = useState('');
@@ -185,9 +190,8 @@ const SignUpScreen = ({
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
       <ImageBackground
-        source={{uri: BACKGROUND_IMAGE}}
+        source={BACKGROUND_IMAGE}
         resizeMode="cover"
-        blurRadius={3}
         style={styles.background}>
         <View style={styles.overlay}>
           <KeyboardAvoidingView
@@ -199,6 +203,7 @@ const SignUpScreen = ({
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}>
                 <View style={styles.card}>
+                  <View pointerEvents="none" style={styles.cardGlow} />
                   <Text style={styles.title}>Sign Up</Text>
                   {message ? <Text style={styles.message}>{message}</Text> : null}
 
@@ -230,22 +235,25 @@ const SignUpScreen = ({
                   <Text style={styles.label}>Create Password</Text>
                   <View style={styles.passwordInputWrap}>
                     <TextInput
+                      key={isPasswordVisible ? 'signup-password-visible' : 'signup-password-hidden'}
                       placeholder="your password here"
                       placeholderTextColor={colors.textMuted}
                       secureTextEntry={!isPasswordVisible}
                       value={password}
                       onChangeText={setPassword}
+                      onFocus={() => setIsPasswordFocused(true)}
+                      onBlur={() => setIsPasswordFocused(false)}
                       editable={!otpStepActive}
                       style={styles.passwordInput}
                     />
-                    <Pressable onPress={() => setIsPasswordVisible(currentValue => !currentValue)}>
-                      <Text style={styles.passwordToggle}>
-                        {isPasswordVisible ? 'Hide' : 'Show'}
-                      </Text>
+                    <Pressable
+                      style={styles.passwordToggle}
+                      onPress={() => setIsPasswordVisible(currentValue => !currentValue)}>
+                      <PasswordVisibilityIcon visible={isPasswordVisible} />
                     </Pressable>
                   </View>
 
-                  <View style={styles.passwordHelperCard}>
+                  {isPasswordFocused ? <View style={styles.passwordHelperCard}>
                     <View style={styles.passwordStrengthHeader}>
                       <Text style={styles.passwordStrengthLabel}>Password strength</Text>
                       <Text
@@ -286,11 +294,16 @@ const SignUpScreen = ({
                         {requirement.met ? '✓' : '•'} {requirement.label}
                       </Text>
                     ))}
-                  </View>
+                  </View> : null}
 
                   <Text style={styles.label}>Confirm Password</Text>
                   <View style={styles.passwordInputWrap}>
                     <TextInput
+                      key={
+                        isConfirmPasswordVisible
+                          ? 'signup-confirm-password-visible'
+                          : 'signup-confirm-password-hidden'
+                      }
                       placeholder="confirm your password"
                       placeholderTextColor={colors.textMuted}
                       secureTextEntry={!isConfirmPasswordVisible}
@@ -300,10 +313,9 @@ const SignUpScreen = ({
                       style={styles.passwordInput}
                     />
                     <Pressable
+                      style={styles.passwordToggle}
                       onPress={() => setIsConfirmPasswordVisible(currentValue => !currentValue)}>
-                      <Text style={styles.passwordToggle}>
-                        {isConfirmPasswordVisible ? 'Hide' : 'Show'}
-                      </Text>
+                      <PasswordVisibilityIcon visible={isConfirmPasswordVisible} />
                     </Pressable>
                   </View>
 
@@ -335,11 +347,17 @@ const SignUpScreen = ({
                         style={[styles.button, loadingAction ? styles.buttonDisabled : null]}
                         onPress={handleVerifyOtp}
                         disabled={loadingAction !== null}>
-                        {loadingAction === 'verify' ? (
-                          <ActivityIndicator color={colors.textPrimary} />
-                        ) : (
-                          <Text style={styles.buttonText}>Verify OTP</Text>
-                        )}
+                        <LinearGradient
+                          colors={['#ff67ba', '#b34bff']}
+                          start={{x: 0, y: 0.5}}
+                          end={{x: 1, y: 0.5}}
+                          style={styles.buttonGradient}>
+                          {loadingAction === 'verify' ? (
+                            <ActivityIndicator color={colors.textPrimary} />
+                          ) : (
+                            <Text style={styles.buttonText}>VERIFY OTP</Text>
+                          )}
+                        </LinearGradient>
                       </Pressable>
 
                       <Pressable
@@ -357,16 +375,12 @@ const SignUpScreen = ({
                       </Pressable>
                     </>
                   ) : (
-                    <Pressable
-                      style={[styles.button, loadingAction ? styles.buttonDisabled : null]}
+                    <AuthActionButton
+                      label="SIGN UP"
                       onPress={handleEmailSignUp}
-                      disabled={loadingAction !== null}>
-                      {loadingAction === 'email' ? (
-                        <ActivityIndicator color={colors.textPrimary} />
-                      ) : (
-                        <Text style={styles.buttonText}>Sign Up</Text>
-                      )}
-                    </Pressable>
+                      loading={loadingAction === 'email'}
+                      disabled={loadingAction !== null}
+                    />
                   )}
 
                   {!otpStepActive ? (
@@ -415,14 +429,14 @@ const SignUpScreen = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#140f1d',
   },
   background: {
     flex: 1,
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(6, 9, 20, 0.5)',
+    backgroundColor: 'rgba(18, 10, 28, 0.34)',
   },
   keyboardView: {
     flex: 1,
@@ -438,71 +452,89 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   card: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: 34,
-    paddingHorizontal: 22,
-    paddingTop: 28,
-    paddingBottom: 30,
-    backgroundColor: 'rgba(17, 20, 37, 0.74)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.18)',
+    width: Math.min(width * 0.82, 308),
+    borderRadius: 26,
+    paddingHorizontal: 18,
+    paddingTop: 24,
+    paddingBottom: 22,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: 1.4,
+    borderColor: 'rgba(245, 206, 255, 0.58)',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 20},
-    shadowOpacity: 0.36,
-    shadowRadius: 36,
-    elevation: 14,
+    shadowColor: '#f2b6ff',
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: 0.9,
+    shadowRadius: 24,
+    elevation: 0,
+    position: 'relative',
+  },
+  cardGlow: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 26,
+    borderWidth: 0,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   title: {
-    color: colors.textPrimary,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    marginBottom: spacing.lg,
+    color: '#f8ddff',
+    textAlign: 'center',
+    fontSize: 37,
+    lineHeight: 42,
+    fontWeight: '300',
+    letterSpacing: 1.5,
+    marginBottom: 24,
+    textShadowColor: 'rgba(255, 215, 255, 0.95)',
+    textShadowOffset: {width: 0, height: 0},
+    textShadowRadius: 14,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
+    color: 'rgba(255,255,255,0.74)',
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 6,
   },
   message: {
-    color: colors.textSecondary,
+    color: '#f6ddff',
     marginBottom: spacing.md,
-    lineHeight: 20,
+    lineHeight: 18,
+    textAlign: 'center',
+    fontSize: 12,
   },
   input: {
-    height: 56,
-    borderRadius: 16,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.md,
-    color: colors.textPrimary,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    height: 40,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    color: '#ffffff',
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255,255,255,0.18)',
+    fontSize: 13,
   },
   passwordInputWrap: {
-    height: 56,
-    borderRadius: 16,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    marginBottom: spacing.md,
+    height: 40,
+    borderRadius: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
+    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   passwordInput: {
     flex: 1,
     height: '100%',
-    color: colors.textPrimary,
+    color: '#ffffff',
+    fontSize: 13,
   },
   passwordToggle: {
-    color: colors.accent,
-    fontSize: 14,
-    fontWeight: '700',
+    width: 36,
+    height: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   passwordHelperCard: {
     borderRadius: 16,
@@ -510,9 +542,9 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     marginTop: -4,
     marginBottom: spacing.md,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   passwordStrengthHeader: {
     flexDirection: 'row',
@@ -569,20 +601,35 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   button: {
-    height: 58,
-    borderRadius: 20,
+    width: '100%',
+    height: 50,
+    borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: spacing.xs,
-    marginBottom: spacing.lg,
-    backgroundColor: 'rgba(206, 220, 255, 0.2)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
+    marginBottom: 18,
+    shadowColor: '#d86cff',
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: 1,
+    shadowRadius: 22,
+    elevation: 18,
+    overflow: 'hidden',
+  },
+  buttonGradient: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   buttonText: {
-    color: colors.textPrimary,
-    fontSize: 17,
+    color: '#ffffff',
+    fontSize: 18,
     fontWeight: '700',
+    letterSpacing: 4,
+    textShadowColor: 'rgba(255,255,255,0.8)',
+    textShadowOffset: {width: 0, height: 0},
+    textShadowRadius: 12,
   },
   secondaryButton: {
     height: 52,
@@ -612,56 +659,60 @@ const styles = StyleSheet.create({
   },
   otpInfoText: {
     flex: 1,
-    color: colors.textMuted,
-    fontSize: 13,
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
   },
   otpActionText: {
-    color: colors.accent,
-    fontSize: 13,
+    color: '#d25aff',
+    fontSize: 12,
     fontWeight: '700',
   },
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: 14,
   },
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   dividerText: {
-    color: colors.textMuted,
-    fontSize: 13,
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 12,
     marginHorizontal: spacing.sm,
   },
   socialRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 14,
-    marginBottom: spacing.xl,
+    marginBottom: 20,
   },
   socialButton: {
     flex: 1,
-    height: 74,
-    borderRadius: 18,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.34)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    shadowColor: '#fff',
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: {width: 0, height: 0},
   },
   socialLabel: {
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: '700',
   },
   footerText: {
-    color: colors.textSecondary,
+    color: 'rgba(255,255,255,0.82)',
     textAlign: 'center',
-    fontSize: 15,
+    fontSize: 13,
   },
   footerLink: {
-    color: colors.accent,
+    color: '#d25aff',
     fontWeight: '700',
   },
 });

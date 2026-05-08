@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   ImageBackground,
   Modal,
   Pressable,
@@ -12,6 +13,8 @@ import {
   View,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import AuthActionButton from '../../components/auth/AuthActionButton';
+import PasswordVisibilityIcon from '../../components/auth/PasswordVisibilityIcon';
 import {SignupOtpState} from '../../services/backendAuth';
 import {colors, spacing} from '../../theme';
 import {
@@ -23,8 +26,8 @@ import {
   validatePasswordConfirmation,
 } from '../../utils/authValidation';
 
-const BACKGROUND_IMAGE =
-  'https://images.unsplash.com/photo-1559827260-dc66d52bef19?q=80&w=1600&auto=format&fit=crop';
+const {width} = Dimensions.get('window');
+const BACKGROUND_IMAGE = require('../../assets/images/auth/signin.png');
 
 const socialOptions = [{id: 'google', label: 'G', color: colors.google}];
 
@@ -243,13 +246,13 @@ const SignInScreen = ({
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
       <ImageBackground
-        source={{uri: BACKGROUND_IMAGE}}
+        source={BACKGROUND_IMAGE}
         resizeMode="cover"
-        blurRadius={3}
         style={styles.background}>
         <View style={styles.overlay}>
           <SafeAreaView style={styles.safeArea}>
             <View style={styles.card}>
+              <View pointerEvents="none" style={styles.cardGlow} />
               <Text style={styles.title}>Sign In</Text>
               {message ? <Text style={styles.message}>{message}</Text> : null}
 
@@ -268,6 +271,7 @@ const SignInScreen = ({
               <Text style={styles.label}>Password</Text>
               <View style={styles.passwordInputWrap}>
                 <TextInput
+                  key={isPasswordVisible ? 'signin-password-visible' : 'signin-password-hidden'}
                   placeholder="your password here"
                   placeholderTextColor={colors.textMuted}
                   secureTextEntry={!isPasswordVisible}
@@ -275,10 +279,10 @@ const SignInScreen = ({
                   onChangeText={setPassword}
                   style={styles.passwordInput}
                 />
-                <Pressable onPress={() => setIsPasswordVisible(currentValue => !currentValue)}>
-                  <Text style={styles.passwordToggle}>
-                    {isPasswordVisible ? 'Hide' : 'Show'}
-                  </Text>
+                <Pressable
+                  style={styles.passwordToggle}
+                  onPress={() => setIsPasswordVisible(currentValue => !currentValue)}>
+                  <PasswordVisibilityIcon visible={isPasswordVisible} />
                 </Pressable>
               </View>
 
@@ -286,16 +290,12 @@ const SignInScreen = ({
                 <Text style={styles.forgot}>Forgot password</Text>
               </Pressable>
 
-              <Pressable
-                style={[styles.button, loadingAction ? styles.buttonDisabled : null]}
+              <AuthActionButton
+                label="SIGN IN"
                 onPress={handleEmailSignIn}
-                disabled={loadingAction !== null}>
-                {loadingAction === 'email' ? (
-                  <ActivityIndicator color={colors.textPrimary} />
-                ) : (
-                  <Text style={styles.buttonText}>Sign In</Text>
-                )}
-              </Pressable>
+                loading={loadingAction === 'email'}
+                disabled={loadingAction !== null}
+              />
 
               <>
                 <View style={styles.dividerRow}>
@@ -380,6 +380,11 @@ const SignInScreen = ({
                 <Text style={styles.label}>New Password</Text>
                 <View style={styles.passwordInputWrap}>
                   <TextInput
+                    key={
+                      isNewPasswordVisible
+                        ? 'reset-new-password-visible'
+                        : 'reset-new-password-hidden'
+                    }
                     placeholder="create your new password"
                     placeholderTextColor={colors.textMuted}
                     secureTextEntry={!isNewPasswordVisible}
@@ -388,10 +393,9 @@ const SignInScreen = ({
                     style={styles.passwordInput}
                   />
                   <Pressable
+                    style={styles.passwordToggle}
                     onPress={() => setIsNewPasswordVisible(currentValue => !currentValue)}>
-                    <Text style={styles.passwordToggle}>
-                      {isNewPasswordVisible ? 'Hide' : 'Show'}
-                    </Text>
+                    <PasswordVisibilityIcon visible={isNewPasswordVisible} />
                   </Pressable>
                 </View>
 
@@ -446,6 +450,11 @@ const SignInScreen = ({
                 <Text style={styles.label}>Confirm New Password</Text>
                 <View style={styles.passwordInputWrap}>
                   <TextInput
+                    key={
+                      isConfirmNewPasswordVisible
+                        ? 'reset-confirm-password-visible'
+                        : 'reset-confirm-password-hidden'
+                    }
                     placeholder="confirm your new password"
                     placeholderTextColor={colors.textMuted}
                     secureTextEntry={!isConfirmNewPasswordVisible}
@@ -454,12 +463,11 @@ const SignInScreen = ({
                     style={styles.passwordInput}
                   />
                   <Pressable
+                    style={styles.passwordToggle}
                     onPress={() =>
                       setIsConfirmNewPasswordVisible(currentValue => !currentValue)
                     }>
-                    <Text style={styles.passwordToggle}>
-                      {isConfirmNewPasswordVisible ? 'Hide' : 'Show'}
-                    </Text>
+                    <PasswordVisibilityIcon visible={isConfirmNewPasswordVisible} />
                   </Pressable>
                 </View>
 
@@ -519,14 +527,14 @@ const SignInScreen = ({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#140f1d',
   },
   background: {
     flex: 1,
   },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(4, 8, 18, 0.52)',
+    backgroundColor: 'rgba(18, 10, 28, 0.34)',
   },
   modalOverlay: {
     flex: 1,
@@ -543,21 +551,27 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
   },
   card: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: 34,
-    paddingHorizontal: 22,
-    paddingTop: 28,
-    paddingBottom: 30,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
+    width: Math.min(width * 0.82, 308),
+    borderRadius: 26,
+    paddingHorizontal: 18,
+    paddingTop: 24,
+    paddingBottom: 22,
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    borderWidth: 1.4,
+    borderColor: 'rgba(245, 206, 255, 0.58)',
     overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 20},
-    shadowOpacity: 0.34,
-    shadowRadius: 36,
-    elevation: 14,
+    shadowColor: '#f2b6ff',
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: 0.9,
+    shadowRadius: 24,
+    elevation: 0,
+    position: 'relative',
+  },
+  cardGlow: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: 26,
+    borderWidth: 0,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   modalCard: {
     width: '100%',
@@ -594,54 +608,66 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   title: {
-    color: colors.textPrimary,
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: '700',
-    marginBottom: spacing.lg,
+    color: '#f8ddff',
+    textAlign: 'center',
+    fontSize: 37,
+    lineHeight: 42,
+    fontWeight: '300',
+    letterSpacing: 1.5,
+    marginBottom: 24,
+    textShadowColor: 'rgba(255, 215, 255, 0.95)',
+    textShadowOffset: {width: 0, height: 0},
+    textShadowRadius: 14,
   },
   label: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    fontWeight: '600',
-    marginBottom: spacing.xs,
+    color: 'rgba(255,255,255,0.74)',
+    fontSize: 12,
+    fontWeight: '500',
+    marginBottom: 6,
   },
   message: {
-    color: colors.textSecondary,
+    color: '#f6ddff',
     marginBottom: spacing.md,
-    lineHeight: 20,
+    lineHeight: 18,
+    textAlign: 'center',
+    fontSize: 12,
   },
   input: {
-    height: 56,
-    borderRadius: 16,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.md,
-    color: colors.textPrimary,
-    backgroundColor: colors.inputFill,
+    height: 40,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    marginBottom: 12,
+    color: '#ffffff',
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: 'rgba(255,255,255,0.18)',
+    fontSize: 13,
   },
   passwordInputWrap: {
-    height: 56,
-    borderRadius: 16,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    marginBottom: spacing.md,
+    height: 40,
+    borderRadius: 8,
+    paddingLeft: 14,
+    paddingRight: 8,
+    marginBottom: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.inputFill,
+    backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   passwordInput: {
     flex: 1,
     height: '100%',
-    color: colors.textPrimary,
+    color: '#ffffff',
+    fontSize: 13,
   },
   passwordToggle: {
-    color: colors.accent,
-    fontSize: 14,
-    fontWeight: '700',
+    width: 36,
+    height: 28,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   passwordHelperCard: {
     borderRadius: 16,
@@ -708,34 +734,31 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   forgotWrap: {
-    alignSelf: 'flex-start',
-    marginTop: -4,
-    marginBottom: spacing.lg,
+    alignSelf: 'flex-end',
+    marginTop: 6,
+    marginBottom: 18,
   },
   forgot: {
-    color: colors.textMuted,
-    fontSize: 13,
-    fontWeight: '500',
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
+    fontWeight: '400',
   },
   button: {
-    height: 58,
-    borderRadius: 18,
+    width: '100%',
+    height: 50,
+    borderRadius: 25,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: spacing.lg,
-    backgroundColor: colors.buttonFill,
+    marginBottom: 18,
+    backgroundColor: 'rgba(191, 103, 255, 0.18)',
     borderWidth: 1,
-    borderColor: colors.buttonBorder,
-    shadowColor: colors.buttonGlow,
-    shadowOffset: {width: 0, height: 10},
-    shadowOpacity: 0.4,
-    shadowRadius: 22,
-    elevation: 8,
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   buttonText: {
-    color: colors.textPrimary,
-    fontSize: 17,
+    color: '#ffffff',
+    fontSize: 16,
     fontWeight: '700',
+    letterSpacing: 1,
   },
   buttonDisabled: {
     opacity: 0.7,
@@ -776,46 +799,50 @@ const styles = StyleSheet.create({
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: 14,
   },
   divider: {
     flex: 1,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.18)',
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
   },
   dividerText: {
-    color: colors.textMuted,
-    fontSize: 13,
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 12,
     marginHorizontal: spacing.sm,
   },
   socialRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 14,
-    marginBottom: spacing.xl,
+    marginBottom: 20,
   },
   socialButton: {
     flex: 1,
-    height: 74,
-    borderRadius: 18,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: 'rgba(255, 255, 255, 0.34)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: 'rgba(255, 255, 255, 0.22)',
+    shadowColor: '#fff',
+    shadowOpacity: 0.28,
+    shadowRadius: 14,
+    shadowOffset: {width: 0, height: 0},
   },
   socialLabel: {
-    fontSize: 28,
+    fontSize: 20,
     fontWeight: '700',
     textTransform: 'none',
   },
   footerText: {
-    color: colors.textSecondary,
+    color: 'rgba(255,255,255,0.82)',
     textAlign: 'center',
-    fontSize: 15,
+    fontSize: 13,
   },
   footerLink: {
-    color: colors.accent,
+    color: '#d25aff',
     fontWeight: '700',
   },
 });
