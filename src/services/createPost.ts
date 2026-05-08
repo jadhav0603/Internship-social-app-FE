@@ -109,12 +109,7 @@ export const getUploadSignature = (resourceType: MediaResourceType) =>
 
 export const uploadMedia = async (
   media: LocalMediaDraft,
-): Promise<
-  CreatePostMediaPayload & {
-    mediaUrl: string;
-    mediaType: MediaResourceType;
-  }
-> => {
+): Promise<CreatePostMediaPayload> => {
   const formData = new FormData();
   formData.append('file', {
     uri: media.uri,
@@ -135,8 +130,6 @@ export const uploadMedia = async (
   }
 
   return {
-    mediaUrl,
-    mediaType,
     resourceType: mediaType,
     secureUrl: mediaUrl,
     publicId,

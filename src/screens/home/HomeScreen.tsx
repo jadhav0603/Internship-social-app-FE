@@ -169,20 +169,18 @@ export const HomeScreen: React.FC = () => {
     },
   });
 
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-      if (!viewableItems.length) {
-        return;
-      }
-
-      // Pick the first item that is highly visible (>= 80% based on viewabilityConfig)
-      const focusedItem = viewableItems.find(item => item.isViewable);
-      
-      // Fallback to the first viewable item if none meet the high threshold
-      const nextVisible = (focusedItem || viewableItems[0])?.item as Post | undefined;
-      setActivePostUrl(nextVisible?.imageUrl || null);
-    },
-  ).current;
+  const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
+    if (viewableItems.length > 0) {
+      // Prioritize an item that is fully visible, or fallback to the first visible
+      const activeItem = viewableItems.find((v: any) => v.isViewable)?.item || viewableItems[0].item;
+      const resolvedMediaType = activeItem?.media?.resourceType || activeItem?.mediaType;
+      const activeMediaUri =
+        resolvedMediaType === 'video'
+          ? activeItem?.media?.secureUrl || activeItem?.mediaUrl || null
+          : activeItem?.media?.secureUrl || activeItem?.imageUrl || activeItem?.mediaUrl || null;
+      setActivePostUrl(activeMediaUri);
+    }
+  }, [setActivePostUrl]);
 
   const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 80,
