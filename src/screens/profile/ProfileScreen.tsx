@@ -16,7 +16,7 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {SignOutIcon} from '../../components/profile/ProfileIcons';
+import {SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -255,6 +255,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
             ) : (
               <SignOutIcon />
             )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            onPress={() => navigation.navigate('Settings')}>
+            <SettingsIcon />
           </TouchableOpacity>
         </View>
       </View>

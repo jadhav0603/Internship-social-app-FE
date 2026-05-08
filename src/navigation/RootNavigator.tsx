@@ -117,8 +117,9 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
 
         <Stack.Screen
           name="Settings"
-          component={SettingsScreen}
-        />
+          options={{animation: 'slide_from_right'}}>
+          {() => <SettingsNavigator onSignOut={onSignOut} />}
+        </Stack.Screen>
 
         <Stack.Screen
           name="RecentSearches"
