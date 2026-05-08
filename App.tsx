@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
@@ -50,7 +50,7 @@ const App = () => {
   useEffect(() => {
     configureGoogleSignIn();
 
-    const unsubscribe = auth().onAuthStateChanged(nextUser => {
+    const unsubscribe = getAuth().onAuthStateChanged(nextUser => {
       setUser(nextUser);
     });
 
@@ -120,7 +120,7 @@ const App = () => {
   const handleEmailSignupVerification = async (email: string, password: string, otp: string) => {
     await verifySignupOtp({email, otp});
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleEmailSignupResendOtp = (email: string) => resendSignupOtp({email});
@@ -138,16 +138,16 @@ const App = () => {
 
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
-    await syncCurrentUserToBackend(auth().currentUser);
+    await syncCurrentUserToBackend(getAuth().currentUser);
   };
 
   const handleSignOut = async () => {
-    const currentUser = auth().currentUser;
+    const currentUser = getAuth().currentUser;
 
     if (currentUser) {
       try {
