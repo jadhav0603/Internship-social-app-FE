@@ -15,20 +15,20 @@ import {
 import Animated, { useSharedValue, useAnimatedScrollHandler } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Post }          from '../../types';
-import { useFeed }       from '../../hooks/useFeed';
-import { useFeedStore }  from '../../store/feedStore';
-import { MOCK_STORIES }  from '../../data/mockData';
-import { NAV }           from '../../global/constants';
+import { Post } from '../../types';
+import { useFeed } from '../../hooks/useFeed';
+import { useFeedStore } from '../../store/feedStore';
+import { MOCK_STORIES } from '../../data/mockData';
+import { NAV } from '../../global/constants';
 
-import { FeedHeader }    from '../../components/feed/FeedHeader';
-import { StoriesRow }    from '../../components/stories/StoriesRow';
-import { PostCard }      from '../../components/feed/PostCard';
-import { BottomNavBar }  from '../../components/navigation/BottomNavBar';
-import { FeedSkeleton }  from '../../components/loaders/SkeletonLoader';
+import { FeedHeader } from '../../components/feed/FeedHeader';
+import { StoriesRow } from '../../components/stories/StoriesRow';
+import { PostCard } from '../../components/feed/PostCard';
+import { BottomNavBar } from '../../components/navigation/BottomNavBar';
+import { FeedSkeleton } from '../../components/loaders/SkeletonLoader';
 import { DynamicBackground } from '../../components/feed/DynamicBackground';
 
-import { Colors }        from '../../theme/colors';
+import { Colors } from '../../theme/colors';
 
 // ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
@@ -83,7 +83,7 @@ type HomeScreenProps = {
   onSignOut: () => Promise<void>;
 };
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onSignOut }) => {
   const insets = useSafeAreaInsets();
   const [showSignOut, setShowSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -112,7 +112,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
     if (viewableItems.length > 0) {
       // Prioritize an item that is fully visible, or fallback to the first visible
       const activeItem = viewableItems.find((v: any) => v.isViewable)?.item || viewableItems[0].item;
-      setActivePostUrl(activeItem?.imageUrl || null);
+      const resolvedMediaType = activeItem?.media?.resourceType || activeItem?.mediaType;
+      const activeMediaUri =
+        resolvedMediaType === 'video'
+          ? activeItem?.media?.secureUrl || activeItem?.mediaUrl || null
+          : activeItem?.media?.secureUrl || activeItem?.imageUrl || activeItem?.mediaUrl || null;
+      setActivePostUrl(activeMediaUri);
     }
   }, [setActivePostUrl]);
 
@@ -229,7 +234,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({onSignOut}) => {
 // ── Styles ─────────────────────────────────────
 const styles = StyleSheet.create({
   root: {
-    flex:            1,
+    flex: 1,
     backgroundColor: '#0D0D0F', // Fallback for dynamic background
   },
 
@@ -275,13 +280,13 @@ const styles = StyleSheet.create({
 
   separator: {
     marginHorizontal: 16,
-    height:            0.5,
-    backgroundColor:  'rgba(255,255,255,0.08)',
-    marginBottom:      8,
+    height: 0.5,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    marginBottom: 8,
   },
 
   footer: {
     paddingVertical: 20,
-    alignItems:      'center',
+    alignItems: 'center',
   },
 });

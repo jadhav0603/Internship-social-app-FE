@@ -33,12 +33,18 @@ interface PostCardProps {
 export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBookmark }) => {
   const [layout, setLayout] = useState({ y: 0, height: 500 });
   const activePostUrl = useFeedStore((state) => state.activePostUrl);
-  const mediaUri =
-    post.mediaType === 'video' && post.mediaUrl ? post.mediaUrl : post.imageUrl || '';
+  const resolvedMediaType = post.media?.resourceType || post.mediaType;
+  const resolvedMediaUrl =
+    resolvedMediaType === 'video'
+      ? post.media?.secureUrl || post.mediaUrl || ''
+      : post.media?.secureUrl || post.imageUrl || post.mediaUrl || '';
+  const posterUri =
+    post.media?.thumbnailUrl || post.thumbnailUrl || post.imageUrl || resolvedMediaUrl;
+  const mediaUri = resolvedMediaUrl;
   const hasMedia = mediaUri.trim().length > 0;
   const isTextOnlyPost = !hasMedia && post.caption.trim().length > 0;
   const shouldPlayVideo =
-    post.mediaType === 'video' && Boolean(post.imageUrl) && activePostUrl === post.imageUrl;
+    resolvedMediaType === 'video' && activePostUrl === mediaUri;
 
   const handleLike     = useCallback(() => onLike(post.id),     [onLike,     post.id]);
   const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
@@ -91,8 +97,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, scrollY, onLike, onBoo
           <PostImage
             uri={mediaUri}
             aspectRatio={post.aspectRatio}
-            mediaType={post.mediaType}
-            posterUri={post.thumbnailUrl || post.imageUrl}
+            mediaType={resolvedMediaType}
+            posterUri={posterUri}
             shouldPlay={shouldPlayVideo}
           />
         ) : null}

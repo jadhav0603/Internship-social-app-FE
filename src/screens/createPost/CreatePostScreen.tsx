@@ -92,11 +92,7 @@ export const CreatePostScreen: React.FC = () => {
   const [caption, setCaption] = useState('');
   const [location, setLocation] = useState('');
   const [media, setMedia] = useState<LocalMediaDraft>(getDefaultMediaDraft('image'));
-  const [uploadedMedia, setUploadedMedia] = useState<{
-    media: CreatePostMediaPayload;
-    mediaUrl: string;
-    mediaType: MediaResourceType;
-  } | null>(null);
+  const [uploadedMedia, setUploadedMedia] = useState<CreatePostMediaPayload | null>(null);
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -134,21 +130,7 @@ export const CreatePostScreen: React.FC = () => {
         return;
       }
 
-      setUploadedMedia({
-        media: {
-          resourceType: nextUploadedMedia.resourceType,
-          secureUrl: nextUploadedMedia.secureUrl,
-          publicId: nextUploadedMedia.publicId,
-          thumbnailUrl: nextUploadedMedia.thumbnailUrl,
-          format: nextUploadedMedia.format,
-          width: nextUploadedMedia.width,
-          height: nextUploadedMedia.height,
-          duration: nextUploadedMedia.duration,
-          bytes: nextUploadedMedia.bytes,
-        },
-        mediaUrl: nextUploadedMedia.mediaUrl,
-        mediaType: nextUploadedMedia.mediaType,
-      });
+      setUploadedMedia(nextUploadedMedia);
       setError('');
     } catch (nextError) {
       if (uploadRequestRef.current !== requestId) {
@@ -170,7 +152,8 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    const nextMedia = mapAssetToDraft(asset, resourceType);
+    const nextResourceType = resourceType === 'text' ? 'image' : resourceType;
+    const nextMedia = mapAssetToDraft(asset, nextResourceType);
     setMedia(nextMedia);
     setError('');
     await uploadPickedMedia(nextMedia);
@@ -268,6 +251,7 @@ export const CreatePostScreen: React.FC = () => {
       try {
         const createdPost = await createPost({
           caption: trimmedCaption,
+          postType: 'text',
           location: location.trim(),
           privacy: 'public',
         });
@@ -303,10 +287,9 @@ export const CreatePostScreen: React.FC = () => {
     try {
       const createdPost = await createPost({
         caption: trimmedCaption,
+        postType: uploadedMedia.resourceType,
         location: location.trim(),
-        media: uploadedMedia.media,
-        mediaUrl: uploadedMedia.mediaUrl,
-        mediaType: uploadedMedia.mediaType,
+        media: uploadedMedia,
         privacy: 'public',
       });
 
