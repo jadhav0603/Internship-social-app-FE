@@ -11,6 +11,7 @@ import {settingsStyles} from '../../styles/settingsStyles';
 import {SETTINGS_SECTIONS} from '../../utils/settingsConstants';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {SettingsRouteName} from '../../utils/settingsConstants';
+import {useTheme} from '../../context/ThemeContext';
 
 type SettingsNavProp = NativeStackNavigationProp<SettingsStackParamList>;
 
@@ -21,6 +22,7 @@ type SettingsScreenProps = {
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({onSignOut}) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<SettingsNavProp>();
+  const {isDarkMode, toggleTheme} = useTheme();
   const [signingOut, setSigningOut] = React.useState(false);
   const [showLogoutModal, setShowLogoutModal] = React.useState(false);
   const navigateTo = (routeName: SettingsRouteName) => navigation.navigate(routeName);
@@ -62,6 +64,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({onSignOut}) => {
           title="Settings"
           subtitle="Manage your account and app preferences"
           showBackButton
+          titleInline
           onBackPress={navigation.goBack}
         />
       </View>
@@ -73,14 +76,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({onSignOut}) => {
           <SettingsSection key={section.id} title={section.title}>
             {section.options.map((option, index) => {
               const routeName = option.routeName;
+              const isThemeModeToggle = option.id === 'theme-mode';
 
               return (
                 <SettingsOption
                   key={option.id}
                   option={option}
                   showDivider={index < section.options.length - 1}
-                  toggleValue={option.type === 'toggle' ? false : undefined}
-                  onToggle={undefined}
+                  toggleValue={option.type === 'toggle' ? (isThemeModeToggle ? isDarkMode : false) : undefined}
+                  onToggle={option.type === 'toggle' && isThemeModeToggle ? toggleTheme : undefined}
                   onPress={
                     option.type === 'link' && routeName
                       ? () => navigateTo(routeName)

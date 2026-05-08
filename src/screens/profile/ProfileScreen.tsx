@@ -264,6 +264,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               <SignOutIcon />
             )}
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            onPress={() => navigation.navigate('Settings')}>
+            <SettingsIcon />
+          </TouchableOpacity>
         </View>
       </View>
 

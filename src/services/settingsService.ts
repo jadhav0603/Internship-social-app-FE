@@ -1,3 +1,7 @@
+import auth from '@react-native-firebase/auth';
+import {NativeModules} from 'react-native';
+import {API_BASE_URL} from '../config/api';
+
 export type ThemeMode = 'dark' | 'light';
 
 export type PrivacySettings = {
@@ -32,50 +36,312 @@ export type SettingsState = {
   timeManagement: TimeManagementSettings;
 };
 
-let settingsState: SettingsState = {
-  displayName: 'Akash',
-  email: 'akash@example.com',
-  bio: 'Building SocialApp one feature at a time.',
-  themeMode: 'dark',
-  privacy: {
-    privateAccount: false,
-    showActivityStatus: true,
-    allowMentions: true,
-    personalizedAds: false,
-  },
-  blockedAccounts: [],
-  timeManagement: {
-    dailyLimitMinutes: 120,
-    reminderEveryMinutes: 30,
-    lockAtLimit: false,
-    bedtimeMode: false,
-    bedtimeStart: '23:00',
-    bedtimeEnd: '07:00',
-  },
+export type AboutProfile = {
+  displayName: string;
+  photoURL: string;
+  accountCreatedAt: string | null;
 };
 
-const delay = (ms = 180) => new Promise<void>(resolve => setTimeout(resolve, ms));
+type BackendResponse<TData> = {
+  success: boolean;
+  message?: string;
+  data?: TData;
+};
 
-const cloneState = (): SettingsState => ({
-  ...settingsState,
-  privacy: {...settingsState.privacy},
-  blockedAccounts: settingsState.blockedAccounts.map(account => ({...account})),
-  timeManagement: {...settingsState.timeManagement},
-});
+type BackendSettingsData = {
+  user?: {
+    id?: string;
+    firebaseUid?: string;
+    displayName?: string;
+    email?: string;
+    photoURL?: string;
+    createdAt?: string;
+    updatedAt?: string;
+  };
+  settings?: {
+    profile?: {
+      bio?: string;
+    };
+    privacy?: {
+      accountVisibility?: 'public' | 'private';
+      showActivityStatus?: boolean;
+      allowMentionsFrom?: 'everyone' | 'followers' | 'no_one';
+      personalizedAds?: boolean;
+    };
+    preferences?: {
+      darkMode?: boolean;
+    };
+    blockedAccounts?: BackendBlockedAccount[];
+    timeManagement?: TimeManagementSettings;
+    createdAt?: string;
+    updatedAt?: string;
+  };
+};
+
+type BackendBlockedAccount = {
+  id?: string;
+  username?: string;
+  blockedAt?: string;
+};
+
+type TimeManagementData = {
+  timeManagement?: TimeManagementSettings;
+  settings?: {
+    timeManagement?: TimeManagementSettings;
+  };
+};
+
+let cachedWorkingApiBaseUrl: string | null = null;
+
+const DEFAULT_PRIVACY: PrivacySettings = {
+  privateAccount: false,
+  showActivityStatus: true,
+  allowMentions: true,
+  personalizedAds: false,
+};
+
+const DEFAULT_TIME_MANAGEMENT: TimeManagementSettings = {
+  dailyLimitMinutes: 120,
+  reminderEveryMinutes: 30,
+  lockAtLimit: false,
+  bedtimeMode: false,
+  bedtimeStart: '23:00',
+  bedtimeEnd: '07:00',
+};
+
+const getAuthToken = async (): Promise<string> => {
+  const token = await auth().currentUser?.getIdToken();
+  if (!token) {
+    throw new Error('User is not authenticated.');
+  }
+  return token;
+};
+
+const toUniqueList = (values: string[]): string[] => Array.from(new Set(values.filter(Boolean)));
+
+const parseHostFromUrl = (url: string): string | null => {
+  const match = url.match(/^[a-zA-Z]+:\/\/([^/:?#]+)/);
+  if (!match?.[1]) {
+    return null;
+  }
+
+  return match[1];
+};
+
+const getMetroHostApiBaseUrl = (): string => {
+  const sourceCodeModule = (NativeModules as {
+    SourceCode?: {
+      scriptURL?: string;
+      getConstants?: () => {scriptURL?: string};
+    };
+  }).SourceCode;
+
+  if (!sourceCodeModule) {
+    return '';
+  }
+
+  const scriptUrl =
+    sourceCodeModule.scriptURL ||
+    (typeof sourceCodeModule.getConstants === 'function'
+      ? sourceCodeModule.getConstants()?.scriptURL
+      : '');
+
+  if (!scriptUrl) {
+    return '';
+  }
+
+  const host = parseHostFromUrl(scriptUrl);
+  if (!host || host === 'localhost' || host === '127.0.0.1') {
+    return '';
+  }
+
+  return `http://${host}:5000/api`;
+};
+
+const buildApiBaseUrlCandidates = (): string[] => {
+  const configured = API_BASE_URL.replace(/\/+$/, '');
+  const metroHost = getMetroHostApiBaseUrl();
+  const candidates = toUniqueList([
+    cachedWorkingApiBaseUrl || '',
+    metroHost,
+    configured,
+    'http://10.0.2.2:5000/api',
+    'http://127.0.0.1:5000/api',
+    'http://localhost:5000/api',
+  ]);
+
+  return candidates;
+};
+
+const callSettingsApi = async <TData = undefined, TBody extends Record<string, unknown> | undefined = undefined>(
+  path: string,
+  method: 'GET' | 'PUT' | 'POST' | 'DELETE',
+  body?: TBody,
+): Promise<BackendResponse<TData>> => {
+  const token = await getAuthToken();
+  const baseUrlCandidates = buildApiBaseUrlCandidates();
+  let response: Response | null = null;
+  let lastNetworkError: unknown = null;
+
+  for (const baseUrl of baseUrlCandidates) {
+    try {
+      response = await fetch(`${baseUrl}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      cachedWorkingApiBaseUrl = baseUrl;
+      break;
+    } catch (networkError: unknown) {
+      lastNetworkError = networkError;
+      if (__DEV__) {
+        const detail = networkError instanceof Error ? networkError.message : String(networkError);
+        console.warn(`[Settings API] network error for ${method} ${baseUrl}${path}: ${detail}`);
+      }
+    }
+  }
+
+  if (!response) {
+    const detail = lastNetworkError instanceof Error ? lastNetworkError.message : 'Network request failed.';
+    if (__DEV__) {
+      console.warn(
+        `[Settings API] could not reach settings service. Tried: ${baseUrlCandidates.join(', ')}. ${detail}`,
+      );
+    }
+    throw new Error('Could not reach settings service. Please check backend connection.');
+  }
+
+  const raw = await response.text();
+  let payload: BackendResponse<TData> | null = null;
+
+  try {
+    payload = JSON.parse(raw) as BackendResponse<TData>;
+  } catch {
+    const snippet = raw.trim().slice(0, 80);
+    if (__DEV__) {
+      console.warn(
+        `[Settings API] non-JSON response for ${method} ${path} (${response.status}):`,
+        snippet || '<empty>',
+      );
+    }
+    throw new Error('Could not reach settings service. Please check backend connection.');
+  }
+
+  if (!response.ok || !payload.success) {
+    throw new Error(payload.message || `Settings request failed (${response.status}).`);
+  }
+
+  return payload;
+};
+
+const expectData = <TData>(payload: BackendResponse<TData>, fallbackMessage: string): TData => {
+  if (payload.data === undefined) {
+    throw new Error(payload.message || fallbackMessage);
+  }
+  return payload.data;
+};
+
+const mapBlockedAccounts = (
+  blockedAccounts?: BackendBlockedAccount[],
+): BlockedAccount[] => {
+  if (!Array.isArray(blockedAccounts)) {
+    return [];
+  }
+
+  return blockedAccounts
+    .filter(account => account?.id && account?.username)
+    .map(account => ({
+      id: account.id as string,
+      username: account.username as string,
+      blockedAt: account.blockedAt || new Date().toISOString(),
+    }));
+};
+
+const normalizeTimeManagement = (timeManagement?: TimeManagementSettings): TimeManagementSettings => {
+  if (!timeManagement) {
+    return {...DEFAULT_TIME_MANAGEMENT};
+  }
+
+  return {
+    dailyLimitMinutes:
+      Number.isFinite(timeManagement.dailyLimitMinutes) && timeManagement.dailyLimitMinutes > 0
+        ? Math.round(timeManagement.dailyLimitMinutes)
+        : DEFAULT_TIME_MANAGEMENT.dailyLimitMinutes,
+    reminderEveryMinutes:
+      Number.isFinite(timeManagement.reminderEveryMinutes) && timeManagement.reminderEveryMinutes > 0
+        ? Math.round(timeManagement.reminderEveryMinutes)
+        : DEFAULT_TIME_MANAGEMENT.reminderEveryMinutes,
+    lockAtLimit: Boolean(timeManagement.lockAtLimit),
+    bedtimeMode: Boolean(timeManagement.bedtimeMode),
+    bedtimeStart: timeManagement.bedtimeStart || DEFAULT_TIME_MANAGEMENT.bedtimeStart,
+    bedtimeEnd: timeManagement.bedtimeEnd || DEFAULT_TIME_MANAGEMENT.bedtimeEnd,
+  };
+};
+
+const mapSettingsState = (data: BackendSettingsData): SettingsState => {
+  const backendPrivacy = data.settings?.privacy;
+
+  return {
+    displayName: data.user?.displayName || '',
+    email: data.user?.email || '',
+    bio: data.settings?.profile?.bio || '',
+    themeMode: data.settings?.preferences?.darkMode ? 'dark' : 'light',
+    privacy: {
+      privateAccount: backendPrivacy?.accountVisibility === 'private',
+      showActivityStatus: backendPrivacy?.showActivityStatus ?? DEFAULT_PRIVACY.showActivityStatus,
+      allowMentions: (backendPrivacy?.allowMentionsFrom || 'everyone') !== 'no_one',
+      personalizedAds: backendPrivacy?.personalizedAds ?? DEFAULT_PRIVACY.personalizedAds,
+    },
+    blockedAccounts: mapBlockedAccounts(data.settings?.blockedAccounts),
+    timeManagement: normalizeTimeManagement(data.settings?.timeManagement),
+  };
+};
+
+const mapAboutProfile = (data: BackendSettingsData): AboutProfile => {
+  const fallbackName = data.user?.email?.split('@')[0] || 'User';
+  const displayName = (data.user?.displayName || fallbackName).trim() || 'User';
+  const photoURL = (data.user?.photoURL || '').trim();
+
+  return {
+    displayName,
+    photoURL,
+    accountCreatedAt: data.user?.createdAt || data.settings?.createdAt || null,
+  };
+};
 
 export const loadSettings = async (): Promise<SettingsState> => {
-  await delay();
-  return cloneState();
+  const payload = await callSettingsApi<BackendSettingsData>('/settings/me', 'GET');
+  const data = expectData(payload, 'Could not load settings.');
+  return mapSettingsState(data);
+};
+
+export const loadAboutProfile = async (): Promise<AboutProfile> => {
+  const payload = await callSettingsApi<BackendSettingsData>('/settings/me', 'GET');
+  const data = expectData(payload, 'Could not load profile information.');
+  return mapAboutProfile(data);
 };
 
 export const saveProfile = async (profile: Pick<SettingsState, 'displayName' | 'email' | 'bio'>): Promise<void> => {
-  await delay();
-  settingsState = {
-    ...settingsState,
-    displayName: profile.displayName.trim(),
-    email: profile.email.trim(),
-    bio: profile.bio.trim(),
-  };
+  const displayName = profile.displayName.trim();
+  const email = profile.email.trim().toLowerCase();
+  const bio = profile.bio.trim();
+
+  if (!displayName) {
+    throw new Error('Display name is required.');
+  }
+
+  if (!email) {
+    throw new Error('Email is required.');
+  }
+
+  await callSettingsApi('/settings/profile', 'PUT', {
+    displayName,
+    email,
+    bio,
+  });
 };
 
 export const changePassword = async (
@@ -83,8 +349,6 @@ export const changePassword = async (
   nextPassword: string,
   confirmPassword: string,
 ): Promise<void> => {
-  await delay();
-
   if (!currentPassword || !nextPassword || !confirmPassword) {
     throw new Error('Please fill all password fields.');
   }
@@ -96,74 +360,82 @@ export const changePassword = async (
   if (nextPassword !== confirmPassword) {
     throw new Error('New password and confirm password do not match.');
   }
+
+  await callSettingsApi('/settings/password', 'PUT', {
+    currentPassword,
+    newPassword: nextPassword,
+    confirmPassword,
+  });
 };
 
 export const savePrivacySettings = async (privacy: PrivacySettings): Promise<void> => {
-  await delay();
-  settingsState = {
-    ...settingsState,
-    privacy: {...privacy},
-  };
+  await callSettingsApi('/settings/privacy', 'PUT', {
+    accountVisibility: privacy.privateAccount ? 'private' : 'public',
+    showActivityStatus: privacy.showActivityStatus,
+    allowMentionsFrom: privacy.allowMentions ? 'everyone' : 'no_one',
+    personalizedAds: privacy.personalizedAds,
+  });
 };
 
 export const saveThemeMode = async (themeMode: ThemeMode): Promise<void> => {
-  await delay(120);
-  settingsState = {
-    ...settingsState,
-    themeMode,
-  };
+  await callSettingsApi('/settings/preferences', 'PUT', {
+    darkMode: themeMode === 'dark',
+  });
 };
 
 export const loadBlockedAccounts = async (): Promise<BlockedAccount[]> => {
-  await delay(120);
-  return settingsState.blockedAccounts.map(account => ({...account}));
+  const payload = await callSettingsApi<BlockedAccount[]>('/settings/blocked', 'GET');
+  const data = expectData(payload, 'Could not load blocked accounts.');
+
+  if (!Array.isArray(data)) {
+    throw new Error('Could not load blocked accounts.');
+  }
+
+  return data
+    .filter(account => account?.id && account?.username)
+    .map(account => ({
+      id: account.id,
+      username: account.username,
+      blockedAt: account.blockedAt || new Date().toISOString(),
+    }));
 };
 
 export const blockAccount = async (username: string): Promise<void> => {
-  await delay(120);
   const cleaned = username.trim().replace(/^@+/, '');
 
   if (!cleaned) {
-    throw new Error('Enter a username to block.');
+    throw new Error('Enter an account name to block.');
   }
 
-  const exists = settingsState.blockedAccounts.some(
-    account => account.username.toLowerCase() === cleaned.toLowerCase(),
-  );
-
-  if (exists) {
-    throw new Error('This account is already blocked.');
+  if (cleaned.length > 80) {
+    throw new Error('Name must be at most 80 characters.');
   }
 
-  settingsState = {
-    ...settingsState,
-    blockedAccounts: [
-      {
-        id: `blocked-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        username: cleaned,
-        blockedAt: new Date().toISOString(),
-      },
-      ...settingsState.blockedAccounts,
-    ],
-  };
+  await callSettingsApi('/settings/blocked', 'POST', {
+    name: cleaned,
+  });
 };
 
 export const unblockAccount = async (accountId: string): Promise<void> => {
-  await delay(120);
-  settingsState = {
-    ...settingsState,
-    blockedAccounts: settingsState.blockedAccounts.filter(account => account.id !== accountId),
-  };
+  if (!accountId.trim()) {
+    throw new Error('Blocked account id is required.');
+  }
+
+  await callSettingsApi(`/settings/blocked/${encodeURIComponent(accountId)}`, 'DELETE');
 };
 
 export const loadTimeManagementSettings = async (): Promise<TimeManagementSettings> => {
-  await delay(120);
-  return {...settingsState.timeManagement};
+  const payload = await callSettingsApi<TimeManagementData>('/settings/time-management', 'GET');
+  const data = expectData(payload, 'Could not load time management settings.');
+
+  if (data.timeManagement) {
+    return normalizeTimeManagement(data.timeManagement);
+  }
+
+  return normalizeTimeManagement(data.settings?.timeManagement);
 };
 
 export const saveTimeManagementSettings = async (timeManagement: TimeManagementSettings): Promise<void> => {
-  await delay(120);
-
   if (!Number.isFinite(timeManagement.dailyLimitMinutes) || timeManagement.dailyLimitMinutes <= 0) {
     throw new Error('Daily limit must be greater than zero.');
   }
@@ -172,12 +444,5 @@ export const saveTimeManagementSettings = async (timeManagement: TimeManagementS
     throw new Error('Reminder interval must be greater than zero.');
   }
 
-  settingsState = {
-    ...settingsState,
-    timeManagement: {
-      ...timeManagement,
-      dailyLimitMinutes: Math.round(timeManagement.dailyLimitMinutes),
-      reminderEveryMinutes: Math.round(timeManagement.reminderEveryMinutes),
-    },
-  };
+  await callSettingsApi('/settings/time-management', 'PUT', timeManagement);
 };

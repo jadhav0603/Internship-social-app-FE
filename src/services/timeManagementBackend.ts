@@ -52,7 +52,22 @@ const callApi = async <TBody extends Record<string, unknown> | undefined>(
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  const payload = (await response.json()) as ApiResponse;
+  const raw = await response.text();
+  let payload: ApiResponse | null = null;
+
+  try {
+    payload = JSON.parse(raw) as ApiResponse;
+  } catch {
+    const snippet = raw.trim().slice(0, 80);
+    if (__DEV__) {
+      console.warn(
+        `[Time API] non-JSON response for ${method} ${path} (${response.status}):`,
+        snippet || '<empty>',
+      );
+    }
+    throw new Error('Could not reach time management service. Please check backend connection.');
+  }
+
   if (!response.ok || !payload.success) {
     throw new Error(payload.message || 'Time management request failed.');
   }

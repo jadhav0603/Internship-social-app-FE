@@ -117,6 +117,21 @@ const OptionIcon: React.FC<{iconKey: SettingsOptionConfig['iconKey']}> = ({iconK
     );
   }
 
+  if (iconKey === 'info') {
+    return (
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Circle cx={12} cy={12} r={8} stroke={Colors.text.primary} strokeWidth={1.8} />
+        <Path
+          d="M12 11v5"
+          stroke={Colors.text.primary}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+        />
+        <Circle cx={12} cy={8} r={1} fill={Colors.text.primary} />
+      </Svg>
+    );
+  }
+
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
       <Circle cx={12} cy={12} r={3} stroke={Colors.text.primary} strokeWidth={1.8} />

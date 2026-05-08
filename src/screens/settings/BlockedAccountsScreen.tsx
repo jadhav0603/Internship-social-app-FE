@@ -27,7 +27,7 @@ const formatBlockedDate = (isoDate: string): string => {
 
 export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
-  const [usernameInput, setUsernameInput] = useState('');
+  const [accountNameInput, setAccountNameInput] = useState('');
   const [blockedAccounts, setBlockedAccounts] = useState<BlockedAccount[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -61,10 +61,10 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
     setError('');
 
     try {
-      await blockAccount(usernameInput);
+      await blockAccount(accountNameInput);
       const accounts = await loadBlockedAccounts();
       setBlockedAccounts(accounts);
-      setUsernameInput('');
+      setAccountNameInput('');
       setStatus('Account blocked.');
     } catch (blockError: unknown) {
       const message = blockError instanceof Error ? blockError.message : 'Could not block account.';
@@ -83,7 +83,7 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
       await unblockAccount(account.id);
       const accounts = await loadBlockedAccounts();
       setBlockedAccounts(accounts);
-      setStatus(`Unblocked @${account.username}.`);
+      setStatus(`Unblocked ${account.username}.`);
     } catch {
       setError('Could not unblock account.');
     } finally {
@@ -107,13 +107,13 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={settingsStyles.formWrap}>
         <View>
-          <Text style={settingsStyles.inputLabel}>Block Account</Text>
+          <Text style={settingsStyles.inputLabel}>Block Account Name</Text>
           <TextInput
-            value={usernameInput}
-            onChangeText={setUsernameInput}
+            value={accountNameInput}
+            onChangeText={setAccountNameInput}
             style={settingsStyles.textInput}
-            autoCapitalize="none"
-            placeholder="@username"
+            autoCapitalize="words"
+            placeholder="Enter account name"
             placeholderTextColor="rgba(255,255,255,0.35)"
           />
         </View>
@@ -142,7 +142,7 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
                 <View key={account.id}>
                   <View style={settingsStyles.optionRow}>
                     <View style={settingsStyles.optionContent}>
-                      <Text style={settingsStyles.optionTitle}>@{account.username}</Text>
+                      <Text style={settingsStyles.optionTitle}>{account.username}</Text>
                       <Text style={settingsStyles.optionSubtitle}>
                         Blocked on {formatBlockedDate(account.blockedAt)}
                       </Text>

@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import auth from '@react-native-firebase/auth';
 import {loadSettings, saveThemeMode, ThemeMode} from '../services/settingsService';
 
 type ThemeContextValue = {
@@ -28,20 +29,31 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
     let mounted = true;
 
     const hydrateTheme = async () => {
+      if (!auth().currentUser) {
+        if (mounted) {
+          setThemeModeState('dark');
+        }
+        return;
+      }
+
       try {
         const settings = await loadSettings();
         if (mounted) {
           setThemeModeState(settings.themeMode);
         }
       } catch {
-        // Keep app usable even if a local settings read fails.
+        // Keep app usable even if a settings read fails.
       }
     };
 
     void hydrateTheme();
+    const unsubscribe = auth().onAuthStateChanged(() => {
+      void hydrateTheme();
+    });
 
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, []);
 

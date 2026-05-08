@@ -153,6 +153,12 @@ export const settingsStyles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 44,
   },
+  headerLeftGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
   backButton: {
     width: 34,
     height: 34,
@@ -168,6 +174,12 @@ export const settingsStyles = StyleSheet.create({
     height: 34,
   },
   headerTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xxl,
+    fontWeight: Fonts.weight.bold,
+    letterSpacing: 0.3,
+  },
+  headerTitleInline: {
     color: Colors.text.primary,
     fontSize: Fonts.size.xxl,
     fontWeight: Fonts.weight.bold,

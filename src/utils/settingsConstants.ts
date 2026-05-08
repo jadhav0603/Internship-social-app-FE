@@ -4,7 +4,8 @@ export type SettingsRouteName =
   | 'PrivacySettings'
   | 'SavedPosts'
   | 'BlockedAccounts'
-  | 'TimeManagement';
+  | 'TimeManagement'
+  | 'About';
 
 export type SettingsOptionType = 'link' | 'toggle';
 
@@ -14,7 +15,7 @@ export type SettingsOptionConfig = {
   subtitle: string;
   type: SettingsOptionType;
   routeName?: SettingsRouteName;
-  iconKey: 'user' | 'lock' | 'theme' | 'shield' | 'bookmark' | 'clock' | 'blocked';
+  iconKey: 'user' | 'lock' | 'theme' | 'shield' | 'bookmark' | 'clock' | 'blocked' | 'info';
 };
 
 export type SettingsSectionConfig = {
@@ -94,6 +95,20 @@ export const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
         type: 'link',
         routeName: 'BlockedAccounts',
         iconKey: 'blocked',
+      },
+    ],
+  },
+  {
+    id: 'about',
+    title: 'About',
+    options: [
+      {
+        id: 'about-app',
+        title: 'About Your Profile',
+        subtitle: 'See your profile name, photo, and date joined',
+        type: 'link',
+        routeName: 'About',
+        iconKey: 'info',
       },
     ],
   },

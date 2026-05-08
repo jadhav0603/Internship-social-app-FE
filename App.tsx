@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, StatusBar, AppState, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, AppState, StatusBar, AppState, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
@@ -70,7 +70,7 @@ const App = () => {
   useEffect(() => {
     configureGoogleSignIn();
 
-    const unsubscribe = getAuth().onAuthStateChanged(nextUser => {
+    const unsubscribe = auth().onAuthStateChanged(nextUser => {
       const applyAuthState = async () => {
         const nextUid = nextUser?.uid ?? null;
         if (lastUsageScopeUidRef.current !== nextUid) {
@@ -367,7 +367,7 @@ const App = () => {
   };
 
   const handleSignOut = async () => {
-    const currentUser = getAuth().currentUser;
+    const currentUser = auth().currentUser;
 
     // Capture any in-flight active usage before auth state changes.
     await flushActiveSessionToBackend(false);
