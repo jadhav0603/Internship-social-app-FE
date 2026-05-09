@@ -51,6 +51,7 @@ const Search = ({
   onPressTag,
 }: SearchProps) => {
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const [showResultsOnly, setShowResultsOnly] = useState(false);
   const {
     activeTab,
     canSearch,
@@ -95,14 +96,14 @@ const Search = ({
 
     const items: SearchListItem[] = [];
 
-    if (suggestions.length > 0) {
+    if (!showResultsOnly && suggestions.length > 0) {
       items.push({id: 'suggestions', type: 'suggestions'});
     }
 
     items.push({id: 'content', type: 'content'});
 
     return items;
-  }, [canSearch, hasInputQuery, suggestions.length]);
+  }, [canSearch, hasInputQuery, showResultsOnly, suggestions.length]);
 
   useEffect(() => {
     console.log('[search][frontend] Search screen render snapshot.', {
@@ -159,6 +160,24 @@ const Search = ({
     },
     [scrollY],
   );
+
+  const handleQueryChangeWithSuggestions = useCallback(
+    (value: string) => {
+      setShowResultsOnly(false);
+      handleQueryChange(value);
+    },
+    [handleQueryChange],
+  );
+
+  const handleClearWithSuggestions = useCallback(() => {
+    setShowResultsOnly(false);
+    handleClear();
+  }, [handleClear]);
+
+  const handleSearchWithResultsOnly = useCallback(() => {
+    setShowResultsOnly(true);
+    handleSearch();
+  }, [handleSearch]);
 
   const persistAndNavigate = useCallback(
     (recentValue: string, action: () => void) => {
@@ -320,12 +339,12 @@ const Search = ({
         />
         <Animated.View style={{transform: [{translateY: headerTranslateY}]}}>
           <SearchHeader
-            onChangeQuery={handleQueryChange}
-            onClearQuery={handleClear}
+            onChangeQuery={handleQueryChangeWithSuggestions}
+            onClearQuery={handleClearWithSuggestions}
             onFocus={() => setIsInputFocused(true)}
             onGoBack={onGoBack}
             onBlur={() => setIsInputFocused(false)}
-            onSearch={handleSearch}
+            onSearch={handleSearchWithResultsOnly}
             isInputFocused={isInputFocused}
             query={query}
           />
