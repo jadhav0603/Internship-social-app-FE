@@ -1,0 +1,254 @@
+import {useNavigation} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
+import React, {useCallback} from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  type ViewToken,
+} from 'react-native';
+import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import Svg, {Path} from 'react-native-svg';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {useFeedStore} from '../../store/feedStore';
+import {Colors, Fonts, spacing} from '../../theme';
+import {type Post} from '../../types';
+import {PostCard} from './PostCard';
+
+type PostFeedListProps = {
+  emptyText: string;
+  emptyTitle: string;
+  loading: boolean;
+  loadingText: string;
+  loadingMore: boolean;
+  message: string | null;
+  onBookmark: (id: string) => void;
+  onLike: (id: string) => void;
+  onLoadMore: () => void;
+  onRefresh: () => void;
+  posts: Post[];
+  refreshing: boolean;
+  title: string;
+};
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const BackIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 18l-6-6 6-6"
+      stroke={Colors.text.primary}
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const PostFeedList: React.FC<PostFeedListProps> = ({
+  emptyText,
+  emptyTitle,
+  loading,
+  loadingText,
+  loadingMore,
+  message,
+  onBookmark,
+  onLike,
+  onLoadMore,
+  onRefresh,
+  posts,
+  refreshing,
+  title,
+}) => {
+  const navigation = useNavigation<NavigationProp>();
+  const insets = useSafeAreaInsets();
+  const scrollY = useSharedValue(0);
+  const {setActivePostUrl} = useFeedStore();
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: event => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const onViewableItemsChanged = useCallback(
+    ({viewableItems}: {viewableItems: ViewToken[]}) => {
+      if (!viewableItems.length) {
+        return;
+      }
+
+      const activeItem =
+        viewableItems.find(item => item.isViewable)?.item || viewableItems[0]?.item;
+      const activePost = activeItem as Post | undefined;
+
+      setActivePostUrl(activePost?.imageUrl || null);
+    },
+    [setActivePostUrl],
+  );
+
+  if (loading && posts.length === 0) {
+    return (
+      <View style={styles.root}>
+        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+        <View style={[styles.header, {paddingTop: insets.top}]}>
+          <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
+            <BackIcon />
+          </Pressable>
+          <Text style={styles.title}>{title}</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={Colors.accent.purple} size="large" />
+          <Text style={styles.loadingText}>{loadingText}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+
+      <View style={[styles.header, {paddingTop: insets.top}]}>
+        <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
+          <BackIcon />
+        </Pressable>
+        <Text style={styles.title}>{title}</Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
+      {message && posts.length === 0 ? (
+        <View style={styles.emptyWrap}>
+          <Text style={styles.emptyTitle}>{emptyTitle}</Text>
+          <Text style={styles.emptyText}>{message}</Text>
+        </View>
+      ) : (
+        <Animated.FlatList
+          data={posts}
+          keyExtractor={item => item.id}
+          renderItem={({item}) => (
+            <PostCard
+              post={item}
+              scrollY={scrollY}
+              onLike={onLike}
+              onBookmark={onBookmark}
+            />
+          )}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
+          onEndReached={onLoadMore}
+          onEndReachedThreshold={0.5}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={viewabilityConfig}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={Colors.accent.purple}
+              colors={[Colors.accent.purple, Colors.accent.pink]}
+              progressBackgroundColor="rgba(18,18,26,0.95)"
+            />
+          }
+          contentContainerStyle={{
+            paddingTop: insets.top + 76,
+            paddingBottom: insets.bottom + spacing.xl,
+          }}
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <Text style={styles.emptyTitle}>{emptyTitle}</Text>
+              <Text style={styles.emptyText}>{emptyText}</Text>
+            </View>
+          }
+          ListFooterComponent={
+            loadingMore ? (
+              <View style={styles.footer}>
+                <ActivityIndicator color={Colors.accent.purple} size="small" />
+              </View>
+            ) : (
+              <View style={styles.footerSpacer} />
+            )
+          }
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+    </View>
+  );
+};
+
+const viewabilityConfig = {
+  itemVisiblePercentThreshold: 50,
+};
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: Colors.bg.primary,
+  },
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    height: 76,
+    paddingHorizontal: spacing.base,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  title: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xxl,
+    fontWeight: Fonts.weight.bold,
+  },
+  headerSpacer: {
+    width: 44,
+    height: 44,
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  loadingText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+  },
+  emptyWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  emptyTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xxl,
+    fontWeight: Fonts.weight.bold,
+    marginBottom: spacing.sm,
+  },
+  emptyText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  footer: {
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+  },
+  footerSpacer: {
+    height: spacing.lg,
+  },
+});

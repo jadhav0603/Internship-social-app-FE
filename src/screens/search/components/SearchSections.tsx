@@ -56,27 +56,31 @@ const AvatarBadge = memo(
 
 const AccountCard = memo(
   ({
+    accountId,
     bio,
     followers,
     handle,
     highlightQuery,
     name,
+    onPress,
     posts,
     tint,
     avatarUri,
     verified,
   }: {
+    accountId: string;
     avatarUri?: string;
     bio: string;
     followers: string;
     handle: string;
     highlightQuery: string;
     name: string;
+    onPress?: (accountId: string) => void;
     posts: string;
     tint: string;
     verified?: boolean;
   }) => (
-    <View style={styles.accountCard}>
+    <Pressable style={styles.accountCard} onPress={onPress ? () => onPress(accountId) : undefined}>
       <AvatarBadge avatarUri={avatarUri} label={name} tint={tint} />
       <View style={styles.accountBody}>
         <View style={styles.accountHeader}>
@@ -110,7 +114,7 @@ const AccountCard = memo(
           text={bio}
         />
       </View>
-    </View>
+    </Pressable>
   ),
 );
 
@@ -118,21 +122,24 @@ const PostsGrid = memo(
   ({
     compact,
     highlightQuery,
+    onPressPost,
     posts,
   }: {
     compact?: boolean;
     highlightQuery: string;
+    onPressPost?: (postId: string) => void;
     posts: SearchResultsByType['posts'];
   }) => (
     <View style={styles.grid}>
       {posts.map(post => (
-        <View
+        <Pressable
           key={post.id}
           style={[
             styles.postTile,
             compact ? styles.postTileCompact : null,
             {backgroundColor: post.tint},
-          ]}>
+          ]}
+          onPress={onPressPost ? () => onPressPost(post.id) : undefined}>
           {post.imageUri ? (
             <SearchFadeImage
               style={styles.postImage}
@@ -148,7 +155,7 @@ const PostsGrid = memo(
             style={styles.postLabel}
             text={post.title}
           />
-        </View>
+        </Pressable>
       ))}
     </View>
   ),
@@ -285,9 +292,17 @@ export const SearchSuggestionsContent = memo(SearchSuggestionsContentComponent);
 const ForYouResults = memo(
   ({
     highlightQuery,
+    onPressAccount,
+    onPressPlace,
+    onPressPost,
+    onPressTag,
     results,
   }: {
     highlightQuery: string;
+    onPressAccount: (accountId: string) => void;
+    onPressPlace: (placeId: string) => void;
+    onPressPost: (postId: string) => void;
+    onPressTag: (tagId: string) => void;
     results: SearchResultsByType;
   }) => {
     console.log('[search][frontend] Rendering ForYou results.', {
@@ -322,6 +337,7 @@ const ForYouResults = memo(
             <SectionTitle title="#Accounts" />
             {results.accounts.map(account => (
               <AccountCard
+                accountId={account.id}
                 key={account.id}
                 avatarUri={account.avatarUri}
                 bio={account.bio}
@@ -329,6 +345,7 @@ const ForYouResults = memo(
                 handle={account.handle}
                 highlightQuery={highlightQuery}
                 name={account.name}
+                onPress={onPressAccount}
                 posts={account.posts}
                 tint={account.accent}
                 verified={account.verified}
@@ -340,7 +357,12 @@ const ForYouResults = memo(
         {results.posts.length > 0 ? (
           <View style={styles.card}>
             <SectionTitle title="#Posts" />
-            <PostsGrid compact highlightQuery={highlightQuery} posts={results.posts} />
+            <PostsGrid
+              compact
+              highlightQuery={highlightQuery}
+              onPressPost={onPressPost}
+              posts={results.posts}
+            />
           </View>
         ) : null}
 
@@ -349,7 +371,10 @@ const ForYouResults = memo(
             <SectionTitle title="#Tags" />
             <View style={styles.tagWrap}>
               {results.tags.map(tag => (
-                <View key={tag.id} style={styles.tagPill}>
+                <Pressable
+                  key={tag.id}
+                  style={styles.tagPill}
+                  onPress={() => onPressTag(tag.id)}>
                   <HighlightedText
                     highlightStyle={styles.highlightText}
                     query={highlightQuery}
@@ -357,7 +382,7 @@ const ForYouResults = memo(
                     text={tag.tag}
                   />
                   <Text style={styles.tagMeta}>{tag.posts}</Text>
-                </View>
+                </Pressable>
               ))}
             </View>
           </View>
@@ -367,7 +392,10 @@ const ForYouResults = memo(
           <View style={styles.card}>
             <SectionTitle title="#Places" />
             {results.places.map(place => (
-              <View key={place.id} style={styles.placeRow}>
+              <Pressable
+                key={place.id}
+                style={styles.placeRow}
+                onPress={() => onPressPlace(place.id)}>
                 <View style={styles.placeThumbWrap}>
                   {place.thumbnailUri ? (
                     <SearchFadeImage
@@ -400,7 +428,7 @@ const ForYouResults = memo(
                     text={place.vibe}
                   />
                 </View>
-              </View>
+              </Pressable>
             ))}
           </View>
         ) : null}
@@ -412,9 +440,11 @@ const ForYouResults = memo(
 const AccountsResults = memo(
   ({
     highlightQuery,
+    onPressAccount,
     results,
   }: {
     highlightQuery: string;
+    onPressAccount: (accountId: string) => void;
     results: SearchResultsByType;
   }) => {
     console.log('[search][frontend] Rendering account results.', {
@@ -430,6 +460,7 @@ const AccountsResults = memo(
             <SectionTitle title="Accounts" />
             {results.accounts.map(account => (
               <AccountCard
+                accountId={account.id}
                 key={account.id}
                 avatarUri={account.avatarUri}
                 bio={account.bio}
@@ -437,6 +468,7 @@ const AccountsResults = memo(
                 handle={account.handle}
                 highlightQuery={highlightQuery}
                 name={account.name}
+                onPress={onPressAccount}
                 posts={account.posts}
                 tint={account.accent}
                 verified={account.verified}
@@ -457,9 +489,11 @@ const AccountsResults = memo(
 const PostsResults = memo(
   ({
     highlightQuery,
+    onPressPost,
     results,
   }: {
     highlightQuery: string;
+    onPressPost: (postId: string) => void;
     results: SearchResultsByType;
   }) => {
     console.log('[search][frontend] Rendering post results.', {
@@ -473,7 +507,11 @@ const PostsResults = memo(
         {results.posts.length > 0 ? (
           <View style={styles.card}>
             <SectionTitle title="Posts" />
-            <PostsGrid highlightQuery={highlightQuery} posts={results.posts} />
+            <PostsGrid
+              highlightQuery={highlightQuery}
+              onPressPost={onPressPost}
+              posts={results.posts}
+            />
           </View>
         ) : (
           <EmptyStateCard
@@ -489,9 +527,11 @@ const PostsResults = memo(
 const PlacesResults = memo(
   ({
     highlightQuery,
+    onPressPlace,
     results,
   }: {
     highlightQuery: string;
+    onPressPlace: (placeId: string) => void;
     results: SearchResultsByType;
   }) => {
     console.log('[search][frontend] Rendering place results.', {
@@ -506,7 +546,10 @@ const PlacesResults = memo(
           <View style={styles.card}>
             <SectionTitle title="Places" />
             {results.places.map(place => (
-              <View key={place.id} style={styles.placeRow}>
+              <Pressable
+                key={place.id}
+                style={styles.placeRow}
+                onPress={() => onPressPlace(place.id)}>
                 <View style={styles.placeThumbWrap}>
                   {place.thumbnailUri ? (
                     <SearchFadeImage
@@ -539,7 +582,7 @@ const PlacesResults = memo(
                     text={place.vibe}
                   />
                 </View>
-              </View>
+              </Pressable>
             ))}
           </View>
         ) : (
@@ -556,9 +599,11 @@ const PlacesResults = memo(
 const TagsResults = memo(
   ({
     highlightQuery,
+    onPressTag,
     results,
   }: {
     highlightQuery: string;
+    onPressTag: (tagId: string) => void;
     results: SearchResultsByType;
   }) => {
     console.log('[search][frontend] Rendering tag results.', {
@@ -573,7 +618,10 @@ const TagsResults = memo(
           <View style={styles.card}>
             <SectionTitle title="Tags" />
             {results.tags.map(tag => (
-              <View key={tag.id} style={styles.tagCard}>
+              <Pressable
+                key={tag.id}
+                style={styles.tagCard}
+                onPress={() => onPressTag(tag.id)}>
                 <View>
                   <HighlightedText
                     highlightStyle={styles.highlightText}
@@ -584,7 +632,7 @@ const TagsResults = memo(
                   <Text style={styles.tagMeta}>{tag.posts}</Text>
                 </View>
                 <Text style={styles.tagPulse}>{tag.pulse}</Text>
-              </View>
+              </Pressable>
             ))}
           </View>
         ) : (
@@ -602,6 +650,10 @@ const SearchResultsContentComponent = ({
   activeTab,
   canSearch,
   error,
+  onPressAccount,
+  onPressPlace,
+  onPressPost,
+  onPressTag,
   onRetry,
   query,
   results,
@@ -609,6 +661,10 @@ const SearchResultsContentComponent = ({
   activeTab: SearchTabKey;
   canSearch: boolean;
   error: string | null;
+  onPressAccount: (account: SearchResultsByType['accounts'][number]) => void;
+  onPressPlace: (place: SearchResultsByType['places'][number]) => void;
+  onPressPost: (post: SearchResultsByType['posts'][number]) => void;
+  onPressTag: (tag: SearchResultsByType['tags'][number]) => void;
   onRetry: () => void;
   query: string;
   results: SearchResultsByType;
@@ -645,20 +701,76 @@ const SearchResultsContentComponent = ({
     );
   }
 
+  const handlePressAccount = (accountId: string) => {
+    const account = results.accounts.find(item => item.id === accountId);
+
+    if (account) {
+      onPressAccount(account);
+    }
+  };
+
+  const handlePressPost = (postId: string) => {
+    const post = results.posts.find(item => item.id === postId);
+
+    if (post) {
+      onPressPost(post);
+    }
+  };
+
+  const handlePressPlace = (placeId: string) => {
+    const place = results.places.find(item => item.id === placeId);
+
+    if (place) {
+      onPressPlace(place);
+    }
+  };
+
+  const handlePressTag = (tagId: string) => {
+    const tag = results.tags.find(item => item.id === tagId);
+
+    if (tag) {
+      onPressTag(tag);
+    }
+  };
+
   if (activeTab === 'Accounts') {
-    return <AccountsResults highlightQuery={query} results={results} />;
+    return (
+      <AccountsResults
+        highlightQuery={query}
+        onPressAccount={handlePressAccount}
+        results={results}
+      />
+    );
   }
 
   if (activeTab === 'Posts') {
-    return <PostsResults highlightQuery={query} results={results} />;
+    return (
+      <PostsResults
+        highlightQuery={query}
+        onPressPost={handlePressPost}
+        results={results}
+      />
+    );
   }
 
   if (activeTab === 'Places') {
-    return <PlacesResults highlightQuery={query} results={results} />;
+    return (
+      <PlacesResults
+        highlightQuery={query}
+        onPressPlace={handlePressPlace}
+        results={results}
+      />
+    );
   }
 
   if (activeTab === 'Tags') {
-    return <TagsResults highlightQuery={query} results={results} />;
+    return (
+      <TagsResults
+        highlightQuery={query}
+        onPressTag={handlePressTag}
+        results={results}
+      />
+    );
   }
 
   if (getResultCountForTab(results, activeTab) === 0) {
@@ -672,7 +784,16 @@ const SearchResultsContentComponent = ({
     );
   }
 
-  return <ForYouResults highlightQuery={query} results={results} />;
+  return (
+    <ForYouResults
+      highlightQuery={query}
+      onPressAccount={handlePressAccount}
+      onPressPlace={handlePressPlace}
+      onPressPost={handlePressPost}
+      onPressTag={handlePressTag}
+      results={results}
+    />
+  );
 };
 
 export const SearchResultsContent = memo(SearchResultsContentComponent);

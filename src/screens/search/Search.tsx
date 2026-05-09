@@ -23,12 +23,17 @@ import {
 import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
+import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
 
 import styles from './search.style';
 
 type SearchProps = {
   onGoBack: () => void;
   onOpenRecentSearches: (recentSearches: RecentSearchItem[]) => void;
+  onPressAccount: (account: AccountResult) => void;
+  onPressPlace: (place: PlaceResult) => void;
+  onPressPost: (post: PostResult) => void;
+  onPressTag: (tag: TagResult) => void;
 };
 
 type SearchListItem = {
@@ -36,7 +41,14 @@ type SearchListItem = {
   type: 'content' | 'default' | 'suggestions';
 };
 
-const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
+const Search = ({
+  onGoBack,
+  onOpenRecentSearches,
+  onPressAccount,
+  onPressPlace,
+  onPressPost,
+  onPressTag,
+}: SearchProps) => {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const {
     activeTab,
@@ -210,6 +222,10 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
             activeTab={activeTab}
             canSearch={canSearch}
             error={error}
+            onPressAccount={onPressAccount}
+            onPressPlace={onPressPlace}
+            onPressPost={onPressPost}
+            onPressTag={onPressTag}
             onRetry={handleRetry}
             query={query}
             results={results}
@@ -244,6 +260,10 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
       results,
       suggestions,
       trendingSearches,
+      onPressAccount,
+      onPressPlace,
+      onPressPost,
+      onPressTag,
     ],
   );
 
