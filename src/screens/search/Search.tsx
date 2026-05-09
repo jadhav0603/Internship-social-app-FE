@@ -184,6 +184,8 @@ const Search = ({
       const fallbackValue = normalizeSearchQuery(query);
       const nextRecentValue = normalizeSearchQuery(recentValue) || fallbackValue;
 
+      setShowResultsOnly(true);
+
       if (nextRecentValue) {
         void handlePersistRecentSearch(nextRecentValue);
       }
