@@ -195,7 +195,7 @@ const Search = ({
 
   const handlePressAccountResult = useCallback(
     (account: AccountResult) => {
-      persistAndNavigate(account.handle || account.name, () => onPressAccount(account));
+      persistAndNavigate(account.name, () => onPressAccount(account));
     },
     [onPressAccount, persistAndNavigate],
   );

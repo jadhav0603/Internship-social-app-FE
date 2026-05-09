@@ -132,11 +132,6 @@ const formatCountLabel = (
 const resolveId = (source: Record<string, unknown>, prefix: string, index: number) =>
   getString(source, ['id', '_id', 'uid', 'slug']) || `${prefix}-${index}`;
 
-const ensureHandle = (value: string, fallback: string) => {
-  const nextValue = value || fallback.replace(/\s+/g, '').toLowerCase();
-  return nextValue.startsWith('@') ? nextValue : `@${nextValue}`;
-};
-
 const ensureTag = (value: string, fallback: string) => {
   const nextValue = value || fallback.replace(/\s+/g, '').toLowerCase();
   return nextValue.startsWith('#') ? nextValue : `#${nextValue}`;
@@ -154,7 +149,7 @@ const getAccountResult = (item: unknown, index: number): AccountResult | null =>
   return {
     id: resolveId(source, 'account', index),
     name,
-    handle: ensureHandle(handleValue, name),
+    handle: handleValue ? (handleValue.startsWith('@') ? handleValue : `@${handleValue}`) : undefined,
     followers: formatCountLabel(
       source,
       ['followersLabel'],

@@ -7,7 +7,7 @@ type SearchNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const buildProfileParams = (account: AccountResult) => ({
   source: 'search' as const,
   userId: account.id,
-  username: account.handle.replace(/^@/, ''),
+  username: account.handle?.replace(/^@/, '') || account.name,
 });
 
 const buildPostParams = (post: PostResult) => ({

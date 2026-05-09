@@ -72,7 +72,7 @@ const AccountCard = memo(
     avatarUri?: string;
     bio: string;
     followers: string;
-    handle: string;
+    handle?: string;
     highlightQuery: string;
     name: string;
     onPress?: (accountId: string) => void;
@@ -94,12 +94,14 @@ const AccountCard = memo(
               />
               {verified ? <View style={styles.verifiedDot} /> : null}
             </View>
-            <HighlightedText
-              highlightStyle={styles.highlightText}
-              query={highlightQuery}
-              style={styles.accountHandle}
-              text={handle}
-            />
+            {handle ? (
+              <HighlightedText
+                highlightStyle={styles.highlightText}
+                query={highlightQuery}
+                style={styles.accountHandle}
+                text={handle}
+              />
+            ) : null}
           </View>
           <View style={styles.accountMetaPill}>
             <Text style={styles.accountMeta}>{followers}</Text>

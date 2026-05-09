@@ -4,7 +4,7 @@ export type SearchApiType = '' | 'users' | 'posts' | 'places' | 'tags';
 export type AccountResult = {
   id: string;
   name: string;
-  handle: string;
+  handle?: string;
   followers: string;
   posts: string;
   bio: string;
