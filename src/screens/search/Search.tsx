@@ -24,6 +24,7 @@ import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
 import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
+import {normalizeSearchQuery} from './search.utils';
 
 import styles from './search.style';
 
@@ -56,6 +57,7 @@ const Search = ({
     error,
     handleClear,
     handleLoadMore,
+    handlePersistRecentSearch,
     handleQueryChange,
     handleRefresh,
     handleRemoveRecentSearch,
@@ -158,6 +160,48 @@ const Search = ({
     [scrollY],
   );
 
+  const persistAndNavigate = useCallback(
+    (recentValue: string, action: () => void) => {
+      const fallbackValue = normalizeSearchQuery(query);
+      const nextRecentValue = normalizeSearchQuery(recentValue) || fallbackValue;
+
+      if (nextRecentValue) {
+        void handlePersistRecentSearch(nextRecentValue);
+      }
+
+      action();
+    },
+    [handlePersistRecentSearch, query],
+  );
+
+  const handlePressAccountResult = useCallback(
+    (account: AccountResult) => {
+      persistAndNavigate(account.handle || account.name, () => onPressAccount(account));
+    },
+    [onPressAccount, persistAndNavigate],
+  );
+
+  const handlePressPlaceResult = useCallback(
+    (place: PlaceResult) => {
+      persistAndNavigate(place.name, () => onPressPlace(place));
+    },
+    [onPressPlace, persistAndNavigate],
+  );
+
+  const handlePressPostResult = useCallback(
+    (post: PostResult) => {
+      persistAndNavigate(query || post.title, () => onPressPost(post));
+    },
+    [onPressPost, persistAndNavigate, query],
+  );
+
+  const handlePressTagResult = useCallback(
+    (tag: TagResult) => {
+      persistAndNavigate(tag.tag, () => onPressTag(tag));
+    },
+    [onPressTag, persistAndNavigate],
+  );
+
   const renderFooter = useCallback(() => {
     if (!canSearch) {
       return null;
@@ -222,10 +266,10 @@ const Search = ({
             activeTab={activeTab}
             canSearch={canSearch}
             error={error}
-            onPressAccount={onPressAccount}
-            onPressPlace={onPressPlace}
-            onPressPost={onPressPost}
-            onPressTag={onPressTag}
+            onPressAccount={handlePressAccountResult}
+            onPressPlace={handlePressPlaceResult}
+            onPressPost={handlePressPostResult}
+            onPressTag={handlePressTagResult}
             onRetry={handleRetry}
             query={query}
             results={results}
@@ -260,10 +304,10 @@ const Search = ({
       results,
       suggestions,
       trendingSearches,
-      onPressAccount,
-      onPressPlace,
-      onPressPost,
-      onPressTag,
+      handlePressAccountResult,
+      handlePressPlaceResult,
+      handlePressPostResult,
+      handlePressTagResult,
     ],
   );
 
