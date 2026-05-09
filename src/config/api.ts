@@ -1,35 +1,11 @@
-import { NativeModules } from 'react-native';
+import { Platform } from 'react-native';
+import { BACKEND_BASE_URL } from '@env';
 
-const API_PORT = '5000';
-const FALLBACK_LAN_HOST = '192.168.1.86';
+const fallbackServerBaseUrl =
+  Platform.OS === 'android' ? 'http://10.0.2.2:5000' : 'http://localhost:5000';
 
-const getMetroHost = () => {
-  const scriptURL = NativeModules.SourceCode?.scriptURL;
-  const host = scriptURL?.match(/\/\/([^/:]+)(?::\d+)?\//)?.[1];
+const normalizedEnvBaseUrl = BACKEND_BASE_URL?.trim().replace(/\/+$/, '');
 
-  if (!host) {
-    return null;
-  }
-
-  return host;
-};
-
-const getApiHost = () => {
-  const metroHost = getMetroHost();
-
-  if (metroHost) {
-    return metroHost;
-  }
-
-  return FALLBACK_LAN_HOST;
-};
-
-export const API_BASE_URL = `http://${getApiHost()}:${API_PORT}/api`;
-
-export const REELS_API_BASE_URLS = Array.from(
-  new Set([
-    `http://localhost:${API_PORT}/api`,
-    API_BASE_URL,
-    `http://${FALLBACK_LAN_HOST}:${API_PORT}/api`,
-  ]),
-);
+export const SERVER_BASE_URL = normalizedEnvBaseUrl || fallbackServerBaseUrl;
+export const API_BASE_URL = `${SERVER_BASE_URL}/api`;
+export const SOCKET_BASE_URL = SERVER_BASE_URL;

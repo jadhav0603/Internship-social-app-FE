@@ -8,6 +8,7 @@ import { Colors }  from '../../theme/colors';
 import { Fonts }   from '../../theme/fonts';
 import { Glass }   from '../../theme/glass';
 import { HEADER }  from '../../global/constants';
+import { useChatStore } from '../../store/chatStore';
 
 const HeartOutlineIcon = () => (
   <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
@@ -41,31 +42,45 @@ const SendIcon = () => (
 );
 
 type FeedHeaderProps = {
-  onHeartPress?: () => void;
+  onSendPress?: () => void;
 };
 
-export const FeedHeader: React.FC<FeedHeaderProps> = ({onHeartPress}) => (
-  <View style={styles.container}>
-    {/* Community title */}
-    <Text style={styles.title}>Community</Text>
-
-    {/* Icon buttons */}
-    <View style={styles.actions}>
-      <TouchableOpacity
-        style={styles.iconBtn}
-        activeOpacity={0.7}
-        accessibilityLabel="Show sign out"
-        accessibilityRole="button"
-        hitSlop={6}
-        onPress={onHeartPress}>
-        <HeartOutlineIcon />
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.iconBtn} activeOpacity={0.7} hitSlop={6}>
-        <SendIcon />
-      </TouchableOpacity>
+const NotificationBadge = ({count}: {count: number}) => {
+  if (count <= 0) return null;
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
     </View>
-  </View>
-);
+  );
+};
+
+export const FeedHeader: React.FC<FeedHeaderProps> = ({onSendPress}) => {
+  const { totalUnread } = useChatStore();
+
+  return (
+    <View style={styles.container}>
+      {/* Community title */}
+      <Text style={styles.title}>Community</Text>
+
+      {/* Icon buttons */}
+      <View style={styles.actions}>
+        <View style={styles.iconBtn}>
+          <HeartOutlineIcon />
+        </View>
+        <TouchableOpacity
+          style={styles.iconBtn}
+          activeOpacity={0.7}
+          accessibilityLabel="Open messenger"
+          accessibilityRole="button"
+          hitSlop={6}
+          onPress={onSendPress}>
+          <SendIcon />
+          <NotificationBadge count={totalUnread} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -93,5 +108,27 @@ const styles = StyleSheet.create({
 
   iconBtn: {
     ...Glass.iconButton,
+    position: 'relative',
+  },
+
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    backgroundColor: Colors.accent.purple,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#0D0D0F',
+    paddingHorizontal: 2,
+  },
+
+  badgeText: {
+    color: '#000',
+    fontSize: 9,
+    fontWeight: '800',
   },
 });
