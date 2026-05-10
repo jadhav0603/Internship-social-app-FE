@@ -209,25 +209,29 @@ const styles = StyleSheet.create({
   },
   accountBody: {
     flex: 1,
-    gap: spacing.xs,
+    minWidth: 0,
   },
   accountHeader: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
   accountIdentity: {
     flex: 1,
+    minWidth: 0,
   },
   accountNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minWidth: 0,
   },
   accountName: {
     color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
+    flexShrink: 1,
   },
   verifiedDot: {
     width: 8,
@@ -242,15 +246,19 @@ const styles = StyleSheet.create({
   },
   accountMetaPill: {
     alignItems: 'flex-end',
+    marginTop: 1,
     gap: 4,
+    paddingLeft: spacing.xs,
   },
   accountMeta: {
     color: colors.textMuted,
     fontSize: 12,
+    lineHeight: 16,
   },
   accountBio: {
     color: colors.textSecondary,
     fontSize: 14,
+    marginTop: spacing.xs,
     lineHeight: 20,
   },
   grid: {

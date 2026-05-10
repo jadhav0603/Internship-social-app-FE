@@ -102,19 +102,19 @@ const AccountCard = memo(
                 text={handle}
               />
             ) : null}
+            <HighlightedText
+              highlightStyle={styles.highlightText}
+              numberOfLines={2}
+              query={highlightQuery}
+              style={styles.accountBio}
+              text={bio}
+            />
           </View>
           <View style={styles.accountMetaPill}>
             <Text style={styles.accountMeta}>{followers}</Text>
             <Text style={styles.accountMeta}>{posts}</Text>
           </View>
         </View>
-        <HighlightedText
-          highlightStyle={styles.highlightText}
-          numberOfLines={2}
-          query={highlightQuery}
-          style={styles.accountBio}
-          text={bio}
-        />
       </View>
     </Pressable>
   ),
