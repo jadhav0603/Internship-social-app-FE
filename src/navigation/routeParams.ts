@@ -11,6 +11,7 @@ export type PostsRouteParams = {
   userId?: string;
   firebaseUid?: string;
   initialPostId?: string;
+  initialCommentId?: string;
   filter?: 'all' | 'images' | 'videos';
   title?: string;
   displayName?: string;

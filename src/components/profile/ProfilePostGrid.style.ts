@@ -15,12 +15,13 @@ export const profilePostGridStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 4,
+    marginHorizontal: -2,
   },
   postTile: {
-    width: '32%',
+    width: '33.3333%',
     aspectRatio: 1,
+    paddingHorizontal: 2,
+    marginBottom: 4,
   },
   postTileCard: {
     flex: 1,

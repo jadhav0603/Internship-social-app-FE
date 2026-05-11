@@ -1,5 +1,5 @@
 import auth from '@react-native-firebase/auth';
-import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
+import {useFocusEffect, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
@@ -43,8 +43,11 @@ import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
 type ProfileScreenProps = {
-  onSignOut?: () => Promise<void>;
+  onSignOut: () => Promise<void>;
 };
+
+type ProfileRouteProp = RouteProp<RootStackParamList, 'UserProfile'>;
+
 
 const BackIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -76,7 +79,7 @@ const requestCameraPermission = async () => {
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Profile'>>();
-  const route = useRoute();
+  const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
   const user = auth().currentUser;
   const profileParams = (route.params ?? undefined) as RootStackParamList['UserProfile'];
