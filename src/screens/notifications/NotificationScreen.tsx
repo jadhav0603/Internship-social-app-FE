@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, FlatList, TouchableOpacity, Image, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
@@ -8,6 +8,7 @@ import { Colors } from '../../theme/colors';
 import { Fonts } from '../../theme/fonts';
 import { Glass } from '../../theme/glass';
 import { HEADER } from '../../global/constants';
+import { styles } from './NotificationScreen.styles';
 
 // ─────────────────────────────────────────────
 //  MOCK DATA
@@ -103,6 +104,7 @@ const UserPlusIcon = () => (
 export const NotificationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
+  const [activeFilter, setActiveFilter] = useState<'all' | 'activity' | 'requests'>('all');
 
   const renderIcon = (type: NotificationType) => {
     switch (type) {
@@ -144,6 +146,13 @@ export const NotificationScreen: React.FC = () => {
     );
   };
 
+  const filteredNotifications = MOCK_NOTIFICATIONS.filter((item) => {
+    if (activeFilter === 'all') return true;
+    if (activeFilter === 'requests') return item.type === 'friend_request';
+    if (activeFilter === 'activity') return item.type !== 'friend_request';
+    return true;
+  });
+
   return (
     <View style={styles.root}>
       {/* Header */}
@@ -158,9 +167,30 @@ export const NotificationScreen: React.FC = () => {
         <View style={{ width: 40 }} />
       </View>
 
+      {/* Chips */}
+      <View style={styles.chipsContainer}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+          <TouchableOpacity
+            style={[styles.chip, activeFilter === 'all' && styles.activeChip]}
+            onPress={() => setActiveFilter('all')}>
+            <Text style={[styles.chipText, activeFilter === 'all' && styles.activeChipText]}>All</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.chip, activeFilter === 'activity' && styles.activeChip]}
+            onPress={() => setActiveFilter('activity')}>
+            <Text style={[styles.chipText, activeFilter === 'activity' && styles.activeChipText]}>Interactions</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.chip, activeFilter === 'requests' && styles.activeChip]}
+            onPress={() => setActiveFilter('requests')}>
+            <Text style={[styles.chipText, activeFilter === 'requests' && styles.activeChipText]}>Friend Requests</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+
       {/* List */}
       <FlatList
-        data={MOCK_NOTIFICATIONS}
+        data={filteredNotifications}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         contentContainerStyle={styles.listContent}
@@ -169,117 +199,3 @@ export const NotificationScreen: React.FC = () => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Colors.bg.primary,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    borderBottomWidth: 0.5,
-    borderBottomColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: Colors.bg.primary,
-  },
-  backButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Glass.iconButton,
-  },
-  title: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.xl,
-    fontWeight: Fonts.weight.bold,
-  },
-  listContent: {
-    paddingVertical: 8,
-  },
-  itemContainer: {
-    flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  unreadItem: {
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-  },
-  avatarContainer: {
-    position: 'relative',
-    marginRight: 12,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Colors.bg.secondary,
-  },
-  iconBadge: {
-    position: 'absolute',
-    bottom: -4,
-    right: -4,
-    backgroundColor: Colors.bg.primary,
-    borderRadius: 12,
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: Colors.bg.primary,
-  },
-  contentContainer: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  text: {
-    color: Colors.text.secondary,
-    fontSize: Fonts.size.md,
-    lineHeight: 20,
-  },
-  nameText: {
-    color: Colors.text.primary,
-    fontWeight: Fonts.weight.bold,
-  },
-  timeText: {
-    color: Colors.text.tertiary,
-    fontSize: Fonts.size.sm,
-    marginTop: 4,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    marginLeft: 12,
-    gap: 8,
-  },
-  acceptButton: {
-    backgroundColor: Colors.accent.purple,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  acceptButtonText: {
-    color: '#000',
-    fontSize: Fonts.size.sm,
-    fontWeight: Fonts.weight.bold,
-  },
-  declineButton: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-  },
-  declineButtonText: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.sm,
-    fontWeight: Fonts.weight.medium,
-  },
-  separator: {
-    height: 0.5,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    marginLeft: 76,
-  },
-});
