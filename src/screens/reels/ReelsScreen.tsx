@@ -1,9 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
-  StyleSheet,
   View,
   FlatList,
-  Dimensions,
   StatusBar,
   ActivityIndicator,
   Text,
@@ -17,14 +15,11 @@ import {
   PanResponder,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
-import { useReelsStore, Reel } from '../../store/reelsStore';
+import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
 import { reelsApi } from '../../api/reelsApi';
 import { ReelPlayer } from '../../components/reels/ReelPlayer';
 import { ReelActions } from '../../components/reels/ReelActions';
-
-const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const SHEET_HEIGHT = SCREEN_HEIGHT * 0.52;
-const SHEET_DISMISS_DISTANCE = 90;
+import { SCREEN_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.styles';
 
 interface ShareUser {
   id: string;
@@ -32,6 +27,82 @@ interface ShareUser {
   email?: string;
   photoURL?: string;
 }
+
+interface ReelComment {
+  id: string;
+  text: string;
+  parentId?: string | null;
+  repliesCount?: number;
+  replies?: ReelComment[];
+  author?: {
+    id?: string;
+    displayName?: string;
+    email?: string;
+    photoURL?: string;
+  } | null;
+}
+
+const getResponseData = (response: any) => response?.data ?? response;
+
+const getLikeSummary = (response: any) => getResponseData(response)?.likeSummary;
+
+const getTotalLikes = (summary: any, fallback: number) =>
+  typeof summary?.total === 'number' ? summary.total : fallback;
+
+const getLikedByCurrentUser = (summary: any, fallback: boolean) =>
+  typeof summary?.likedByCurrentUser === 'boolean' ? summary.likedByCurrentUser : fallback;
+
+const getCommentsPayload = (response: any) => {
+  const data = getResponseData(response);
+
+  return {
+    items: Array.isArray(data?.items) ? data.items : [],
+    total: typeof data?.total === 'number' ? data.total : Array.isArray(data?.items) ? data.items.length : 0,
+  };
+};
+
+const getCommentPayload = (response: any) => {
+  const data = getResponseData(response);
+  return data?.comment ?? data;
+};
+
+const getAuthorName = (comment: ReelComment) =>
+  comment.author?.displayName || comment.author?.email || 'User';
+
+const getAuthorAvatar = (comment: ReelComment) =>
+  comment.author?.photoURL || `https://i.pravatar.cc/100?u=${comment.author?.id || comment.id}`;
+
+const extractHashtags = (...values: Array<string | undefined>) =>
+  Array.from(
+    new Set(
+      values
+        .join(' ')
+        .match(/#[\p{L}\p{N}_]+/gu) || [],
+    ),
+  );
+
+const flattenComments = (comments: ReelComment[]) =>
+  comments.flatMap((comment) => [
+    comment,
+    ...(comment.replies || []),
+  ]);
+
+const getLikedByText = (reel: Reel) => {
+  const total = reel.likeSummary?.total ?? reel.likesCount ?? 0;
+  const names = reel.likeSummary?.likedUserNames?.filter(Boolean) || [];
+
+  if (total <= 0) {
+    return 'No likes yet';
+  }
+
+  if (names.length > 0) {
+    const firstNames = names.slice(0, 2).join(', ');
+    const otherCount = Math.max(0, total - names.length);
+    return otherCount > 0 ? `Liked by ${firstNames} and ${otherCount} others` : `Liked by ${firstNames}`;
+  }
+
+  return `${total} ${total === 1 ? 'like' : 'likes'}`;
+};
 
 export const ReelsScreen = () => {
   const isFocused = useIsFocused();
@@ -51,11 +122,15 @@ export const ReelsScreen = () => {
   const [viewableIndex, setViewableIndex] = useState(0);
   const [activeCommentReelId, setActiveCommentReelId] = useState<string | null>(null);
   const [commentDraft, setCommentDraft] = useState('');
-  const [localComments, setLocalComments] = useState<Record<string, string[]>>({});
+  const [commentsByReel, setCommentsByReel] = useState<Record<string, ReelComment[]>>({});
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [replyingToComment, setReplyingToComment] = useState<ReelComment | null>(null);
   const [activeShareReelId, setActiveShareReelId] = useState<string | null>(null);
   const [shareUsers, setShareUsers] = useState<ShareUser[]>([]);
   const [shareLoading, setShareLoading] = useState(false);
   const [sentUserIds, setSentUserIds] = useState<Record<string, boolean>>({});
+  const [selectedShareUserIds, setSelectedShareUserIds] = useState<Record<string, boolean>>({});
+  const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
   const commentSheetY = useRef(new Animated.Value(0)).current;
   const shareSheetY = useRef(new Animated.Value(0)).current;
   const isClosingCommentsRef = useRef(false);
@@ -74,13 +149,14 @@ export const ReelsScreen = () => {
 
       try {
         const targetPage = isInitial ? 1 : page;
-        const response = await reelsApi.getFeed(targetPage, 10);
+        const response = await reelsApi.getFeed(targetPage, REELS_PAGE_SIZE);
 
         if (response && Array.isArray(response.data)) {
+          const playableReels = response.data.filter(isPlayableReel);
           if (isInitial) {
-            setReels(response.data);
+            setReels(playableReels);
           } else {
-            appendReels(response.data);
+            appendReels(playableReels);
           }
         } else if (isInitial && reels.length === 0) {
           setError('No reels available at the moment.');
@@ -113,19 +189,71 @@ export const ReelsScreen = () => {
   const viewabilityConfig = useMemo(() => ({
     itemVisiblePercentThreshold: 50,
   }), []);
+  const activeVisibleReel = reels[viewableIndex];
+  const activeVisibleReelId = activeVisibleReel?.id;
+  const activeVisibleReelIsLiked = activeVisibleReel?.isLiked ?? false;
+  const activeVisibleReelLikes = activeVisibleReel?.likesCount ?? 0;
 
   // ─── Interaction Handlers ───────────────────────────────────────────────
-  const handleLike = useCallback(async (reelId: string, isLiked: boolean, currentLikes: number) => {
+  const applyLikeResult = useCallback((reelId: string, response: any, fallbackLiked: boolean, fallbackLikes: number) => {
+    const summary = getLikeSummary(response);
     updateReel(reelId, {
-      isLiked: !isLiked,
-      likesCount: isLiked ? Math.max(0, currentLikes - 1) : currentLikes + 1,
+      isLiked: getLikedByCurrentUser(summary, fallbackLiked),
+      likesCount: getTotalLikes(summary, fallbackLikes),
+      likeSummary: summary,
     });
+  }, [updateReel]);
+
+  const refreshReelLikes = useCallback(async (reelId: string, fallbackLiked: boolean, fallbackLikes: number) => {
     try {
-      await reelsApi.likeReel(reelId);
+      const response = await reelsApi.getReelLikes(reelId);
+      applyLikeResult(reelId, response, fallbackLiked, fallbackLikes);
+    } catch {
+      // Keep the current feed counts if likes cannot be refreshed.
+    }
+  }, [applyLikeResult]);
+
+  useEffect(() => {
+    if (activeVisibleReelId) {
+      refreshReelLikes(activeVisibleReelId, activeVisibleReelIsLiked, activeVisibleReelLikes);
+    }
+  }, [activeVisibleReelId, activeVisibleReelIsLiked, activeVisibleReelLikes, refreshReelLikes]);
+
+  const handleLike = useCallback(async (reelId: string, isLiked: boolean, currentLikes: number) => {
+    const nextLiked = !isLiked;
+    const nextLikes = nextLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1);
+
+    updateReel(reelId, {
+      isLiked: nextLiked,
+      likesCount: nextLikes,
+    });
+
+    try {
+      const response = nextLiked
+        ? await reelsApi.likeReel(reelId)
+        : await reelsApi.unlikeReel(reelId);
+      applyLikeResult(reelId, response, nextLiked, nextLikes);
     } catch {
       updateReel(reelId, { isLiked, likesCount: currentLikes });
     }
-  }, [updateReel]);
+  }, [applyLikeResult, updateReel]);
+
+  const handleDoubleTapLike = useCallback(async (reel: Reel) => {
+    if (reel.isLiked) {
+      return;
+    }
+
+    const currentLikes = reel.likesCount ?? 0;
+    const nextLikes = currentLikes + 1;
+    updateReel(reel.id, { isLiked: true, likesCount: nextLikes });
+
+    try {
+      const response = await reelsApi.likeReel(reel.id);
+      applyLikeResult(reel.id, response, true, nextLikes);
+    } catch {
+      updateReel(reel.id, { isLiked: false, likesCount: currentLikes });
+    }
+  }, [applyLikeResult, updateReel]);
 
   const handleFollow = useCallback(async (userId: string | undefined, reelId: string, isFollowing: boolean) => {
     if (!userId || isFollowing) return;
@@ -199,23 +327,160 @@ export const ReelsScreen = () => {
     },
   }), [closeShareSheet, shareSheetY]);
 
+  const fetchComments = useCallback(async (reelId: string) => {
+    setCommentsLoading(true);
+
+    try {
+      const response = await reelsApi.getReelComments(reelId);
+      const payload = getCommentsPayload(response);
+      const commentsWithReplies = await Promise.all(
+        payload.items.map(async (comment: ReelComment) => {
+          if (!comment.id || !comment.repliesCount) {
+            return { ...comment, replies: comment.replies || [] };
+          }
+
+          try {
+            const repliesResponse = await reelsApi.getCommentReplies(comment.id);
+            const repliesPayload = getCommentsPayload(repliesResponse);
+            return { ...comment, replies: repliesPayload.items };
+          } catch {
+            return { ...comment, replies: comment.replies || [] };
+          }
+        }),
+      );
+
+      setCommentsByReel((prev) => ({
+        ...prev,
+        [reelId]: commentsWithReplies,
+      }));
+      updateReel(reelId, { commentsCount: payload.total });
+    } catch {
+      setCommentsByReel((prev) => ({
+        ...prev,
+        [reelId]: prev[reelId] || [],
+      }));
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [updateReel]);
+
   const openComments = useCallback((reelId: string) => {
     isClosingCommentsRef.current = false;
     commentSheetY.setValue(0);
     setActiveCommentReelId(reelId);
     setCommentDraft('');
-  }, [commentSheetY]);
+    setReplyingToComment(null);
+    fetchComments(reelId);
+  }, [commentSheetY, fetchComments]);
 
-  const submitLocalComment = useCallback(() => {
+  const openRelatedDetails = useCallback((reelId: string) => {
+    setActiveDetailsReelId(reelId);
+    if (!commentsByReel[reelId]) {
+      fetchComments(reelId);
+    }
+  }, [commentsByReel, fetchComments]);
+
+  const submitComment = useCallback(async () => {
     const text = commentDraft.trim();
     if (!activeCommentReelId || !text) return;
 
-    setLocalComments((prev) => ({
+    const previousComments = commentsByReel[activeCommentReelId] || [];
+    const previousCount = reels.find((reel) => reel.id === activeCommentReelId)?.commentsCount ?? 0;
+    const activeReplyTarget = replyingToComment;
+
+    if (activeReplyTarget?.id) {
+      const optimisticReply: ReelComment = {
+        id: `local-reply-${Date.now()}`,
+        text,
+        parentId: activeReplyTarget.id,
+        author: { displayName: 'You' },
+      };
+
+      setCommentsByReel((prev) => ({
+        ...prev,
+        [activeCommentReelId]: (prev[activeCommentReelId] || []).map((comment) =>
+          comment.id === activeReplyTarget.id
+            ? {
+                ...comment,
+                repliesCount: (comment.repliesCount || 0) + 1,
+                replies: [...(comment.replies || []), optimisticReply],
+              }
+            : comment,
+        ),
+      }));
+      setCommentDraft('');
+      setReplyingToComment(null);
+      updateReel(activeCommentReelId, { commentsCount: previousCount + 1 });
+
+      try {
+        const response = await reelsApi.replyToComment(activeReplyTarget.id, text);
+        const savedReply = getCommentPayload(response);
+        setCommentsByReel((prev) => ({
+          ...prev,
+          [activeCommentReelId]: (prev[activeCommentReelId] || []).map((comment) =>
+            comment.id === activeReplyTarget.id
+              ? {
+                  ...comment,
+                  replies: [
+                    ...(comment.replies || []).filter((reply) => reply.id !== optimisticReply.id),
+                    savedReply,
+                  ],
+                }
+              : comment,
+          ),
+        }));
+      } catch {
+        setCommentsByReel((prev) => ({
+          ...prev,
+          [activeCommentReelId]: previousComments,
+        }));
+        updateReel(activeCommentReelId, { commentsCount: previousCount });
+        setReplyingToComment(activeReplyTarget);
+        setCommentDraft(text);
+      }
+      return;
+    }
+
+    const optimisticComment: ReelComment = {
+      id: `local-${Date.now()}`,
+      text,
+      author: { displayName: 'You' },
+      replies: [],
+    };
+
+    setCommentsByReel((prev) => ({
       ...prev,
-      [activeCommentReelId]: [...(prev[activeCommentReelId] || []), text],
+      [activeCommentReelId]: [optimisticComment, ...previousComments],
     }));
     setCommentDraft('');
-  }, [activeCommentReelId, commentDraft]);
+    updateReel(activeCommentReelId, {
+      commentsCount: previousCount + 1,
+    });
+
+    try {
+      const response = await reelsApi.commentOnReel(activeCommentReelId, text);
+      const savedComment = getCommentPayload(response);
+      setCommentsByReel((prev) => ({
+        ...prev,
+        [activeCommentReelId]: [
+          savedComment,
+          ...(prev[activeCommentReelId] || []).filter((comment) => comment.id !== optimisticComment.id),
+        ],
+      }));
+      updateReel(activeCommentReelId, {
+        commentsCount: previousCount + 1,
+      });
+    } catch {
+      setCommentsByReel((prev) => ({
+        ...prev,
+        [activeCommentReelId]: previousComments,
+      }));
+      updateReel(activeCommentReelId, {
+        commentsCount: previousCount,
+      });
+      setCommentDraft(text);
+    }
+  }, [activeCommentReelId, commentDraft, commentsByReel, reels, replyingToComment, updateReel]);
 
   const openShareSheet = useCallback(async (reelId: string) => {
     isClosingShareRef.current = false;
@@ -223,6 +488,7 @@ export const ReelsScreen = () => {
     setActiveShareReelId(reelId);
     setShareLoading(true);
     setSentUserIds({});
+    setSelectedShareUserIds({});
 
     try {
       const users = await reelsApi.getShareUsers();
@@ -234,17 +500,36 @@ export const ReelsScreen = () => {
     }
   }, [shareSheetY]);
 
-  const handleSendShare = useCallback(async (userId: string) => {
-    if (!activeShareReelId) return;
+  const toggleShareUser = useCallback((userId: string) => {
+    setSelectedShareUserIds((prev) => ({
+      ...prev,
+      [userId]: !prev[userId],
+    }));
+  }, []);
 
-    setSentUserIds((prev) => ({ ...prev, [userId]: true }));
-    await reelsApi.shareReel(activeShareReelId).catch(() => {});
-  }, [activeShareReelId]);
+  const handleSendShare = useCallback(async () => {
+    if (!activeShareReelId) return;
+    const userIds = Object.entries(selectedShareUserIds)
+      .filter(([, selected]) => selected)
+      .map(([userId]) => userId);
+
+    if (userIds.length === 0) return;
+
+    setSentUserIds((prev) => {
+      const next = { ...prev };
+      userIds.forEach((userId) => {
+        next[userId] = true;
+      });
+      return next;
+    });
+
+    await reelsApi.shareReel(activeShareReelId, userIds).catch(() => {});
+  }, [activeShareReelId, selectedShareUserIds]);
 
   const renderItem = useCallback(
     ({ item, index }: { item: Reel; index: number }) => {
       const isVisible = isFocused && index === viewableIndex;
-      const shouldPreload = isFocused && Math.abs(index - viewableIndex) <= 2;
+      const shouldPreload = isFocused && Math.abs(index - viewableIndex) <= 4;
       return (
         <View style={styles.reelContainer}>
           <ReelPlayer
@@ -252,24 +537,27 @@ export const ReelsScreen = () => {
             thumbnailUrl={item.thumbnailUrl}
             isVisible={isVisible}
             shouldPreload={shouldPreload}
+            onDoubleTap={() => handleDoubleTapLike(item)}
           />
           <ReelActions
             likes={item.likesCount ?? 0}
-            comments={(item.commentsCount ?? 0) + (localComments[item.id]?.length || 0)}
+            comments={item.commentsCount ?? commentsByReel[item.id]?.length ?? 0}
             isLiked={item.isLiked}
             isFollowing={item.isFollowing}
             authorName={item.author?.displayName || 'User'}
             authorAvatar={item.author?.photoURL || ''}
             caption={item.caption || ''}
+            likedByText={getLikedByText(item)}
             onLike={() => handleLike(item.id, item.isLiked, item.likesCount)}
             onComment={() => openComments(item.id)}
             onShare={() => openShareSheet(item.id)}
             onFollow={() => handleFollow(item.author?.id, item.id, item.isFollowing)}
+            onAuthorPress={() => openRelatedDetails(item.id)}
           />
         </View>
       );
     },
-    [handleFollow, handleLike, isFocused, localComments, openComments, openShareSheet, viewableIndex]
+    [commentsByReel, handleDoubleTapLike, handleFollow, handleLike, isFocused, openComments, openRelatedDetails, openShareSheet, viewableIndex]
   );
 
   const getItemLayout = useCallback(
@@ -281,12 +569,63 @@ export const ReelsScreen = () => {
     [],
   );
 
-  const activeComments = activeCommentReelId ? localComments[activeCommentReelId] || [] : [];
+  const activeComments = activeCommentReelId ? commentsByReel[activeCommentReelId] || [] : [];
+  const selectedShareCount = Object.values(selectedShareUserIds).filter(Boolean).length;
+  const activeDetailsReel = activeDetailsReelId
+    ? reels.find((reel) => reel.id === activeDetailsReelId)
+    : null;
+  const activeDetailsComments = activeDetailsReelId ? commentsByReel[activeDetailsReelId] || [] : [];
+  const activeDetailsFlatComments = flattenComments(activeDetailsComments);
+  const activeDetailsHashtags = extractHashtags(
+    activeDetailsReel?.caption,
+    ...activeDetailsFlatComments.map((comment) => comment.text),
+  );
+
+  const renderCommentThread = useCallback((comment: ReelComment, isReply = false) => (
+    <View style={[styles.commentThread, isReply && styles.replyThread]} key={comment.id}>
+      <View style={styles.commentRow}>
+        <Image
+          source={{ uri: getAuthorAvatar(comment) }}
+          style={isReply ? styles.replyAvatar : styles.commentAvatar}
+        />
+        <View style={styles.commentBody}>
+          <View style={styles.commentBubble}>
+            <Text style={styles.commentAuthor}>
+              {getAuthorName(comment)}
+            </Text>
+            <Text style={styles.commentText}>{comment.text}</Text>
+          </View>
+          {!isReply ? (
+            <TouchableOpacity
+              style={styles.replyButton}
+              activeOpacity={0.75}
+              onPress={() => {
+                setReplyingToComment(comment);
+                setCommentDraft('');
+              }}
+            >
+              <Text style={styles.replyButtonText}>Reply</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+      {!isReply && comment.replies?.length ? (
+        <View style={styles.repliesList}>
+          {comment.replies.map((reply) => renderCommentThread(reply, true))}
+        </View>
+      ) : null}
+    </View>
+  ), []);
 
   const renderShareUser = useCallback(({ item }: { item: ShareUser }) => {
     const isSent = !!sentUserIds[item.id];
+    const isSelected = !!selectedShareUserIds[item.id];
     return (
-      <View style={styles.userRow}>
+      <TouchableOpacity
+        style={[styles.userRow, isSelected && styles.selectedUserRow]}
+        activeOpacity={0.85}
+        onPress={() => toggleShareUser(item.id)}
+      >
         <Image
           source={{ uri: item.photoURL || `https://i.pravatar.cc/100?u=${item.id}` }}
           style={styles.userAvatar}
@@ -299,18 +638,12 @@ export const ReelsScreen = () => {
             <Text style={styles.userEmail} numberOfLines={1}>{item.email}</Text>
           ) : null}
         </View>
-        <TouchableOpacity
-          style={[styles.sendButton, isSent && styles.sentButton]}
-          onPress={() => handleSendShare(item.id)}
-          disabled={isSent}
-        >
-          <Text style={[styles.sendButtonText, isSent && styles.sentButtonText]}>
-            {isSent ? 'Sent' : 'Send'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+        <View style={[styles.selectionCircle, isSelected && styles.selectionCircleActive]}>
+          <Text style={styles.selectionCheck}>{isSent ? 'Sent' : isSelected ? 'OK' : ''}</Text>
+        </View>
+      </TouchableOpacity>
     );
-  }, [handleSendShare, sentUserIds]);
+  }, [selectedShareUserIds, sentUserIds, toggleShareUser]);
 
   // ─── Loading / Error / Empty States ──────────────────────────────────────
   if (isLoading && reels.length === 0) {
@@ -350,9 +683,9 @@ export const ReelsScreen = () => {
         onEndReachedThreshold={0.5}
         getItemLayout={getItemLayout}
         removeClippedSubviews={false}
-        maxToRenderPerBatch={5}
-        windowSize={7}
-        initialNumToRender={4}
+        maxToRenderPerBatch={8}
+        windowSize={11}
+        initialNumToRender={7}
         decelerationRate="fast"
         ListEmptyComponent={
           <View style={[styles.container, styles.centered]}>
@@ -384,27 +717,34 @@ export const ReelsScreen = () => {
             </View>
             <FlatList
               data={activeComments}
-              keyExtractor={(item, index) => `${item}-${index}`}
+              keyExtractor={(item, index) => item.id || `${item.text}-${index}`}
               style={styles.commentsList}
-              renderItem={({ item }) => (
-                <View style={styles.commentBubble}>
-                  <Text style={styles.commentAuthor}>You</Text>
-                  <Text style={styles.commentText}>{item}</Text>
-                </View>
-              )}
+              renderItem={({ item }) => renderCommentThread(item)}
               ListEmptyComponent={
-                <Text style={styles.sheetEmptyText}>No comments yet.</Text>
+                <Text style={styles.sheetEmptyText}>
+                  {commentsLoading ? 'Loading comments...' : 'No comments yet.'}
+                </Text>
               }
             />
+            {replyingToComment ? (
+              <View style={styles.replyTargetRow}>
+                <Text style={styles.replyTargetText} numberOfLines={1}>
+                  Replying to {getAuthorName(replyingToComment)}
+                </Text>
+                <TouchableOpacity onPress={() => setReplyingToComment(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                  <Text style={styles.replyCancelText}>Cancel</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             <View style={styles.commentInputRow}>
               <TextInput
                 value={commentDraft}
                 onChangeText={setCommentDraft}
-                placeholder="Add a comment"
+                placeholder={replyingToComment ? 'Add a reply' : 'Add a comment'}
                 placeholderTextColor="rgba(255,255,255,0.45)"
                 style={styles.commentInput}
               />
-              <TouchableOpacity style={styles.postButton} onPress={submitLocalComment}>
+              <TouchableOpacity style={styles.postButton} onPress={submitComment}>
                 <Text style={styles.postButtonText}>Post</Text>
               </TouchableOpacity>
             </View>
@@ -434,195 +774,88 @@ export const ReelsScreen = () => {
                 <ActivityIndicator color="#ffffff" />
               </View>
             ) : (
-              <FlatList
-                data={shareUsers}
-                keyExtractor={(item) => item.id}
-                renderItem={renderShareUser}
-                ListEmptyComponent={
-                  <Text style={styles.sheetEmptyText}>No users found.</Text>
-                }
-              />
+              <>
+                <FlatList
+                  data={shareUsers}
+                  keyExtractor={(item) => item.id}
+                  renderItem={renderShareUser}
+                  ListEmptyComponent={
+                    <Text style={styles.sheetEmptyText}>No users found.</Text>
+                  }
+                />
+                <TouchableOpacity
+                  style={[styles.shareSendButton, selectedShareCount === 0 && styles.shareSendButtonDisabled]}
+                  disabled={selectedShareCount === 0}
+                  onPress={handleSendShare}
+                >
+                  <Text style={styles.shareSendButtonText}>
+                    {selectedShareCount > 0 ? `Send to ${selectedShareCount}` : 'Select users'}
+                  </Text>
+                </TouchableOpacity>
+              </>
             )}
           </Animated.View>
+        </View>
+      </Modal>
+      <Modal
+        visible={!!activeDetailsReelId}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setActiveDetailsReelId(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <TouchableOpacity
+            style={styles.backdropPressArea}
+            activeOpacity={1}
+            onPress={() => setActiveDetailsReelId(null)}
+          />
+          <View style={styles.sheet}>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>
+              {activeDetailsReel?.author?.displayName || 'Reel details'}
+            </Text>
+            <FlatList
+              data={activeDetailsFlatComments}
+              keyExtractor={(item, index) => item.id || `${item.text}-${index}`}
+              ListHeaderComponent={
+                <>
+                  {activeDetailsReel?.caption ? (
+                    <View style={styles.relatedSection}>
+                      <Text style={styles.relatedSectionTitle}>Caption</Text>
+                      <Text style={styles.relatedCaption}>{activeDetailsReel.caption}</Text>
+                    </View>
+                  ) : null}
+                  {activeDetailsHashtags.length > 0 ? (
+                    <View style={styles.relatedSection}>
+                      <Text style={styles.relatedSectionTitle}>Hashtags</Text>
+                      <View style={styles.hashtagWrap}>
+                        {activeDetailsHashtags.map((tag) => (
+                          <View style={styles.hashtagPill} key={tag}>
+                            <Text style={styles.hashtagText}>{tag}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  ) : null}
+                  <Text style={styles.relatedSectionTitle}>Comments</Text>
+                </>
+              }
+              renderItem={({ item }) => (
+                <View style={styles.commentThread}>
+                  <Text style={styles.commentAuthor}>{getAuthorName(item)}</Text>
+                  <Text style={styles.relatedCommentText}>{item.text}</Text>
+                </View>
+              )}
+              ListEmptyComponent={
+                <Text style={styles.sheetEmptyText}>
+                  {commentsLoading ? 'Loading comments...' : 'No comments available.'}
+                </Text>
+              }
+            />
+          </View>
         </View>
       </Modal>
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-  },
-  centered: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  reelContainer: {
-    height: SCREEN_HEIGHT,
-    width: '100%',
-    backgroundColor: '#000',
-  },
-  statusText: {
-    color: '#fff',
-    marginTop: 16,
-    fontSize: 14,
-    opacity: 0.7,
-  },
-  errorText: {
-    color: '#ff4444',
-    fontSize: 15,
-    textAlign: 'center',
-    paddingHorizontal: 40,
-    marginBottom: 20,
-  },
-  retryButton: {
-    paddingHorizontal: 30,
-    paddingVertical: 12,
-    backgroundColor: '#fff',
-    borderRadius: 25,
-  },
-  retryText: {
-    color: '#000',
-    fontWeight: 'bold',
-  },
-  emptyText: {
-    color: '#fff',
-    fontSize: 16,
-    opacity: 0.5,
-  },
-  modalBackdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.35)',
-  },
-  backdropPressArea: {
-    flex: 1,
-  },
-  sheet: {
-    height: SHEET_HEIGHT,
-    backgroundColor: '#111116',
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 20,
-  },
-  sheetDragArea: {
-    paddingBottom: 2,
-  },
-  sheetHandle: {
-    width: 42,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.28)',
-    alignSelf: 'center',
-    marginBottom: 14,
-  },
-  sheetTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  commentsList: {
-    flex: 1,
-  },
-  commentBubble: {
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(255,255,255,0.10)',
-  },
-  commentAuthor: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 3,
-  },
-  commentText: {
-    color: 'rgba(255,255,255,0.82)',
-    fontSize: 14,
-  },
-  commentInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 10,
-  },
-  commentInput: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    color: '#fff',
-    backgroundColor: 'rgba(255,255,255,0.10)',
-  },
-  postButton: {
-    height: 44,
-    paddingHorizontal: 18,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-  postButtonText: {
-    color: '#000',
-    fontWeight: '700',
-  },
-  sheetCentered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetEmptyText: {
-    color: 'rgba(255,255,255,0.55)',
-    textAlign: 'center',
-    marginTop: 28,
-  },
-  userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  userAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    marginRight: 12,
-  },
-  userMeta: {
-    flex: 1,
-    minWidth: 0,
-  },
-  userName: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  userEmail: {
-    color: 'rgba(255,255,255,0.48)',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  sendButton: {
-    minWidth: 68,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#fff',
-  },
-  sentButton: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
-  },
-  sendButtonText: {
-    color: '#000',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  sentButtonText: {
-    color: 'rgba(255,255,255,0.70)',
-  },
-});

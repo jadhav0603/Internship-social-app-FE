@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, Image } from 'react-native';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { styles } from './ReelActions.styles';
 
 interface ReelActionsProps {
   likes: number;
@@ -10,10 +11,12 @@ interface ReelActionsProps {
   authorName: string;
   authorAvatar: string;
   caption: string;
+  likedByText: string;
   onLike: () => void;
   onComment: () => void;
   onShare: () => void;
   onFollow: () => void;
+  onAuthorPress: () => void;
 }
 
 export const ReelActions: React.FC<ReelActionsProps> = ({
@@ -24,17 +27,24 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
   authorName,
   authorAvatar,
   caption,
+  likedByText,
   onLike,
   onComment,
   onShare,
   onFollow,
+  onAuthorPress,
 }) => {
   return (
     <View style={styles.container}>
       <View style={styles.leftContainer}>
         <View style={styles.authorRow}>
           <Image source={{ uri: authorAvatar }} style={styles.avatar} />
-          <Text style={styles.authorName}>{authorName}</Text>
+          <View style={styles.authorTextBlock}>
+            <TouchableOpacity activeOpacity={0.75} onPress={onAuthorPress}>
+              <Text style={styles.authorName}>{authorName}</Text>
+            </TouchableOpacity>
+            <Text style={styles.likedByText}>{likedByText}</Text>
+          </View>
           <TouchableOpacity onPress={onFollow} style={styles.followButton}>
             <Text style={styles.followButtonText}>{isFollowing ? 'Following' : 'Follow'}</Text>
           </TouchableOpacity>
@@ -67,71 +77,3 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-    elevation: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    padding: 16,
-    paddingBottom: 40,
-  },
-  leftContainer: {
-    flex: 1,
-    marginRight: 60,
-  },
-  authorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: '#fff',
-    marginRight: 8,
-  },
-  authorName: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginRight: 12,
-  },
-  followButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: '#fff',
-  },
-  followButtonText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  caption: {
-    color: '#fff',
-    fontSize: 14,
-  },
-  rightContainer: {
-    alignItems: 'center',
-    gap: 20,
-  },
-  actionButton: {
-    alignItems: 'center',
-  },
-  actionText: {
-    color: '#fff',
-    fontSize: 12,
-    marginTop: 4,
-    fontWeight: '600',
-  },
-});

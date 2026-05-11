@@ -1,14 +1,31 @@
 import axios, { AxiosError } from 'axios';
+import { Platform } from 'react-native';
 import { REELS_API_BASE_URLS } from '../config/api';
 import auth from '@react-native-firebase/auth';
 
+const REELS_REQUEST_TIMEOUT_MS = 3500;
+const USB_REVERSE_REELS_API_BASE_URL =
+  Platform.OS === 'android' ? 'http://localhost:5000/api' : '';
+const safeReelsBaseUrls = Array.isArray(REELS_API_BASE_URLS)
+  ? Array.from(new Set([USB_REVERSE_REELS_API_BASE_URL, ...REELS_API_BASE_URLS])).filter(Boolean)
+  : [];
+
 const createApiClient = (baseURL: string) => axios.create({
   baseURL,
-  timeout: 20000, // increased from 10s to 20s
+  timeout: REELS_REQUEST_TIMEOUT_MS,
   headers: { 'Content-Type': 'application/json' },
 });
 
-const apiClients = REELS_API_BASE_URLS.map(createApiClient);
+const apiClients = safeReelsBaseUrls.map(createApiClient);
+
+const isRetryableReelsError = (error: any) => {
+  const message = error?.message || '';
+  return (
+    message.startsWith('Network Error') ||
+    message.includes('timed out') ||
+    message.includes('Unable to reach')
+  );
+};
 
 // Request interceptor: attach Firebase token
 apiClients.forEach((apiClient) => {
@@ -55,19 +72,23 @@ const requestWithFallback = async <T>(
 ) => {
   let lastError: unknown;
 
+  if (apiClients.length === 0) {
+    throw new Error('Reels server URL is missing. Check BACKEND_BASE_URL.');
+  }
+
   for (const apiClient of apiClients) {
     try {
       return await request(apiClient);
     } catch (error: any) {
       lastError = error;
 
-      if (!error?.message?.startsWith('Network Error')) {
+      if (!isRetryableReelsError(error)) {
         throw error;
       }
     }
   }
 
-  throw lastError;
+  throw lastError || new Error('Unable to reach reels server.');
 };
 
 export const reelsApi = {
@@ -87,21 +108,56 @@ export const reelsApi = {
 
   likeReel: async (id: string) => {
     const { data } = await requestWithFallback((apiClient) =>
-      apiClient.post(`/reels/${id}/like`),
+      apiClient.post('/likes', { targetType: 'post', targetId: id }),
+    );
+    return data;
+  },
+
+  unlikeReel: async (id: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.delete('/likes', { data: { targetType: 'post', targetId: id } }),
+    );
+    return data;
+  },
+
+  getReelLikes: async (id: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.get(`/posts/${id}/likes`, { params: { page: 1, limit: 20 } }),
     );
     return data;
   },
 
   commentOnReel: async (id: string, text: string) => {
     const { data } = await requestWithFallback((apiClient) =>
-      apiClient.post(`/reels/${id}/comment`, { text }),
+      apiClient.post(`/posts/${id}/comments`, { text }),
     );
     return data;
   },
 
-  shareReel: async (id: string) => {
+  getReelComments: async (id: string) => {
     const { data } = await requestWithFallback((apiClient) =>
-      apiClient.post(`/reels/${id}/share`),
+      apiClient.get(`/posts/${id}/comments`, { params: { page: 1, limit: 50, sort: 'latest' } }),
+    );
+    return data;
+  },
+
+  replyToComment: async (commentId: string, text: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.post(`/comments/${commentId}/replies`, { text }),
+    );
+    return data;
+  },
+
+  getCommentReplies: async (commentId: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.get(`/comments/${commentId}/replies`, { params: { page: 1, limit: 25, sort: 'oldest' } }),
+    );
+    return data;
+  },
+
+  shareReel: async (id: string, userIds?: string[]) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.post(`/reels/${id}/share`, { userIds }),
     );
     return data;
   },
