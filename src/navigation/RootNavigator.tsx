@@ -18,6 +18,7 @@ import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
+import {SettingsNavigator} from './SettingsNavigator';
 import {
   type PostsRouteParams,
   type ProfileRouteParams,

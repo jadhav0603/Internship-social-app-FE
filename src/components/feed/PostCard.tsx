@@ -83,12 +83,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
         [1, 0.992],
         Extrapolation.CLAMP,
       );
-
       return {
         transform: [{scale}],
       };
-    }, [scrollY]);
-
+    });
     return (
       <Animated.View style={[styles.wrapper, animatedStyle]}>
         <GlassCard style={styles.card}>
@@ -157,12 +155,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
             <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
           </View>
-        </GlassCard>
-      </Animated.View>
-    );
-  },
-  areEqual,
-);
+      </GlassCard>
+    </Animated.View>
+  );
+}, areEqual);
 
 function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
   return (

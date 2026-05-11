@@ -1,13 +1,7 @@
 // ─────────────────────────────────────────────
 //  HomeScreen — Main feed screen
 // ─────────────────────────────────────────────
-import React, {
-  useState,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
@@ -16,10 +10,12 @@ import {
   StatusBar,
   StyleSheet,
   View,
+  ViewToken,
+  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Animated, { useSharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Post } from '../../types';
@@ -165,6 +161,11 @@ export const HomeScreen: React.FC = () => {
       unsubscribeLifecycle();
     };
   }, [hydrateUnread, resetUnread, upsertConversationUnread]);
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: event => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
 
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
@@ -263,6 +264,8 @@ export const HomeScreen: React.FC = () => {
           refreshControl={refreshControl}
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[
