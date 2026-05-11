@@ -393,6 +393,11 @@ export const saveProfile = async (profile: Pick<SettingsState, 'displayName' | '
   } catch {
     // Backend is source of truth; Firebase profile sync here is best effort.
   }
+
+  // Keep backend auth-sync projection aligned with latest name immediately.
+  await callSettingsApi('/auth/sync', 'POST', {
+    displayName,
+  });
 };
 
 const validateNewPasswordPayload = (nextPassword: string, confirmPassword: string): void => {

@@ -194,3 +194,56 @@ export const signOutUser = async () => {
 
   await auth().signOut();
 };
+
+export const reauthenticateCurrentUserForSensitiveAction = async (currentPassword?: string) => {
+  const currentUser = auth().currentUser;
+
+  if (!currentUser) {
+    throw new Error('User is not authenticated.');
+  }
+
+  const providerIds = currentUser.providerData?.map(provider => provider.providerId) || [];
+  const hasGoogleProvider = providerIds.includes('google.com');
+  const hasPasswordProvider = providerIds.includes('password');
+
+  if (hasGoogleProvider && !currentPassword) {
+    if (!isGoogleSignInReady()) {
+      throw new Error('Google sign-in is not configured on this app.');
+    }
+
+    try {
+      await GoogleSignin.hasPlayServices({showPlayServicesUpdateDialog: true});
+      const result = await GoogleSignin.signIn();
+
+      if (result.type !== 'success' || !result.data.idToken) {
+        throw new Error('Google reauthentication was cancelled.');
+      }
+
+      const credential = auth.GoogleAuthProvider.credential(result.data.idToken);
+      await currentUser.reauthenticateWithCredential(credential);
+      return;
+    } catch (error) {
+      throw new Error(mapAuthError(error));
+    }
+  }
+
+  if (hasPasswordProvider) {
+    if (!currentUser.email) {
+      throw new Error('This account does not have an email to reauthenticate.');
+    }
+
+    if (!currentPassword) {
+      throw new Error('Current password is required.');
+    }
+
+    try {
+      const credential = auth.EmailAuthProvider.credential(currentUser.email, currentPassword);
+      await currentUser.reauthenticateWithCredential(credential);
+      return;
+    } catch (error) {
+      throw new Error(mapAuthError(error));
+    }
+  }
+
+  throw new Error('Could not reauthenticate this account. Please sign in again and retry.');
+};

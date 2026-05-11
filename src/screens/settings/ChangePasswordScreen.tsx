@@ -12,6 +12,7 @@ import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {settingsStyles} from '../../styles/settingsStyles';
 import {changePassword, createPasswordForGoogle} from '../../services/settingsService';
+import {reauthenticateCurrentUserForSensitiveAction} from '../../services/firebaseAuth';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'ChangePassword'>;
@@ -72,10 +73,12 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
 
     try {
       if (isGooglePasswordFlow) {
+        await reauthenticateCurrentUserForSensitiveAction();
         await createPasswordForGoogle(newPassword, confirmPassword);
         setStatus('Password created successfully. You can now login with Google or password.');
         setIsGooglePasswordFlow(false);
       } else {
+        await reauthenticateCurrentUserForSensitiveAction(currentPassword);
         await changePassword(currentPassword, newPassword, confirmPassword);
         setStatus('Password updated successfully.');
       }
