@@ -34,6 +34,7 @@ export type RootStackParamList = {
   Messenger: undefined;
   CreatePost: undefined;
   EditProfile: undefined;
+  Notifications: undefined;
   RecentSearches:
     | {recentSearches?: RecentSearchItem[]}
     | undefined;
