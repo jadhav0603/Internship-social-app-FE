@@ -28,6 +28,18 @@ export const SignOutIcon = () => (
   </Svg>
 );
 
+export const BackIcon = () => (
+  <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 18l-6-6 6-6"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const SettingsIcon = () => (
   <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
     <Path
@@ -81,6 +93,33 @@ export const GridTabIcon = ({active}: {active: boolean}) => (
         />
       )),
     )}
+  </Svg>
+);
+
+export const ImageTabIcon = ({active}: {active: boolean}) => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Rect
+      x="3"
+      y="5"
+      width="18"
+      height="14"
+      rx="3"
+      stroke={active ? Colors.text.primary : Colors.text.tertiary}
+      strokeWidth={1.7}
+    />
+    <Path
+      d="M8 14l2.6-2.6a1.2 1.2 0 0 1 1.7 0L15 14l1.4-1.4a1.2 1.2 0 0 1 1.7 0L20 14.5"
+      stroke={active ? Colors.text.primary : Colors.text.tertiary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle
+      cx="9"
+      cy="9"
+      r="1.4"
+      fill={active ? Colors.text.primary : Colors.text.tertiary}
+    />
   </Svg>
 );
 

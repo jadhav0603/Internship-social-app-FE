@@ -35,11 +35,42 @@ export const profileScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
+  headerTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.lg,
+    fontWeight: Fonts.weight.bold,
+    textAlign: 'center',
+    flex: 1,
+    paddingHorizontal: spacing.sm,
+  },
   headerIconButton: {
     ...Glass.iconButton,
   },
+  headerSpacer: {
+    width: 44,
+    height: 44,
+  },
   buttonDisabled: {
     opacity: 0.7,
+  },
+  stateWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+    gap: spacing.sm,
+  },
+  stateTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xxl,
+    fontWeight: Fonts.weight.bold,
+    textAlign: 'center',
+  },
+  stateText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+    textAlign: 'center',
+    lineHeight: 22,
   },
   sectionBlock: {
     paddingTop: spacing.xl,

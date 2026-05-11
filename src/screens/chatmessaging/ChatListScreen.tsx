@@ -12,7 +12,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path} from 'react-native-svg';
 import {
@@ -303,8 +302,6 @@ const ChatListScreen = ({
     [onConversationUpdate, onDeleteConversation, onRefresh, selectedConversation],
   );
 
-
-
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
@@ -382,31 +379,28 @@ const ChatListScreen = ({
                         </View>
                       </View>
 
-                          <View style={styles.body}>
-                            <View style={styles.topRow}>
-                              <Text style={[styles.name, isUnread && styles.nameUnread]}>
-                                {other.displayName || other.email}
-                              </Text>
-                              <Text style={[styles.time, isUnread && styles.timeUnread]}>
-                                {formatMessageTime(conversation.lastMessage?.createdAt)}
-                              </Text>
-                            </View>
-                            <View style={styles.previewRow}>
-                              <Text style={[styles.preview, isUnread && styles.previewUnread]} numberOfLines={1}>
-                                {conversation.lastMessage?.textPreview || 'No messages yet'}
-                              </Text>
-                              {isUnread ? (
-                                <View style={styles.unreadBadge}>
-                                  <Text style={styles.unreadText}>
-                                    {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}
-                                  </Text>
-                                </View>
-                              ) : null}
-                            </View>
-                          </View>
-                        </Pressable>
-                      );
-                    }
+                      <View style={styles.body}>
+                        <View style={styles.topRow}>
+                          <Text style={[styles.name, isUnread && styles.nameUnread]}>
+                            {getDisplayName(other.displayName)}
+                          </Text>
+                          <Text style={[styles.time, isUnread && styles.timeUnread]}>
+                            {formatMessageTime(conversation.lastMessage?.createdAt)}
+                          </Text>
+                        </View>
+
+                        <View style={styles.previewRow}>
+                          <Text
+                            style={[styles.preview, isUnread && styles.previewUnread]}
+                            numberOfLines={1}>
+                            {conversation.lastMessage?.textPreview || 'No messages yet'}
+                          </Text>
+                          <ChevronRightIcon />
+                        </View>
+                      </View>
+                    </Pressable>
+                  );
+                }
 
                 const {user} = item;
                 return (
@@ -461,7 +455,6 @@ const ChatListScreen = ({
         </View>
       </View>
 
-      {/* ── Long-press bottom sheet ── */}
       <Modal
         visible={optionsVisible}
         transparent
@@ -478,26 +471,20 @@ const ChatListScreen = ({
             </View>
 
             <View style={styles.optionsList}>
-              <Pressable
-                style={styles.optionButton}
-                onPress={() => handleAction('pin')}>
+              <Pressable style={styles.optionButton} onPress={() => handleAction('pin')}>
                 <View style={styles.optionRow}>
                   <PinIcon />
                   <Text style={styles.optionText}>Pin conversation</Text>
                 </View>
               </Pressable>
-              <Pressable
-                style={styles.optionButton}
-                onPress={() => handleAction('muteMessages')}>
+              <Pressable style={styles.optionButton} onPress={() => handleAction('muteMessages')}>
                 <View style={styles.optionRow}>
                   <MuteIcon />
                   <Text style={styles.optionText}>Mute notifications</Text>
                 </View>
               </Pressable>
               <View style={styles.optionDivider} />
-              <Pressable
-                style={styles.optionButton}
-                onPress={() => handleAction('delete')}>
+              <Pressable style={styles.optionButton} onPress={() => handleAction('delete')}>
                 <View style={styles.optionRow}>
                   <TrashIcon />
                   <Text style={[styles.optionText, styles.optionTextDanger]}>
@@ -507,9 +494,7 @@ const ChatListScreen = ({
               </Pressable>
             </View>
 
-            <Pressable
-              style={styles.sheetCancel}
-              onPress={() => setOptionsVisible(false)}>
+            <Pressable style={styles.sheetCancel} onPress={() => setOptionsVisible(false)}>
               <Text style={styles.sheetCancelText}>Cancel</Text>
             </Pressable>
           </View>
@@ -541,17 +526,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   searchInner: {
-    flexDirection: 'row', alignItems: 'center', gap: 10,
-    height: 50, backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderRadius: 16, paddingHorizontal: spacing.md,
-    borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.1)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 46,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   searchInput: {
-    flex: 1, color: colors.textPrimary, fontSize: 15,
+    flex: 1,
+    color: colors.textPrimary,
+    fontSize: 15,
   },
   filterRow: {
-    flexDirection: 'row', marginBottom: spacing.lg,
-    paddingHorizontal: 4, gap: spacing.lg,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
   filterTab: {
     minHeight: 34,
@@ -635,13 +629,19 @@ const styles = StyleSheet.create({
   },
   avatarWrap: {},
   avatar: {
-    width: 52, height: 52, borderRadius: 26,
-    alignItems: 'center', justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(111, 169, 255, 0.15)',
   },
   avatarSecondary: {
-    width: 52, height: 52, borderRadius: 26,
-    alignItems: 'center', justifyContent: 'center',
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(45, 212, 255, 0.15)',
   },
   avatarText: {color: colors.textPrimary, fontSize: 20, fontWeight: '700'},
@@ -665,37 +665,94 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     backgroundColor: colors.accent, paddingHorizontal: 4,
   },
-  unreadText: {color: '#000', fontSize: 11, fontWeight: '800'},
   emptyState: {
-    alignItems: 'center', justifyContent: 'center',
-    paddingVertical: spacing.xl, gap: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: spacing.xl,
+    gap: spacing.sm,
   },
-  emptyTitle: {color: colors.textPrimary, fontSize: 16, fontWeight: '700'},
-  emptySubtitle: {color: colors.textMuted, fontSize: 13, lineHeight: 20, textAlign: 'center'},
-  // ── Bottom sheet ──
-  modalOverlay: {flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.6)', justifyContent: 'flex-end'},
+  emptyTitle: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  emptySubtitle: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    justifyContent: 'flex-end',
+  },
   sheetContainer: {
-    backgroundColor: '#1C1F2E', borderTopLeftRadius: 32, borderTopRightRadius: 32,
-    paddingTop: 16, paddingHorizontal: spacing.lg,
+    backgroundColor: '#1C1F2E',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 16,
+    paddingHorizontal: spacing.lg,
   },
   sheetHandle: {
-    width: 40, height: 4, backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 2, alignSelf: 'center', marginBottom: spacing.lg,
+    width: 40,
+    height: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: spacing.lg,
   },
-  sheetHeader: {marginBottom: spacing.lg, alignItems: 'center'},
-  sheetTitle: {color: colors.textPrimary, fontSize: 18, fontWeight: '700', marginBottom: 4},
-  sheetSubtitle: {color: 'rgba(255, 255, 255, 0.4)', fontSize: 13},
-  optionsList: {gap: 6},
+  sheetHeader: {
+    marginBottom: spacing.lg,
+    alignItems: 'center',
+  },
+  sheetTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  sheetSubtitle: {
+    color: 'rgba(255, 255, 255, 0.4)',
+    fontSize: 13,
+  },
+  optionsList: {
+    gap: 6,
+  },
   optionButton: {
-    paddingVertical: spacing.md, paddingHorizontal: spacing.md,
-    borderRadius: 16, backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
-  optionRow: {flexDirection: 'row', alignItems: 'center', gap: 14},
-  optionText: {color: colors.textPrimary, fontSize: 16, fontWeight: '600'},
-  optionTextDanger: {color: '#FF5C5C'},
-  optionDivider: {height: 1, backgroundColor: 'rgba(255, 255, 255, 0.08)', marginVertical: 4},
-  sheetCancel: {marginTop: spacing.lg, paddingVertical: spacing.md, alignItems: 'center'},
-  sheetCancelText: {color: 'rgba(255, 255, 255, 0.4)', fontSize: 16, fontWeight: '600'},
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  optionText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  optionTextDanger: {
+    color: '#FF5C5C',
+  },
+  optionDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    marginVertical: 4,
+  },
+  sheetCancel: {
+    marginTop: spacing.lg,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+  },
+  sheetCancelText: {
+    color: 'rgba(255, 255, 255, 0.4)',
+    fontSize: 16,
+    fontWeight: '600',
+  },
 });
 
 export default ChatListScreen;

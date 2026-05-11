@@ -11,6 +11,7 @@ import { Fonts }   from '../../theme/fonts';
 interface PostHeaderProps {
   post:        Post;
   onMenuPress: () => void;
+  onPressProfile?: () => void;
 }
 
 const VerifiedBadge = () => (
@@ -43,15 +44,23 @@ const LocationPinIcon = () => (
   </Svg>
 );
 
-export const PostHeader: React.FC<PostHeaderProps> = React.memo(({ post, onMenuPress }) => (
+export const PostHeader: React.FC<PostHeaderProps> = React.memo(({ post, onMenuPress, onPressProfile }) => (
   <View style={styles.container}>
     {/* Avatar */}
-    <View style={styles.avatarRing}>
+    <TouchableOpacity
+      style={styles.avatarRing}
+      onPress={onPressProfile}
+      activeOpacity={0.8}
+      disabled={!onPressProfile}>
       <Image source={{ uri: post.user.avatarUrl }} style={styles.avatar} />
-    </View>
+    </TouchableOpacity>
 
     {/* Name + location */}
-    <View style={styles.info}>
+    <TouchableOpacity
+      style={styles.info}
+      onPress={onPressProfile}
+      activeOpacity={0.8}
+      disabled={!onPressProfile}>
       <View style={styles.nameRow}>
         <Text style={styles.username}>{post.user.username}</Text>
         {post.user.isVerified && <VerifiedBadge />}
@@ -62,7 +71,7 @@ export const PostHeader: React.FC<PostHeaderProps> = React.memo(({ post, onMenuP
           <Text style={styles.location}>{post.location}</Text>
         </View>
       ) : null}
-    </View>
+    </TouchableOpacity>
 
     {/* Three-dot menu */}
     <TouchableOpacity style={styles.menuBtn} onPress={onMenuPress} hitSlop={12}>
@@ -76,7 +85,7 @@ const styles = StyleSheet.create({
     flexDirection:  'row',
     alignItems:     'center',
     paddingHorizontal: 14,
-    paddingVertical:   12,
+    paddingVertical:   10,
   },
 
   avatarRing: {

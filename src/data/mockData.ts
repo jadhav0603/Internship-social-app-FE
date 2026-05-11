@@ -115,6 +115,7 @@ export const MOCK_POSTS: Post[] = [
   {
     id: 'p1',
     user: users[0],
+    postType: 'image',
     location: 'Tokyo, Japan 🗾',
     imageUrl: 'https://picsum.photos/seed/post1/800/800',
     caption: 'Every corner of this city breathes creativity. Lost in the lights of Tokyo for the third time and still discovering new magic. ✨',
@@ -129,6 +130,7 @@ export const MOCK_POSTS: Post[] = [
   {
     id: 'p2',
     user: users[1],
+    postType: 'image',
     location: 'Santorini, Greece 🇬🇷',
     imageUrl: 'https://picsum.photos/seed/post2/800/800',
     caption: 'Blue domes and golden sunsets. Some places just reset your entire soul 🌅 #travel #santorini',
@@ -143,6 +145,7 @@ export const MOCK_POSTS: Post[] = [
   {
     id: 'p3',
     user: users[2],
+    postType: 'image',
     location: 'New York, USA 🗽',
     imageUrl: 'https://picsum.photos/seed/post3/800/800',
     caption: 'Concrete jungle never sleeps. Neither do I. Grinding through the city that never stops. 🌆',
@@ -157,6 +160,7 @@ export const MOCK_POSTS: Post[] = [
   {
     id: 'p4',
     user: users[3],
+    postType: 'image',
     location: 'Paris, France 🇫🇷',
     imageUrl: 'https://picsum.photos/seed/post4/800/800',
     caption: 'Art is not what you see but what you make others see 🎨 From the Louvre with love.',
@@ -171,6 +175,7 @@ export const MOCK_POSTS: Post[] = [
   {
     id: 'p5',
     user: users[4],
+    postType: 'image',
     location: 'Bali, Indonesia 🌴',
     imageUrl: 'https://picsum.photos/seed/post5/800/800',
     caption: 'Sunrise at the rice terraces hit different. Everything felt still. Everything felt right. 🌄',
@@ -185,6 +190,7 @@ export const MOCK_POSTS: Post[] = [
   {
     id: 'p6',
     user: users[5],
+    postType: 'image',
     location: 'Kyoto, Japan 🍁',
     imageUrl: 'https://picsum.photos/seed/post6/800/800',
     caption: 'Autumn in Kyoto is a love letter written in red and gold. 🍂',

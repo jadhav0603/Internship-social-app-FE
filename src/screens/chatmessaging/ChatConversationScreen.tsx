@@ -26,7 +26,6 @@ import {
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import {errorCodes, isErrorWithCode, pick, types} from '@react-native-documents/picker';
 import Modal from 'react-native-modal';
-import LinearGradient from 'react-native-linear-gradient';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
@@ -60,6 +59,7 @@ type ChatConversationScreenProps = {
   sending: boolean;
   typingUserName?: string | null;
   onBack: () => void;
+  onPressProfile?: () => void;
   onTypingChange: (isTyping: boolean) => void;
   onSendMessage: (payload: {
     text: string;
@@ -376,6 +376,10 @@ const MessageBubble = memo(
                   attachment.width && attachment.height
                     ? attachment.width / attachment.height
                     : 1;
+                const messageImageStyle = {
+                  aspectRatio:
+                    aspectRatio > 0.6 && aspectRatio < 1.8 ? aspectRatio : 1,
+                };
 
                 return (
                   <Pressable
@@ -560,6 +564,7 @@ const ChatConversationScreen = ({
   onBack,
   onClearConversation,
   onDeleteMessages,
+  onPressProfile,
   onSendMessage,
   onTypingChange,
   sending,
@@ -1030,19 +1035,22 @@ const ChatConversationScreen = ({
                   <BackArrowIcon />
                 </Pressable>
 
-                  <View style={styles.headerProfile}>
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>{avatarLabel}</Text>
-                    </View>
-                    <View style={styles.headerText}>
-                      <Text style={styles.chatName} numberOfLines={1}>
-                        {otherParticipant.displayName || otherParticipant.email}
-                      </Text>
-                      <Text style={styles.chatStatus} numberOfLines={1}>
-                        {headerStatus}
-                      </Text>
-                    </View>
+                <Pressable
+                  style={styles.headerProfile}
+                  onPress={onPressProfile}
+                  disabled={!onPressProfile}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{avatarLabel}</Text>
                   </View>
+                  <View style={styles.headerText}>
+                    <Text style={styles.chatName} numberOfLines={1}>
+                      {otherParticipant.displayName || otherParticipant.email}
+                    </Text>
+                    <Text style={styles.chatStatus} numberOfLines={1}>
+                      {headerStatus}
+                    </Text>
+                  </View>
+                </Pressable>
 
                 <View style={styles.headerActions}>
                   {selectedMessageIds.length > 0 ? (
@@ -1068,48 +1076,48 @@ const ChatConversationScreen = ({
                 </View>
               </View>
 
-                <FlatList
-                  ref={listRef}
-                  data={messages}
-                  keyExtractor={item => item.id}
-                  renderItem={renderItem}
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.messagesContent}
-                  removeClippedSubviews
-                  initialNumToRender={14}
-                  maxToRenderPerBatch={12}
-                  windowSize={10}
-                  keyboardShouldPersistTaps="handled"
-                  ListHeaderComponent={
-                    <View style={styles.dayChipWrap}>
-                      <View style={styles.dayChip}>
-                        <Text style={styles.dayChipText}>
-                          {formatDayLabel(
-                            messages[0]?.createdAt || new Date().toISOString(),
-                          )}
+              <FlatList
+                ref={listRef}
+                data={messages}
+                keyExtractor={item => item.id}
+                renderItem={renderItem}
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.messagesContent}
+                removeClippedSubviews
+                initialNumToRender={14}
+                maxToRenderPerBatch={12}
+                windowSize={10}
+                keyboardShouldPersistTaps="handled"
+                ListHeaderComponent={
+                  <View style={styles.dayChipWrap}>
+                    <View style={styles.dayChip}>
+                      <Text style={styles.dayChipText}>
+                        {formatDayLabel(
+                          messages[0]?.createdAt || new Date().toISOString(),
+                        )}
+                      </Text>
+                    </View>
+                  </View>
+                }
+                ListFooterComponent={
+                  <View style={styles.listFooter}>
+                    {typingUserName ? (
+                      <Animated.View
+                        entering={FadeIn.duration(180)}
+                        style={styles.typingBubble}>
+                        <Text style={styles.typingText}>
+                          {typingUserName} is typing...
                         </Text>
+                      </Animated.View>
+                    ) : null}
+                    {loading ? (
+                      <View style={styles.loadingState}>
+                        <ActivityIndicator color={colors.accent} />
                       </View>
-                    </View>
-                  }
-                  ListFooterComponent={
-                    <View style={styles.listFooter}>
-                      {typingUserName ? (
-                        <Animated.View
-                          entering={FadeIn.duration(180)}
-                          style={styles.typingBubble}>
-                          <Text style={styles.typingText}>
-                            {typingUserName} is typing...
-                          </Text>
-                        </Animated.View>
-                      ) : null}
-                      {loading ? (
-                        <View style={styles.loadingState}>
-                          <ActivityIndicator color={colors.accent} />
-                        </View>
-                      ) : null}
-                    </View>
-                  }
-                />
+                    ) : null}
+                  </View>
+                }
+              />
 
               {selectedMessageIds.length === 0 && draftMedia.length > 0 ? (
                 <View style={styles.attachmentTray}>
@@ -1181,40 +1189,40 @@ const ChatConversationScreen = ({
                       <AttachIcon />
                     </Pressable>
 
-                    <View style={styles.inputWrap}>
-                      <TextInput
-                        placeholder="Message"
-                        placeholderTextColor={colors.textMuted}
-                        style={[
-                          styles.input,
-                          {height: Math.max(46, composerHeight)},
-                        ]}
-                        multiline
-                        textAlignVertical="top"
-                        scrollEnabled
-                        blurOnSubmit={false}
-                        value={draftText}
-                        onChangeText={handleDraftChange}
-                        onContentSizeChange={event => {
-                          const nextHeight = Math.min(
-                            120,
-                            Math.max(
-                              46,
-                              event.nativeEvent.contentSize.height + 18,
-                            ),
-                          );
-                          setComposerHeight(nextHeight);
-                        }}
-                      />
-                      <Pressable
-                        style={styles.inlineEmojiButton}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setShowEmojiPicker(current => !current);
-                        }}>
-                        <EmojiIcon />
-                      </Pressable>
-                    </View>
+                  <View style={styles.inputWrap}>
+                    <TextInput
+                      placeholder="Message"
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.input,
+                        {height: Math.max(46, composerHeight)},
+                      ]}
+                      multiline
+                      textAlignVertical="top"
+                      scrollEnabled
+                      blurOnSubmit={false}
+                      value={draftText}
+                      onChangeText={handleDraftChange}
+                      onContentSizeChange={event => {
+                        const nextHeight = Math.min(
+                          120,
+                          Math.max(
+                            46,
+                            event.nativeEvent.contentSize.height + 18,
+                          ),
+                        );
+                        setComposerHeight(nextHeight);
+                      }}
+                    />
+                    <Pressable
+                      style={styles.inlineEmojiButton}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setShowEmojiPicker(current => !current);
+                      }}>
+                      <EmojiIcon />
+                    </Pressable>
+                  </View>
 
                     <AnimatedPressable
                       style={[
@@ -1404,28 +1412,7 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-  },
-  glowPrimary: {
-    position: 'absolute',
-    top: -110,
-    left: -70,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: 'rgba(78, 205, 196, 0.15)',
-  },
-  glowSecondary: {
-    position: 'absolute',
-    right: -100,
-    bottom: -130,
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: 'rgba(123, 97, 255, 0.18)',
-  },
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(4, 8, 18, 0.62)',
+    backgroundColor: colors.background,
   },
   safeArea: {
     flex: 1,
@@ -1926,6 +1913,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.md,
+  },
+  sheetTitle: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: spacing.sm,
   },
   sheetAction: {
     paddingVertical: spacing.md,

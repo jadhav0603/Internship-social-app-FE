@@ -5,6 +5,7 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Permission,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -16,7 +17,18 @@ import {
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import {
+  Defs,
+  FeColorMatrix,
+  Filter,
+  Image as SvgImage,
+  LinearGradient as SvgLinearGradient,
+  Path,
+  Rect,
+  Stop,
+} from 'react-native-svg';
 import LinearGradient from 'react-native-linear-gradient';
+import Svg from 'react-native-svg';
 import {
   Asset,
   CameraOptions,
@@ -26,15 +38,100 @@ import {
 } from '../../services/mediaPicker';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {Colors} from '../../theme/colors';
+import {Gradients} from '../../theme/gradients';
 import {useFeedStore} from '../../store/feedStore';
-import {CreatePostMediaPayload, LocalMediaDraft, MediaResourceType} from '../../types';
+import {
+  CreatePostMediaPayload,
+  LocalMediaDraft,
+  MediaResourceType,
+  TextPostStyle,
+} from '../../types';
 import {createPost, uploadMedia} from '../../services/createPost';
 
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
+type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
 
-const requestAndroidPermission = async (permission?: string | null) => {
+const IMAGE_FILTER_OPTIONS: {key: ImageFilterKey; label: string}[] = [
+  {key: 'original', label: 'Original'},
+  {key: 'sepia', label: 'Sepia'},
+  {key: 'mono', label: 'Mono'},
+  {key: 'cool', label: 'Cool'},
+  {key: 'warm', label: 'Warm'},
+];
+const DEFAULT_TEXT_POST_STYLE: TextPostStyle = {
+  backgroundColor: '#2F3642',
+  textColor: '#F8FAFC',
+  fontStyle: 'normal',
+  fontWeight: '400',
+};
+const TEXT_POST_FONT_STYLE_OPTIONS: Array<{
+  key: string;
+  label: string;
+  fontStyle: NonNullable<TextPostStyle['fontStyle']>;
+  fontWeight: NonNullable<TextPostStyle['fontWeight']>;
+}> = [  
+  {key: 'regular', label: 'Regular', fontStyle: 'normal', fontWeight: '400'},
+  {key: 'bold', label: 'Bold', fontStyle: 'normal', fontWeight: '700'},
+  {key: 'italic', label: 'Italic', fontStyle: 'italic', fontWeight: '400'},
+  {key: 'emphasis', label: 'Emphasis', fontStyle: 'italic', fontWeight: '700'},
+];
+const TEXT_POST_BACKGROUND_OPTIONS = [
+  '#2F3642',
+  '#7C3AED',
+  '#0F766E',
+  '#BE123C',
+  '#1D4ED8',
+  '#92400E',
+  '#166534',
+  '#4338CA',
+];
+const TEXT_POST_TEXT_COLOR_OPTIONS = [
+  '#F8FAFC',
+  '#FDE68A',
+  '#BFDBFE',
+  '#FBCFE8',
+  '#C7F9CC',
+  '#1F2937',
+  '#E9D5FF',
+  '#FDBA74',
+];
+const PREVIEW_IMAGE_HEIGHT = 220;
+const FILTER_TRANSFORMATIONS: Record<Exclude<ImageFilterKey, 'original'>, string> = {
+  sepia: 'e_sepia',
+  mono: 'e_grayscale',
+  cool: 'e_colorize:30,co_rgb:4f7cff',
+  warm: 'e_colorize:22,co_rgb:f7b267',
+};
+const FILTER_MATRICES: Record<Exclude<ImageFilterKey, 'original'>, number[]> = {
+  sepia: [
+    0.393, 0.769, 0.189, 0, 0,
+    0.349, 0.686, 0.168, 0, 0,
+    0.272, 0.534, 0.131, 0, 0,
+    0, 0, 0, 1, 0,
+  ],
+  mono: [
+    0.33, 0.33, 0.33, 0, 0,
+    0.33, 0.33, 0.33, 0, 0,
+    0.33, 0.33, 0.33, 0, 0,
+    0, 0, 0, 1, 0,
+  ],
+  cool: [
+    0.95, 0, 0, 0, 0,
+    0, 1, 0, 0, 6,
+    0, 0.08, 1.12, 0, 12,
+    0, 0, 0, 1, 0,
+  ],
+  warm: [
+    1.08, 0.05, 0, 0, 12,
+    0, 1, 0, 0, 6,
+    0, 0, 0.9, 0, 0,
+    0, 0, 0, 1, 0,
+  ],
+};
+
+const requestAndroidPermission = async (permission?: Permission | null) => {
   if (Platform.OS !== 'android' || !permission) {
     return true;
   }
@@ -81,6 +178,36 @@ const mapAssetToDraft = (asset: Asset, resourceType: MediaResourceType): LocalMe
   };
 };
 
+const buildTransformedCloudinaryUrl = (url: string, transformation: string) => {
+  const uploadMarker = '/upload/';
+
+  if (!url.includes(uploadMarker)) {
+    return url;
+  }
+
+  return url.replace(uploadMarker, `/upload/${transformation}/`);
+};
+
+const applySelectedFilterToUploadedMedia = (
+  uploaded: CreatePostMediaPayload,
+  filter: ImageFilterKey,
+): CreatePostMediaPayload => {
+  if (filter === 'original' || uploaded.resourceType !== 'image') {
+    return uploaded;
+  }
+
+  const transformation = FILTER_TRANSFORMATIONS[filter];
+
+  return {
+    ...uploaded,
+    secureUrl: buildTransformedCloudinaryUrl(uploaded.secureUrl, transformation),
+    thumbnailUrl: buildTransformedCloudinaryUrl(
+      uploaded.thumbnailUrl || uploaded.secureUrl,
+      transformation,
+    ),
+  };
+};
+
 export const CreatePostScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const {prependPost} = useFeedStore();
@@ -92,25 +219,45 @@ export const CreatePostScreen: React.FC = () => {
   const [caption, setCaption] = useState('');
   const [location, setLocation] = useState('');
   const [media, setMedia] = useState<LocalMediaDraft>(getDefaultMediaDraft('image'));
-  const [uploadedMedia, setUploadedMedia] = useState<{
-    media: CreatePostMediaPayload;
-    mediaUrl: string;
-    mediaType: MediaResourceType;
-  } | null>(null);
+  const [uploadedMedia, setUploadedMedia] = useState<CreatePostMediaPayload | null>(null);
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedFilter, setSelectedFilter] = useState<ImageFilterKey>('original');
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
   const uploadRequestRef = useRef(0);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
+  const isImagePost = resourceType === 'image';
+  const textPreviewCopy = caption.trim() || 'Your text post preview will show here.';
+  const activeTextFontStyleKey =
+    TEXT_POST_FONT_STYLE_OPTIONS.find(
+      (option) =>
+        option.fontStyle === (textPostStyle.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle) &&
+        option.fontWeight === (textPostStyle.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight),
+    )?.key || TEXT_POST_FONT_STYLE_OPTIONS[0].key;
   const canSubmit = useMemo(() => {
     if (isTextOnlyPost) {
       return charCount > 0 && !isSubmitting;
     }
 
+    if (isImagePost) {
+      return Boolean(media.uri.trim()) && isImageLoaded && !isUploading && !isSubmitting;
+    }
+
     return Boolean(uploadedMedia && media.uri.trim()) && !isUploading && !isSubmitting;
-  }, [charCount, isSubmitting, isTextOnlyPost, isUploading, media.uri, uploadedMedia]);
+  }, [
+    charCount,
+    isImageLoaded,
+    isImagePost,
+    isSubmitting,
+    isTextOnlyPost,
+    isUploading,
+    media.uri,
+    uploadedMedia,
+  ]);
 
   const mediaPickerOptions = useMemo<CameraOptions & ImageLibraryOptions>(() => ({
     mediaType: resourceType === 'video' ? 'video' : 'photo',
@@ -134,21 +281,7 @@ export const CreatePostScreen: React.FC = () => {
         return;
       }
 
-      setUploadedMedia({
-        media: {
-          resourceType: nextUploadedMedia.resourceType,
-          secureUrl: nextUploadedMedia.secureUrl,
-          publicId: nextUploadedMedia.publicId,
-          thumbnailUrl: nextUploadedMedia.thumbnailUrl,
-          format: nextUploadedMedia.format,
-          width: nextUploadedMedia.width,
-          height: nextUploadedMedia.height,
-          duration: nextUploadedMedia.duration,
-          bytes: nextUploadedMedia.bytes,
-        },
-        mediaUrl: nextUploadedMedia.mediaUrl,
-        mediaType: nextUploadedMedia.mediaType,
-      });
+      setUploadedMedia(nextUploadedMedia);
       setError('');
     } catch (nextError) {
       if (uploadRequestRef.current !== requestId) {
@@ -170,10 +303,17 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    const nextMedia = mapAssetToDraft(asset, resourceType);
+    const nextResourceType = resourceType === 'text' ? 'image' : resourceType;
+    const nextMedia = mapAssetToDraft(asset, nextResourceType);
     setMedia(nextMedia);
+    setSelectedFilter('original');
+    setIsImageLoaded(nextResourceType === 'image' ? false : true);
+    setUploadedMedia(null);
     setError('');
-    await uploadPickedMedia(nextMedia);
+
+    if (nextResourceType === 'video') {
+      await uploadPickedMedia(nextMedia);
+    }
   };
 
   const handlePickerResponse = async (
@@ -201,8 +341,50 @@ export const CreatePostScreen: React.FC = () => {
     setResourceType(nextType);
     setMedia(getDefaultMediaDraft(nextType === 'text' ? 'image' : nextType));
     setUploadedMedia(null);
+    setSelectedFilter('original');
+    setIsImageLoaded(false);
+    setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
     setError('');
     setIsUploading(false);
+  };
+
+  const renderImagePreview = () => {
+    if (!media.uri.trim()) {
+      return null;
+    }
+
+    if (selectedFilter === 'original') {
+      return (
+        <Image
+          source={{uri: media.uri.trim()}}
+          style={styles.previewImage}
+          resizeMode="cover"
+          onLoad={() => setIsImageLoaded(true)}
+          onError={() => {
+            setIsImageLoaded(false);
+            setError('Unable to load the selected image preview.');
+          }}
+        />
+      );
+    }
+
+    return (
+      <Svg width="100%" height={PREVIEW_IMAGE_HEIGHT} viewBox={`0 0 100 ${PREVIEW_IMAGE_HEIGHT}`}>
+        <Defs>
+          <Filter id="postPreviewFilter" x="0%" y="0%" width="100%" height="100%">
+            <FeColorMatrix type="matrix" values={FILTER_MATRICES[selectedFilter]} />
+          </Filter>
+        </Defs>
+        <SvgImage
+          href={{uri: media.uri.trim()}}
+          width="100%"
+          height={PREVIEW_IMAGE_HEIGHT}
+          preserveAspectRatio="xMidYMid slice"
+          filter="url(#postPreviewFilter)"
+          onLoad={() => setIsImageLoaded(true)}
+        />
+      </Svg>
+    );
   };
 
   const ensureCameraPermissions = async () => {
@@ -210,7 +392,7 @@ export const CreatePostScreen: React.FC = () => {
       return true;
     }
 
-    const requiredPermissions = [PermissionsAndroid.PERMISSIONS.CAMERA];
+    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
 
     if (resourceType === 'video') {
       requiredPermissions.push(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
@@ -268,7 +450,9 @@ export const CreatePostScreen: React.FC = () => {
       try {
         const createdPost = await createPost({
           caption: trimmedCaption,
+          postType: 'text',
           location: location.trim(),
+          textStyle: textPostStyle,
           privacy: 'public',
         });
 
@@ -287,12 +471,14 @@ export const CreatePostScreen: React.FC = () => {
       setError(
         isUploading
           ? 'Please wait for the selected media to finish uploading.'
-          : 'Choose one image or video before posting.',
+          : isImagePost && !isImageLoaded
+            ? 'Please wait for the image preview to finish loading.'
+            : 'Choose one image or video before posting.',
       );
       return;
     }
 
-    if (!uploadedMedia) {
+    if (resourceType === 'video' && !uploadedMedia) {
       setError('The selected media is not ready yet. Please try again in a moment.');
       return;
     }
@@ -301,12 +487,20 @@ export const CreatePostScreen: React.FC = () => {
     setIsSubmitting(true);
 
     try {
+      const nextUploadedMedia =
+        resourceType === 'image'
+          ? applySelectedFilterToUploadedMedia(await uploadMedia(media), selectedFilter)
+          : uploadedMedia;
+
+      if (!nextUploadedMedia) {
+        throw new Error('The selected media is not ready yet. Please try again in a moment.');
+      }
+
       const createdPost = await createPost({
         caption: trimmedCaption,
+        postType: nextUploadedMedia.resourceType,
         location: location.trim(),
-        media: uploadedMedia.media,
-        mediaUrl: uploadedMedia.mediaUrl,
-        mediaType: uploadedMedia.mediaType,
+        media: nextUploadedMedia,
         privacy: 'public',
       });
 
@@ -336,8 +530,11 @@ export const CreatePostScreen: React.FC = () => {
                 <Text style={styles.authorName}>{fallbackName}</Text>
               </View>
             </View>
-            <Pressable hitSlop={10} onPress={() => navigation.goBack()}>
-              <Text style={styles.closeText}>Close</Text>
+            <Pressable
+              hitSlop={10}
+              onPress={() => navigation.goBack()}
+              style={styles.closeButton}>
+              <Text style={styles.closeButtonText}>X</Text>
             </Pressable>
           </View>
 
@@ -348,35 +545,279 @@ export const CreatePostScreen: React.FC = () => {
             <View style={styles.segmentWrap}>
               {(['image', 'video', 'text'] as CreatePostType[]).map((type) => {
                 const active = resourceType === type;
+                const gradientId = `segmentGradient-${type}`;
+                const segmentColor = active
+                  ? Gradients.addButton[0]
+                  : Colors.text.secondary;
+                const segmentDetailColor = active
+                  ? Colors.bg.secondary
+                  : segmentColor;
                 return (
                   <Pressable
                     key={type}
-                    style={[styles.segmentButton, active && styles.segmentButtonActive]}
+                    style={styles.segmentButton}
                     onPress={() => handleChangeType(type)}>
-                    <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
-                      {type === 'image' ? 'Image' : type === 'video' ? 'Video' : 'Text'}
-                    </Text>
+                    {type === 'image' ? (
+                      <View style={styles.segmentIconLabelWrap}>
+                        <Svg width={28} height={28} viewBox="0 0 24 24">
+                          {active ? (
+                            <Defs>
+                              <SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+                                <Stop offset="0%" stopColor={Gradients.addButton[0]} />
+                                <Stop offset="100%" stopColor={Gradients.addButton[1]} />
+                              </SvgLinearGradient>
+                            </Defs>
+                          ) : null}
+                          <Rect
+                            x="3.5"
+                            y="4.5"
+                            width="17"
+                            height="15"
+                            rx="3"
+                            stroke={active ? `url(#${gradientId})` : segmentColor}
+                            strokeWidth="1.8"
+                            fill={active ? `url(#${gradientId})` : 'none'}
+                          />
+                          <Path
+                            d="M7.5 15.5L10.2 12.8C10.6 12.4 11.2 12.4 11.6 12.8L13.4 14.6C13.8 15 14.4 15 14.8 14.6L16.5 12.9C16.9 12.5 17.5 12.5 17.9 12.9L20 15"
+                            stroke={segmentDetailColor}
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            fill="none"
+                          />
+                          <Path
+                            d="M9 9.25H9.01"
+                            stroke={segmentDetailColor}
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                          />
+                        </Svg>
+                        <Text
+                          style={[
+                            styles.segmentLabel,
+                            styles.segmentLabelImage,
+                            active && styles.segmentLabelActive,
+                          ]}>
+                          Image
+                        </Text>
+                      </View>
+                    ) : type === 'video' ? (
+                      <View style={styles.segmentIconLabelWrap}>
+                        <Svg width={28} height={28} viewBox="0 0 24 24">
+                          {active ? (
+                            <Defs>
+                              <SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+                                <Stop offset="0%" stopColor={Gradients.addButton[0]} />
+                                <Stop offset="100%" stopColor={Gradients.addButton[1]} />
+                              </SvgLinearGradient>
+                            </Defs>
+                          ) : null}
+                          <Rect
+                            x="4"
+                            y="5.5"
+                            width="11.5"
+                            height="13"
+                            rx="2.5"
+                            stroke={active ? `url(#${gradientId})` : segmentColor}
+                            strokeWidth="1.8"
+                            fill={active ? `url(#${gradientId})` : 'none'}
+                          />
+                          <Path
+                            d="M15.5 10L19.4 7.8C19.93 7.5 20.5 7.88 20.5 8.49V15.51C20.5 16.12 19.93 16.5 19.4 16.2L15.5 14"
+                            stroke={active ? `url(#${gradientId})` : segmentColor}
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            fill={active ? `url(#${gradientId})` : 'none'}
+                          />
+                        </Svg>
+                        <Text
+                          style={[
+                            styles.segmentLabel,
+                            styles.segmentLabelImage,
+                            active && styles.segmentLabelActive,
+                          ]}>
+                          Video
+                        </Text>
+                      </View>
+                    ) : type === 'text' ? (
+                      <View style={styles.segmentIconLabelWrap}>
+                        <Svg width={28} height={28} viewBox="0 0 24 24">
+                          {active ? (
+                            <Defs>
+                              <SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+                                <Stop offset="0%" stopColor={Gradients.addButton[0]} />
+                                <Stop offset="100%" stopColor={Gradients.addButton[1]} />
+                              </SvgLinearGradient>
+                            </Defs>
+                          ) : null}
+                          <Path
+                            d="M6 3.5H15L19 7.5V20C19 20.8 18.3 21.5 17.5 21.5H6.5C5.7 21.5 5 20.8 5 20V5C5 4.2 5.7 3.5 6.5 3.5Z"
+                            stroke={active ? `url(#${gradientId})` : segmentColor}
+                            strokeWidth="1.8"
+                            strokeLinejoin="round"
+                            fill={active ? `url(#${gradientId})` : 'none'}
+                          />
+                          <Path
+                            d="M15 3.5V7.5H19"
+                            stroke={segmentDetailColor}
+                            strokeWidth="1.8"
+                            strokeLinejoin="round"
+                            fill="none"
+                          />
+                          <Path
+                            d="M8 10H13"
+                            stroke={segmentDetailColor}
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                          />
+                          <Path
+                            d="M8 13H11.5"
+                            stroke={segmentDetailColor}
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                          />
+                          <Path
+                            d="M13.8 16.8L18.6 12C19 11.6 19.7 11.6 20.1 12L20.9 12.8C21.3 13.2 21.3 13.9 20.9 14.3L16.1 19.1L13.2 19.7L13.8 16.8Z"
+                            stroke={segmentDetailColor}
+                            strokeWidth="1.6"
+                            strokeLinejoin="round"
+                            fill="none"
+                          />
+                        </Svg>
+                        <Text
+                          style={[
+                            styles.segmentLabel,
+                            styles.segmentLabelImage,
+                            active && styles.segmentLabelActive,
+                          ]}>
+                          Text
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
+                        {type}
+                      </Text>
+                    )}
                   </Pressable>
                 );
               })}
             </View>
 
             {isTextOnlyPost ? (
-              <View style={styles.previewCard}>
-                <LinearGradient
-                  colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
-                  style={[styles.previewPlaceholder, styles.textPreviewPlaceholder]}>
-                  <Text style={styles.previewTitle}>Text post</Text>
-                  <Text style={styles.previewMeta}>
-                    Share a quick thought without adding any image or video.
-                  </Text>
-                </LinearGradient>
-              </View>
+              <>
+                <View style={styles.previewCard}>
+                  <View
+                    style={[
+                      styles.previewPlaceholder,
+                      styles.textPreviewPlaceholder,
+                      {backgroundColor: textPostStyle.backgroundColor},
+                    ]}>
+                    <Text
+                      style={[
+                        styles.textPostPreviewContent,
+                        {
+                          color: textPostStyle.textColor,
+                          fontStyle: textPostStyle.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle,
+                          fontWeight: textPostStyle.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight,
+                        },
+                        !caption.trim() && styles.textPostPreviewPlaceholderText,
+                      ]}>
+                      {textPreviewCopy}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={styles.helperText}>
+                  Choose a background and text color for how this post will look in the feed.
+                </Text>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Text font style</Text>
+                  <View style={styles.fontStyleOptionRow}>
+                    {TEXT_POST_FONT_STYLE_OPTIONS.map((option) => {
+                      const active = activeTextFontStyleKey === option.key;
+                      return (
+                        <Pressable
+                          key={option.key}
+                          onPress={() =>
+                            setTextPostStyle((current) => ({
+                              ...current,
+                              fontStyle: option.fontStyle,
+                              fontWeight: option.fontWeight,
+                            }))
+                          }
+                          style={[styles.fontStyleChip, active && styles.fontStyleChipActive]}>
+                          <Text
+                            style={[
+                              styles.fontStyleChipText,
+                              active && styles.fontStyleChipTextActive,
+                              {
+                                fontStyle: option.fontStyle,
+                                fontWeight: option.fontWeight,
+                              },
+                            ]}>
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Background color</Text>
+                  <View style={styles.colorOptionRow}>
+                    {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
+                      const active = textPostStyle.backgroundColor === color;
+                      return (
+                        <Pressable
+                          key={color}
+                          onPress={() => setTextPostStyle((current) => ({...current, backgroundColor: color}))}
+                          style={[
+                            styles.colorSwatch,
+                            styles.textPostColorSwatch,
+                            {backgroundColor: color},
+                            active && styles.colorSwatchActive,
+                          ]}>
+                          {active ? <View style={styles.colorSwatchInner} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Text color</Text>
+                  <View style={styles.colorOptionRow}>
+                    {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
+                      const active = textPostStyle.textColor === color;
+                      return (
+                        <Pressable
+                          key={color}
+                          onPress={() => setTextPostStyle((current) => ({...current, textColor: color}))}
+                          style={[
+                            styles.colorSwatch,
+                            styles.textPostColorSwatch,
+                            styles.textColorSwatch,
+                            {backgroundColor: color},
+                            active && styles.colorSwatchActive,
+                          ]}>
+                          {active ? <View style={styles.textColorSwatchInner} /> : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              </>
             ) : (
               <>
                 <View style={styles.previewCard}>
                   {resourceType === 'image' && media.uri.trim() ? (
-                    <Image source={{uri: media.uri.trim()}} style={styles.previewImage} resizeMode="cover" />
+                    <View style={styles.previewShot}>
+                      {renderImagePreview()}
+                    </View>
                   ) : (
                     <LinearGradient
                       colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
@@ -392,23 +833,94 @@ export const CreatePostScreen: React.FC = () => {
                 </View>
 
                 <Text style={styles.helperText}>
-                  Pick one {resourceType} from the camera or gallery. It uploads through your backend right after
-                  selection, and the post record is created when you submit.
+                  {resourceType === 'image'
+                    ? 'Pick one image, preview it with an Instagram-style filter, and the filtered result will be captured before upload when you tap Share.'
+                    : 'Pick one video from the camera or gallery. It uploads through your backend right after selection, and the post record is created when you submit.'}
                 </Text>
 
                 <View style={styles.pickerActions}>
                   <Pressable style={styles.pickerButton} onPress={handleOpenCamera}>
-                    <Text style={styles.pickerButtonText}>Open Camera</Text>
+                    <View style={styles.pickerButtonContent}>
+                      <Svg width={22} height={22} viewBox="0 0 24 24">
+                        <Path
+                          d="M4.5 8.5C4.5 7.67 5.17 7 6 7H8.1L9.3 5.5H14.7L15.9 7H18C18.83 7 19.5 7.67 19.5 8.5V17C19.5 17.83 18.83 18.5 18 18.5H6C5.17 18.5 4.5 17.83 4.5 17V8.5Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M12 10C13.38 10 14.5 11.12 14.5 12.5C14.5 13.88 13.38 15 12 15C10.62 15 9.5 13.88 9.5 12.5C9.5 11.12 10.62 10 12 10Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                      </Svg>
+                      <Text style={styles.pickerButtonText}>Open Camera</Text>
+                    </View>
                   </Pressable>
                   <Pressable style={styles.pickerButton} onPress={handleOpenGallery}>
-                    <Text style={styles.pickerButtonText}>Open Gallery</Text>
+                    <View style={styles.pickerButtonContent}>
+                      <Svg width={22} height={22} viewBox="0 0 24 24">
+                        <Rect
+                          x="4.5"
+                          y="5.5"
+                          width="15"
+                          height="13"
+                          rx="2.5"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                        <Path
+                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M9 9.25H9.01"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                      </Svg>
+                      <Text style={styles.pickerButtonText}>Open Gallery</Text>
+                    </View>
                   </Pressable>
                 </View>
 
+                {resourceType === 'image' && media.uri.trim() ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.filterList}>
+                    {IMAGE_FILTER_OPTIONS.map((filterOption) => {
+                      const active = selectedFilter === filterOption.key;
+                      return (
+                        <Pressable
+                          key={filterOption.key}
+                          style={[styles.filterChip, active && styles.filterChipActive]}
+                          onPress={() => setSelectedFilter(filterOption.key)}>
+                          <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                            {filterOption.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                ) : null}
+
                 {isUploading ? (
-                  <Text style={styles.helperText}>Uploading media...</Text>
+                  <Text style={styles.helperText}>
+                    {resourceType === 'image' ? 'Uploading image...' : 'Uploading media...'}
+                  </Text>
                 ) : uploadedMedia ? (
                   <Text style={styles.helperText}>Selected media is uploaded and ready to post.</Text>
+                ) : resourceType === 'image' && media.uri.trim() ? (
+                  <Text style={styles.helperText}>Selected image is ready. The chosen filter will be saved into the shared post.</Text>
                 ) : null}
               </>
             )}
@@ -444,11 +956,17 @@ export const CreatePostScreen: React.FC = () => {
               disabled={!canSubmit}
               onPress={handleCreatePost}
               style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}>
-              {isSubmitting || isUploading ? (
-                <ActivityIndicator color={Colors.white} />
-              ) : (
-                <Text style={styles.submitText}>Share</Text>
-              )}
+              <LinearGradient
+                colors={Gradients.addButton as unknown as string[]}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={styles.submitButtonGradient}>
+                {isSubmitting || isUploading ? (
+                  <ActivityIndicator color={Colors.white} />
+                ) : (
+                  <Text style={styles.submitText}>Share</Text>
+                )}
+              </LinearGradient>
             </Pressable>
           </ScrollView>
         </View>
@@ -503,7 +1021,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.bg.tertiary,
   },
   eyebrow: {
-    color: Colors.accent.teal,
+    color: Colors.accent.purpleLight,
     fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -514,7 +1032,17 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  closeText: {
+  closeButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.glass.surface,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+  },
+  closeButtonText: {
     color: Colors.text.secondary,
     fontSize: 14,
     fontWeight: '700',
@@ -530,29 +1058,34 @@ const styles = StyleSheet.create({
   segmentButton: {
     flex: 1,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.glass.border,
-    backgroundColor: Colors.glass.surface,
     paddingVertical: 12,
     alignItems: 'center',
-  },
-  segmentButtonActive: {
-    borderColor: Colors.accent.purpleLight,
-    backgroundColor: 'rgba(123,97,255,0.18)',
+    justifyContent: 'center',
   },
   segmentLabel: {
     color: Colors.text.secondary,
     fontSize: 14,
     fontWeight: '700',
   },
+  segmentIconLabelWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  segmentLabelImage: {
+    fontSize: 11,
+  },
   segmentLabelActive: {
-    color: Colors.text.primary,
+    color: Gradients.addButton[0],
   },
   previewCard: {
     overflow: 'hidden',
     borderRadius: 22,
     backgroundColor: Colors.bg.tertiary,
     minHeight: 180,
+  },
+  previewShot: {
+    width: '100%',
   },
   previewImage: {
     width: '100%',
@@ -578,6 +1111,15 @@ const styles = StyleSheet.create({
   textPreviewPlaceholder: {
     minHeight: 160,
   },
+  textPostPreviewContent: {
+    fontSize: 28,
+    fontWeight: '700',
+    lineHeight: 38,
+    textAlign: 'center',
+  },
+  textPostPreviewPlaceholderText: {
+    opacity: 0.78,
+  },
   helperText: {
     color: Colors.text.tertiary,
     fontSize: 13,
@@ -585,6 +1127,69 @@ const styles = StyleSheet.create({
   },
   fieldGroup: {
     gap: 8,
+  },
+  colorOptionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  fontStyleOptionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  fontStyleChip: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fontStyleChipActive: {
+    borderColor: Colors.accent.purpleLight,
+    backgroundColor: 'rgba(123,97,255,0.18)',
+  },
+  fontStyleChipText: {
+    color: Colors.text.secondary,
+    fontSize: 13,
+  },
+  fontStyleChipTextActive: {
+    color: Colors.text.primary,
+  },
+  colorSwatch: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textPostColorSwatch: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+  },
+  colorSwatchActive: {
+    borderColor: Colors.white,
+  },
+  colorSwatchInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+  },
+  textColorSwatch: {
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  textColorSwatchInner: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: 'rgba(15,23,42,0.86)',
   },
   pickerActions: {
     flexDirection: 'row',
@@ -600,10 +1205,42 @@ const styles = StyleSheet.create({
     borderColor: Colors.glass.borderBright,
     backgroundColor: Colors.glass.surface,
   },
+  pickerButtonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   pickerButtonText: {
     color: Colors.text.primary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  filterList: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    borderColor: Colors.accent.teal,
+    backgroundColor: 'rgba(78,205,196,0.18)',
+  },
+  filterChipText: {
+    color: Colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  filterChipTextActive: {
+    color: Colors.text.primary,
   },
   row: {
     flexDirection: 'row',
@@ -644,13 +1281,17 @@ const styles = StyleSheet.create({
   submitButton: {
     minHeight: 54,
     borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.accent.purple,
     marginTop: 6,
+    overflow: 'hidden',
   },
   submitButtonDisabled: {
     opacity: 0.55,
+  },
+  submitButtonGradient: {
+    minHeight: 54,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   submitText: {
     color: Colors.white,

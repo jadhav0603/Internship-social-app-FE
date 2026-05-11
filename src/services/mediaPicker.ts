@@ -1,4 +1,5 @@
 import {NativeModules, TurboModuleRegistry} from 'react-native';
+import type {TurboModule} from 'react-native';
 import type {
   Asset,
   CameraOptions,
@@ -6,7 +7,7 @@ import type {
   ImagePickerResponse,
 } from 'react-native-image-picker';
 
-type ImagePickerNativeModule = {
+interface ImagePickerNativeModule extends TurboModule {
   launchCamera: (
     options: CameraOptions & ImageLibraryOptions,
     callback: (response: ImagePickerResponse) => void,
@@ -15,7 +16,7 @@ type ImagePickerNativeModule = {
     options: CameraOptions & ImageLibraryOptions,
     callback: (response: ImagePickerResponse) => void,
   ) => void;
-};
+}
 
 const DEFAULT_OPTIONS: CameraOptions & ImageLibraryOptions = {
   mediaType: 'photo',
@@ -35,7 +36,9 @@ const DEFAULT_OPTIONS: CameraOptions & ImageLibraryOptions = {
 };
 
 const getNativeImagePicker = (): ImagePickerNativeModule => {
-  const turboModule = TurboModuleRegistry.get<ImagePickerNativeModule>('ImagePicker');
+  const turboModule = TurboModuleRegistry.get('ImagePicker') as
+    | ImagePickerNativeModule
+    | undefined;
   const bridgedModule = NativeModules.ImagePicker as ImagePickerNativeModule | undefined;
   const nativeModule = turboModule || bridgedModule;
 

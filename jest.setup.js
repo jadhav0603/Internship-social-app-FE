@@ -5,11 +5,31 @@ jest.mock('@react-navigation/native', () => {
 
   return {
     NavigationContainer: ({children}) => React.createElement(React.Fragment, null, children),
+    useIsFocused: () => true,
     useNavigation: () => ({
       navigate: jest.fn(),
+      goBack: jest.fn(),
     }),
+    useIsFocused: () => true,
     useRoute: () => ({
       name: 'Home',
+    }),
+  };
+});
+
+jest.mock('@react-navigation/bottom-tabs', () => {
+  const React = require('react');
+
+  return {
+    createBottomTabNavigator: () => ({
+      Navigator: ({children}) => React.createElement(React.Fragment, null, children),
+      Screen: ({children, component: Component}) => {
+        if (typeof children === 'function') {
+          return children({});
+        }
+
+        return Component ? React.createElement(Component) : null;
+      },
     }),
   };
 });
@@ -64,17 +84,32 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: {
+      createAnimatedComponent: jest.fn((Component) => Component),
       FlatList: MockFlatList,
       Image: ReactNative.Image,
       View: ReactNative.View,
+      createAnimatedComponent: Component => Component,
     },
+    FadeIn: {},
+    FadeInDown: {},
+    Layout: {},
     Easing: {
       ease: jest.fn(),
       out: jest.fn((easing) => easing),
     },
+    FadeIn: {
+      duration: jest.fn(() => ({})),
+    },
+    FadeInDown: {
+      duration: jest.fn(() => ({})),
+    },
+    Layout: {
+      springify: jest.fn(() => ({})),
+    },
     Extrapolation: {
       CLAMP: 'clamp',
     },
+    createAnimatedComponent: Component => Component,
     interpolate: jest.fn(() => 1),
     useAnimatedScrollHandler: jest.fn((handlers) => handlers),
     useAnimatedStyle: jest.fn(() => ({})),
@@ -83,7 +118,58 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(() => Promise.resolve({didCancel: false, assets: []})),
+  launchImageLibrary: jest.fn(() => Promise.resolve({didCancel: false, assets: []})),
+}));
+
+jest.mock('react-native-fast-image', () => {
+  const React = require('react');
+  const ReactNative = require('react-native');
+
+  const FastImage = React.forwardRef((props, ref) =>
+    React.createElement(ReactNative.Image, {...props, ref}),
+  );
+
+  FastImage.resizeMode = {
+    contain: 'contain',
+    cover: 'cover',
+    stretch: 'stretch',
+    center: 'center',
+  };
+  FastImage.priority = {
+    low: 'low',
+    normal: 'normal',
+    high: 'high',
+  };
+  FastImage.cacheControl = {
+    immutable: 'immutable',
+    web: 'web',
+    cacheOnly: 'cacheOnly',
+  };
+
+  return FastImage;
+});
+
+jest.mock('react-native-modal', () => {
+  const React = require('react');
+  const ReactNative = require('react-native');
+
+  return ({children, isVisible}) =>
+    isVisible ? React.createElement(ReactNative.View, null, children) : null;
+});
+
 jest.mock('react-native-linear-gradient', () => {
+  const ReactNative = require('react-native');
+  return ReactNative.View;
+});
+
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(() => Promise.resolve({assets: []})),
+  launchImageLibrary: jest.fn(() => Promise.resolve({assets: []})),
+}));
+
+jest.mock('react-native-modal', () => {
   const ReactNative = require('react-native');
   return ReactNative.View;
 });
@@ -97,6 +183,9 @@ jest.mock('@react-native-community/blur', () => {
 
 jest.mock('@react-native-firebase/auth', () => {
   const currentUser = {
+    emailVerified: false,
+    reload: jest.fn(() => Promise.resolve()),
+    sendEmailVerification: jest.fn(() => Promise.resolve()),
     updateProfile: jest.fn(() => Promise.resolve()),
   };
 
@@ -173,3 +262,15 @@ jest.mock('@react-native-firebase/messaging', () => {
     AuthorizationStatus: messagingModule.AuthorizationStatus,
   };
 });
+
+const ReactNative = require('react-native');
+
+const createAnimationMock = () => ({
+  start: jest.fn((callback) => callback?.({finished: true})),
+  stop: jest.fn(),
+  reset: jest.fn(),
+});
+
+ReactNative.Animated.timing = jest.fn(() => createAnimationMock());
+ReactNative.Animated.spring = jest.fn(() => createAnimationMock());
+ReactNative.Animated.decay = jest.fn(() => createAnimationMock());

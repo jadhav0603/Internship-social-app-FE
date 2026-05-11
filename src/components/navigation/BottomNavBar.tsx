@@ -17,6 +17,7 @@ import {NAV} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Gradients} from '../../theme/gradients';
 import {useFeedStore} from '../../store/feedStore';
+import {useKeyboardVisibility} from '../../hooks/useKeyboardVisibility';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -131,13 +132,21 @@ const TabButton: React.FC<TabButtonProps> = memo(({active, children, isAdd, onPr
   );
 });
 
-export const BottomNavBar: React.FC<BottomTabBarProps> = ({navigation, state}) => {
+export const BottomNavBar: React.FC<Partial<BottomTabBarProps>> = props => {
+  const {navigation, state} = props;
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const setActiveTab = useFeedStore(store => store.setActiveTab);
-  const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
+  const isKeyboardVisible = useKeyboardVisibility();
+  const activeRouteName = state?.routes?.[state.index]?.name as
+    | keyof AppTabParamList
+    | undefined;
 
   const handlePress = useCallback(
     (name: keyof AppTabParamList) => {
+      if (!navigation) {
+        return;
+      }
+
       setActiveTab(name);
 
       if (activeRouteName !== name) {
@@ -146,6 +155,10 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({navigation, state}) =
     },
     [activeRouteName, navigation, setActiveTab],
   );
+
+  if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {
+    return null;
+  }
 
   return (
     <View style={styles.container} pointerEvents="box-none">
