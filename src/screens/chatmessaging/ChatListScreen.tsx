@@ -1,8 +1,9 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Modal,
   Pressable,
   StatusBar,
@@ -41,7 +42,11 @@ type RowItem =
   | {kind: 'conversation'; id: string; conversation: ChatConversationSummary}
   | {kind: 'friend'; id: string; user: ChatDirectoryUser};
 
+type FilterType = 'all' | 'unread' | 'recent' | 'friends';
+
 const getSearchableName = (value?: string | null) => value?.toLowerCase().trim() || '';
+
+const getDisplayName = (value?: string | null) => value?.trim() || 'Unknown user';
 
 const formatMessageTime = (value?: string | null) => {
   if (!value) return '';
@@ -59,12 +64,55 @@ const formatMessageTime = (value?: string | null) => {
 };
 
 // ── SVG Icons ────────────────────────────────────────────
-const SearchIcon = () => (
+const SearchIcon = ({color = 'rgba(255,255,255,0.4)'}: {color?: string}) => (
   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-    <Circle cx="11" cy="11" r="8" stroke="rgba(255,255,255,0.4)" strokeWidth={1.8} />
-    <Line x1="21" y1="21" x2="16.65" y2="16.65" stroke="rgba(255,255,255,0.4)" strokeWidth={1.8} strokeLinecap="round" />
+    <Circle cx="11" cy="11" r="8" stroke={color} strokeWidth={1.8} />
+    <Line x1="21" y1="21" x2="16.65" y2="16.65" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
   </Svg>
 );
+
+const ChevronRightIcon = () => (
+  <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M9 18l6-6-6-6"
+      stroke="rgba(255,255,255,0.45)"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+const FilterTab = ({
+  type,
+  label,
+  badge,
+  activeFilter,
+  onPress,
+}: {
+  type: FilterType;
+  label: string;
+  badge?: number;
+  activeFilter: FilterType;
+  onPress: (type: FilterType) => void;
+}) => {
+  const active = activeFilter === type;
+
+  return (
+    <Pressable
+      style={[styles.filterTab, active && styles.filterTabActive]}
+      onPress={() => onPress(type)}>
+      <Text style={[styles.filterText, active && styles.filterTextActive]}>
+        {label}
+      </Text>
+      {badge ? (
+        <View style={styles.filterBadge}>
+          <Text style={styles.filterBadgeText}>{badge > 99 ? '99+' : badge}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+};
 
 const PinIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -109,22 +157,42 @@ const ChatListScreen = ({
   onDeleteConversation,
 }: ChatListScreenProps) => {
   const insets = useSafeAreaInsets();
+  const searchInputRef = useRef<TextInput | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [optionsVisible, setOptionsVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [selectedConversation, setSelectedConversation] =
     useState<ChatConversationSummary | null>(null);
+  const unreadCount = conversations.reduce(
+    (total, conversation) => total + conversation.unreadCount,
+    0,
+  );
 
   const rows = useMemo(() => {
     const query = getSearchableName(searchQuery);
     const matchedConversations = conversations.filter(conversation => {
       const name = getDisplayName(conversation.otherParticipant.displayName).toLowerCase();
-      return !query || name.includes(query);
+      const email = getSearchableName(conversation.otherParticipant.email);
+      const matchesQuery = !query || name.includes(query) || email.includes(query);
+
+      if (!matchesQuery) {
+        return false;
+      }
+
+      if (activeFilter === 'unread') {
+        return conversation.unreadCount > 0;
+      }
+
+      return activeFilter !== 'friends';
     });
     const matchedFriends = users.filter(user => {
       const name = getDisplayName(user.displayName).toLowerCase();
-      return !query || name.includes(query);
+      const email = getSearchableName(user.email);
+      const matchesQuery = !query || name.includes(query) || email.includes(query);
+
+      return matchesQuery && activeFilter !== 'unread' && activeFilter !== 'recent';
     });
 
     const items: RowItem[] = [];
@@ -152,7 +220,7 @@ const ChatListScreen = ({
     }
 
     return items;
-  }, [conversations, searchQuery, users]);
+  }, [activeFilter, conversations, searchQuery, users]);
 
   const toggleSearch = () => {
     setShowSearch(current => {
@@ -274,6 +342,8 @@ const ChatListScreen = ({
                 <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
                 <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
               </View>
+            </View>
+          ) : null}
 
           {loading || actionLoading ? (
             <View style={styles.loadingWrap}>
@@ -483,6 +553,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row', marginBottom: spacing.lg,
     paddingHorizontal: 4, gap: spacing.lg,
   },
+  filterTab: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  filterTabActive: {
+    backgroundColor: 'rgba(111, 169, 255, 0.16)',
+    borderColor: 'rgba(111, 169, 255, 0.32)',
+  },
+  filterText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  filterTextActive: {
+    color: colors.textPrimary,
+  },
+  filterBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    backgroundColor: colors.accent,
+  },
+  filterBadgeText: {
+    color: '#000',
+    fontSize: 10,
+    fontWeight: '800',
+  },
   searchToggleButton: {
     width: 34,
     height: 34,
@@ -538,6 +645,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(45, 212, 255, 0.15)',
   },
   avatarText: {color: colors.textPrimary, fontSize: 20, fontWeight: '700'},
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 26,
+  },
   body: {flex: 1, gap: 3},
   topRow: {flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm},
   name: {flex: 1, color: colors.textPrimary, fontSize: 16, fontWeight: '600'},

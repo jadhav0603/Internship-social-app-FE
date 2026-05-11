@@ -24,7 +24,7 @@ import {
   View,
 } from 'react-native';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
-import DocumentPicker from 'react-native-document-picker';
+import {errorCodes, isErrorWithCode, pick, types} from '@react-native-documents/picker';
 import Modal from 'react-native-modal';
 import LinearGradient from 'react-native-linear-gradient';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
@@ -752,15 +752,17 @@ const ChatConversationScreen = ({
     setShowAttachSheet(false);
 
     try {
-      const result = await DocumentPicker.pick({
+      const result = await pick({
         allowMultiSelection: true,
-        copyTo: 'cachesDirectory',
-        type: [DocumentPicker.types.allFiles],
+        type: [types.allFiles],
       });
 
       appendDocumentAssets(result);
     } catch (error) {
-      if (DocumentPicker.isCancel(error)) {
+      if (
+        isErrorWithCode(error) &&
+        error.code === errorCodes.OPERATION_CANCELED
+      ) {
         return;
       }
 
