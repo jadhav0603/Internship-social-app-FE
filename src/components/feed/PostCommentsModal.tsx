@@ -61,7 +61,6 @@ type CommentRowProps = {
   onToggleReplies: (comment: CommentItem) => void;
   onLoadMoreReplies: (commentId: string) => void;
   onOpenMenu: (comment: CommentItem) => void;
-  onToggleHiddenPreview: (commentId: string) => void;
 };
 
 const CloseIcon = () => (
@@ -155,19 +154,14 @@ const CommentRow: React.FC<CommentRowProps> = ({
   comment,
   isReply = false,
   replyState,
-  isHiddenExpanded,
   isBusy,
   onReply,
   onToggleLike,
   onToggleReplies,
   onLoadMoreReplies,
   onOpenMenu,
-  onToggleHiddenPreview,
 }) => {
-  const hiddenExpanded = isHiddenExpanded(comment.id);
-  const hiddenText = comment.originalText || comment.text;
-  const visibleText =
-    comment.isHidden && !hiddenExpanded ? 'Comment hidden by post owner' : hiddenText;
+  const visibleText = comment.text;
   const timeLabel = formatRelativeTime(comment.createdAt);
   const hasMenu =
     comment.permissions.canDelete || comment.permissions.canModerate || comment.permissions.canEdit;
@@ -216,25 +210,12 @@ const CommentRow: React.FC<CommentRowProps> = ({
           <Text
             style={[
               styles.commentText,
-              comment.isHidden && !hiddenExpanded ? styles.hiddenCommentText : null,
               comment.isDeleted ? styles.deletedCommentText : null,
             ]}>
             {visibleText}
           </Text>
 
-          {comment.isHidden ? (
-            <Pressable
-              onPress={() => onToggleHiddenPreview(comment.id)}
-              style={styles.inlineActionButton}>
-              <Text style={styles.inlineActionButtonText}>
-                {hiddenExpanded ? 'Hide comment' : 'Show comment'}
-              </Text>
-            </Pressable>
-          ) : null}
 
-          {!!comment.hiddenReason && comment.isHidden && hiddenExpanded ? (
-            <Text style={styles.hiddenReasonText}>{comment.hiddenReason}</Text>
-          ) : null}
 
           <View style={styles.commentFooterRow}>
             <View style={styles.commentFooterLeft}>
@@ -275,14 +256,12 @@ const CommentRow: React.FC<CommentRowProps> = ({
                   key={reply.id}
                   comment={reply}
                   isReply
-                  isHiddenExpanded={isHiddenExpanded}
                   isBusy={isBusy}
                   onReply={onReply}
                   onToggleLike={onToggleLike}
                   onToggleReplies={onToggleReplies}
                   onLoadMoreReplies={onLoadMoreReplies}
                   onOpenMenu={onOpenMenu}
-                  onToggleHiddenPreview={onToggleHiddenPreview}
                 />
               ))}
 
@@ -347,7 +326,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThreadState>>({});
-  const [expandedHiddenComments, setExpandedHiddenComments] = useState<Record<string, boolean>>({});
   const [busyCommentIds, setBusyCommentIds] = useState<Record<string, boolean>>({});
   const [composerText, setComposerText] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -502,7 +480,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     setComposerText('');
     setReplyTarget(null);
     setReplyThreads({});
-    setExpandedHiddenComments({});
     setBusyCommentIds({});
     loadComments(1, 'replace').catch(() => {});
   }, [loadComments, postId, visible]);
@@ -552,12 +529,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     [loadReplies, replyThreads],
   );
 
-  const handleToggleHiddenPreview = useCallback((commentId: string) => {
-    setExpandedHiddenComments(current => ({
-      ...current,
-      [commentId]: !current[commentId],
-    }));
-  }, []);
 
   const handleReply = useCallback((comment: CommentItem) => {
     setReplyTarget({
@@ -636,39 +607,39 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
       try {
         await socialApi.deleteComment(comment.id);
+
+        // Decrement post comment count
         onPostUpdate(comment.postId, currentPost => ({
           ...currentPost,
           commentsCount: clampCount(currentPost.commentsCount - 1),
         }));
 
         if (comment.parentId) {
-          patchReplyThreadComment(comment.parentId, comment.id, currentComment => ({
-            ...currentComment,
-            isDeleted: true,
-            text: 'Comment deleted.',
-            isPinned: false,
-            permissions: {
-              ...currentComment.permissions,
-              canEdit: false,
-              canReply: false,
-            },
-          }));
-          patchTopLevelComment(comment.parentId, currentComment => ({
-            ...currentComment,
-            repliesCount: clampCount(currentComment.repliesCount - 1),
+          // Reply: remove it from the reply thread entirely
+          setReplyThreads(current => {
+            const thread = current[comment.parentId!];
+            if (!thread) {return current;}
+            return {
+              ...current,
+              [comment.parentId!]: {
+                ...thread,
+                items: thread.items.filter(r => r.id !== comment.id),
+              },
+            };
+          });
+          // Decrement the parent's repliesCount
+          patchTopLevelComment(comment.parentId, c => ({
+            ...c,
+            repliesCount: clampCount(c.repliesCount - 1),
           }));
         } else {
-          patchTopLevelComment(comment.id, currentComment => ({
-            ...currentComment,
-            isDeleted: true,
-            text: 'Comment deleted.',
-            isPinned: false,
-            permissions: {
-              ...currentComment.permissions,
-              canEdit: false,
-              canReply: false,
-            },
-          }));
+          // Top-level: remove comment AND its entire reply thread from state
+          setComments(current => current.filter(c => c.id !== comment.id));
+          setReplyThreads(current => {
+            const next = {...current};
+            delete next[comment.id];
+            return next;
+          });
         }
       } catch (actionError) {
         Alert.alert(
@@ -679,8 +650,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         markBusy(comment.id, false);
       }
     },
-    [markBusy, onPostUpdate, patchReplyThreadComment, patchTopLevelComment],
+    [markBusy, onPostUpdate, patchTopLevelComment],
   );
+
+
 
   const handleTogglePin = useCallback(
     async (comment: CommentItem) => {
@@ -701,28 +674,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     [loadComments, markBusy],
   );
 
-  const handleToggleHide = useCallback(
-    async (comment: CommentItem) => {
-      markBusy(comment.id, true);
-
-      try {
-        await socialApi.hideComment(
-          comment.id,
-          !comment.isHidden,
-          comment.isHidden ? '' : 'Hidden by post owner.',
-        );
-        await loadComments(1, 'replace');
-      } catch (actionError) {
-        Alert.alert(
-          'Unable to update visibility',
-          actionError instanceof Error ? actionError.message : 'Please try again.',
-        );
-      } finally {
-        markBusy(comment.id, false);
-      }
-    },
-    [loadComments, markBusy],
-  );
 
   const handleOpenMenu = useCallback(
     (comment: CommentItem) => {
@@ -861,14 +812,12 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
                 <CommentRow
                   comment={item}
                   replyState={replyThreads[item.id]}
-                  isHiddenExpanded={commentId => Boolean(expandedHiddenComments[commentId])}
                   isBusy={commentId => Boolean(busyCommentIds[commentId])}
                   onReply={handleReply}
                   onToggleLike={handleToggleCommentLike}
                   onToggleReplies={handleToggleReplies}
                   onLoadMoreReplies={handleLoadMoreReplies}
                   onOpenMenu={handleOpenMenu}
-                  onToggleHiddenPreview={handleToggleHiddenPreview}
                 />
               )}
               ListEmptyComponent={
@@ -937,7 +886,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         onBackdropPress={() => setMenuComment(null)}
         onBackButtonPress={() => setMenuComment(null)}
         style={styles.actionModal}
-        propagateSwipe>
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        backdropOpacity={0.4}
+        useNativeDriver>
         <View style={styles.actionSheet}>
           <Text style={styles.actionTitle}>Comment actions</Text>
 
@@ -957,46 +909,15 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </Pressable>
           ) : null}
 
-          {menuComment?.permissions.canModerate ? (
-            <Pressable
-              style={styles.actionSheetButton}
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleToggleHide(activeComment).catch(() => {});
-                }
-              }}>
-              <Text style={styles.actionSheetButtonText}>
-                {menuComment.isHidden ? 'Show comment to everyone' : 'Hide comment'}
-              </Text>
-            </Pressable>
-          ) : null}
-
           {menuComment?.permissions.canDelete ? (
             <Pressable
               style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
               onPress={() => {
                 const activeComment = menuComment;
                 setMenuComment(null);
-                if (!activeComment) {
-                  return;
+                if (activeComment) {
+                  handleDeleteComment(activeComment).catch(() => {});
                 }
-
-                Alert.alert(
-                  'Delete comment',
-                  'This action cannot be undone.',
-                  [
-                    {text: 'Cancel', style: 'cancel'},
-                    {
-                      text: 'Delete',
-                      style: 'destructive',
-                      onPress: () => {
-                        handleDeleteComment(activeComment).catch(() => {});
-                      },
-                    },
-                  ],
-                );
               }}>
               <Text style={styles.actionSheetButtonDangerText}>Delete comment</Text>
             </Pressable>
@@ -1020,10 +941,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   actionModal: {
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     margin: 0,
-    paddingHorizontal: 12,
-    paddingBottom: 18,
+    paddingHorizontal: 32,
   },
   sheet: {
     height: '86%',
@@ -1335,14 +1255,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   actionSheet: {
-    borderRadius: 24,
+    borderRadius: 20,
     paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 12,
-    backgroundColor: '#1B1E23',
+    backgroundColor: '#1C1E24',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 12,
   },
   actionTitle: {
     color: Colors.text.secondary,
@@ -1351,14 +1279,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   actionSheetButton: {
-    minHeight: 54,
-    borderRadius: 18,
+    minHeight: 52,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: '#26292F',
   },
   actionSheetButtonDanger: {
-    backgroundColor: 'rgba(255,59,48,0.12)',
+    backgroundColor: '#2A1A1A',
   },
   actionSheetButtonText: {
     color: Colors.text.primary,
@@ -1371,11 +1299,11 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
   },
   actionSheetCancel: {
-    minHeight: 52,
-    borderRadius: 18,
+    minHeight: 50,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#26292F',
   },
   actionSheetCancelText: {
     color: Colors.text.primary,
