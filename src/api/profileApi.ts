@@ -27,10 +27,16 @@ const readJsonResponse = async <T>(
 };
 
 const requestProfile = async (
-  path: string,
   token: string,
   method: 'GET' | 'PUT',
-  body?: {displayName?: string; bio?: string; photoURL?: string; profileImage?: string},
+  body?: {
+    displayName?: string;
+    bio?: string;
+    photoURL?: string;
+    profileImage?: string;
+    coverImg?: string;
+  },
+  path: string = '/profile/me',
 ): Promise<BackendUser> => {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -54,11 +60,17 @@ const requestProfile = async (
 };
 
 export const profileApi = {
-  getMyProfile: (token: string) => requestProfile('/profile/me', token, 'GET'),
-  getProfileById: (token: string, userId: string) =>
-    requestProfile(`/profile/${encodeURIComponent(userId)}`, token, 'GET'),
+  getMyProfile: (token: string) => requestProfile(token, 'GET'),
+  getUserProfile: (token: string, identifier: string) =>
+    requestProfile(token, 'GET', undefined, `/profile/users/${encodeURIComponent(identifier)}`),
   updateMyProfile: (
     token: string,
-    body: {displayName?: string; bio?: string; photoURL?: string; profileImage?: string},
-  ) => requestProfile('/profile/me', token, 'PUT', body),
+    body: {
+      displayName?: string;
+      bio?: string;
+      photoURL?: string;
+      profileImage?: string;
+      coverImg?: string;
+    },
+  ) => requestProfile(token, 'PUT', body),
 };

@@ -1,11 +1,14 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
-import {useNavigation} from '@react-navigation/native';
+import {type RouteProp, useNavigation, useRoute} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {Alert} from 'react-native';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {getBackendUserProfile} from '../../services/backendAuth';
 import {
+  clearConversation,
+  deleteConversationMessages,
+  deleteConversation,
   ensureConversation,
   fetchChatUsers,
   fetchConversations,
@@ -26,6 +29,7 @@ import {
   subscribeToChatSocketEvent,
   subscribeToChatSocketLifecycle,
   type ConversationUpdatePayload,
+  type MessageUpdatePayload,
   type MessageStatusPayload,
   type RealtimeMessagePayload,
   type TypingPayload,
@@ -175,6 +179,34 @@ const replaceMessage = (
   );
 };
 
+const applyMessageUpdate = (
+  items: ChatMessage[],
+  payload: MessageUpdatePayload,
+  currentUserId: string,
+) => {
+  if (payload.action === 'edit' && payload.message) {
+    return replaceMessage(items, payload.message.id, payload.message);
+  }
+
+  if (payload.action === 'delete:self') {
+    if (payload.actorUserId && payload.actorUserId !== currentUserId) {
+      return items;
+    }
+
+    const deletedIds = new Set(payload.messageIds);
+    return items.filter(item => !deletedIds.has(item.id));
+  }
+
+  if (payload.action === 'delete:everyone') {
+    const replacements = new Map(
+      (payload.messages || []).map(message => [message.id, message]),
+    );
+    return items.map(item => replacements.get(item.id) || item);
+  }
+
+  return items;
+};
+
 const createTempMessage = (
   conversationId: string,
   currentUserId: string,
@@ -232,6 +264,8 @@ const buildOptimisticConversation = (
 const ChatMessagingScreen = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Messenger'>>();
+  const routeParticipantUserId = route.params?.participantUserId?.trim() || '';
   const {hydrateUnread, upsertConversationUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
@@ -249,6 +283,7 @@ const ChatMessagingScreen = () => {
   const lastReadAtRef = useRef<string | null>(null);
   const optimisticMessageIdByClientIdRef = useRef<Record<string, string>>({});
   const lastReconnectSyncAtRef = useRef<string | null>(null);
+  const openedParticipantUserIdRef = useRef('');
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -257,6 +292,17 @@ const ChatMessagingScreen = () => {
   useEffect(() => {
     currentUserIdRef.current = currentUserId;
   }, [currentUserId]);
+
+  useEffect(() => {
+    if (!routeParticipantUserId) {
+      openedParticipantUserIdRef.current = '';
+      return;
+    }
+
+    if (openedParticipantUserIdRef.current && openedParticipantUserIdRef.current !== routeParticipantUserId) {
+      openedParticipantUserIdRef.current = '';
+    }
+  }, [routeParticipantUserId]);
 
   const refreshChatDirectory = useCallback(async (options?: {silent?: boolean}) => {
     setDirectoryLoading(true);
@@ -269,7 +315,18 @@ const ChatMessagingScreen = () => {
 
       const sorted = sortConversations(conversationResponse.items);
       setConversations(sorted);
-      setUsers(directoryUsers);
+      setUsers(
+        directoryUsers.map(user => {
+          const existingConversation = sorted.find(
+            conversation => conversation.otherParticipant.id === user.id,
+          );
+
+          return {
+            ...user,
+            existingConversationId: existingConversation?.id || null,
+          };
+        }),
+      );
       hydrateUnread(sorted);
     } catch (error) {
       if (!options?.silent) {
@@ -458,6 +515,18 @@ const ChatMessagingScreen = () => {
         );
       },
     );
+    const unsubscribeMessageUpdate = subscribeToChatSocketEvent(
+      CHAT_SOCKET_EVENTS.messageUpdate,
+      (payload: MessageUpdatePayload) => {
+        if (payload.conversationId !== selectedConversationRef.current?.id) {
+          return;
+        }
+
+        setMessages(current =>
+          applyMessageUpdate(current, payload, currentUserIdRef.current),
+        );
+      },
+    );
     const unsubscribeTyping = subscribeToChatSocketEvent(
       CHAT_SOCKET_EVENTS.typing,
       (payload: TypingPayload) => {
@@ -511,6 +580,7 @@ const ChatMessagingScreen = () => {
       unsubscribeMessageNew();
       unsubscribeMessageStatus();
       unsubscribeConversationUpdate();
+      unsubscribeMessageUpdate();
       unsubscribeTyping();
       unsubscribeLifecycle();
     };
@@ -603,6 +673,23 @@ const ChatMessagingScreen = () => {
     [conversations, upsertConversationUnread],
   );
 
+  useEffect(() => {
+    if (!routeParticipantUserId || !currentUserId || conversationLoading) {
+      return;
+    }
+
+    if (selectedConversationRef.current) {
+      return;
+    }
+
+    if (openedParticipantUserIdRef.current === routeParticipantUserId) {
+      return;
+    }
+
+    openedParticipantUserIdRef.current = routeParticipantUserId;
+    openConversation({participantUserId: routeParticipantUserId}).catch(() => {});
+  }, [conversationLoading, currentUserId, openConversation, routeParticipantUserId]);
+
   const handleBackFromConversation = useCallback(() => {
     if (selectedConversationRef.current) {
       leaveConversationRoom(selectedConversationRef.current.id).catch(() => {});
@@ -614,6 +701,19 @@ const ChatMessagingScreen = () => {
     setMessages([]);
     setSelectedConversation(null);
   }, []);
+
+  const handleOpenParticipantProfile = useCallback(() => {
+    if (!selectedConversation?.otherParticipant) {
+      return;
+    }
+
+    const participant = selectedConversation.otherParticipant;
+    navigation.navigate('UserProfile', {
+      userId: participant.id,
+      firebaseUid: participant.firebaseUid,
+      displayName: participant.displayName || participant.email,
+    });
+  }, [navigation, selectedConversation]);
 
   const handleTypingChange = useCallback((isTyping: boolean) => {
     if (!selectedConversationRef.current) {
@@ -753,6 +853,61 @@ const ChatMessagingScreen = () => {
     [upsertConversationUnread],
   );
 
+  const handleDeleteMessages = useCallback(
+    async (params: {messageIds: string[]; scope: 'self' | 'everyone'}) => {
+      if (!selectedConversationRef.current) {
+        return;
+      }
+
+      const result = await deleteConversationMessages(
+        selectedConversationRef.current.id,
+        params,
+      );
+      const replacementMap = new Map(
+        result.messages.map(message => [message.id, message]),
+      );
+
+      setMessages(current => {
+        if (params.scope === 'self') {
+          const deletedIds = new Set(result.messageIds);
+          return current.filter(item => !deletedIds.has(item.id));
+        }
+
+        return current.map(item => replacementMap.get(item.id) || item);
+      });
+
+      await syncSelectedConversationState(selectedConversationRef.current.id, {
+        silent: true,
+      });
+    },
+    [syncSelectedConversationState],
+  );
+
+  const handleClearConversation = useCallback(async () => {
+    if (!selectedConversationRef.current) {
+      return;
+    }
+
+    await clearConversation(selectedConversationRef.current.id);
+    await syncSelectedConversationState(selectedConversationRef.current.id, {
+      silent: true,
+    });
+  }, [syncSelectedConversationState]);
+
+  const handleDeleteConversation = useCallback(
+    async (conversationId: string) => {
+      await deleteConversation(conversationId);
+
+      if (selectedConversationRef.current?.id === conversationId) {
+        setMessages([]);
+        setSelectedConversation(null);
+      }
+
+      await refreshChatDirectory({silent: true});
+    },
+    [refreshChatDirectory],
+  );
+
   const screen = useMemo(() => {
     if (!selectedConversation) {
       return (
@@ -764,6 +919,7 @@ const ChatMessagingScreen = () => {
           onRefresh={refreshChatDirectory}
           onOpenConversation={openConversation}
           onConversationUpdate={refreshChatDirectory}
+          onDeleteConversation={handleDeleteConversation}
         />
       );
     }
@@ -777,8 +933,11 @@ const ChatMessagingScreen = () => {
         sending={sending}
         typingUserName={typingUserName}
         onBack={handleBackFromConversation}
+        onPressProfile={handleOpenParticipantProfile}
         onTypingChange={handleTypingChange}
         onSendMessage={handleSendMessage}
+        onDeleteMessages={handleDeleteMessages}
+        onClearConversation={handleClearConversation}
       />
     );
   }, [
@@ -787,6 +946,9 @@ const ChatMessagingScreen = () => {
     currentUserId,
     directoryLoading,
     handleBackFromConversation,
+    handleClearConversation,
+    handleDeleteConversation,
+    handleDeleteMessages,
     handleSendMessage,
     handleTypingChange,
     messages,

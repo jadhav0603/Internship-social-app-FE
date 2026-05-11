@@ -1,13 +1,12 @@
-import {useRoute} from '@react-navigation/native';
-import {type RouteProp} from '@react-navigation/native';
+import {useRoute, type RouteProp} from '@react-navigation/native';
 import React, {useEffect, useMemo, useState} from 'react';
-import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
+import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {usePostResultsFeed} from '../../hooks/usePostResultsFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type PostFeedSourceConfig} from '../../navigation/routeParams';
-import {Post} from '../../types';
+import {type Post} from '../../types';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
 
@@ -16,9 +15,7 @@ export const PostsScreen: React.FC = () => {
   const params = route.params;
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
-  const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(
-    params?.initialCommentId || null,
-  );
+  const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
 
   const source = useMemo<PostFeedSourceConfig>(() => {
     if (params?.source === 'post' && params.initialPostId) {
@@ -49,6 +46,10 @@ export const PostsScreen: React.FC = () => {
   } = usePostResultsFeed(source);
 
   const filteredPosts = useMemo(() => {
+    if (params?.filter === 'images') {
+      return posts.filter(post => post.postType === 'image' || post.mediaType === 'image');
+    }
+
     if (params?.filter === 'videos') {
       return posts.filter(post => post.mediaType === 'video');
     }
@@ -65,12 +66,12 @@ export const PostsScreen: React.FC = () => {
       return;
     }
 
-    const targetPost = posts.find(post => post.id === params.initialPostId);
+    const targetPost = filteredPosts.find(post => post.id === params.initialPostId);
 
     if (targetPost) {
       setCommentsPost(targetPost);
     }
-  }, [commentsPost, params?.initialPostId, pendingFocusCommentId, posts]);
+  }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
 
   return (
     <>
@@ -78,19 +79,25 @@ export const PostsScreen: React.FC = () => {
         emptyText={
           params?.filter === 'videos'
             ? 'Video posts will appear here in the same feed layout.'
+            : params?.filter === 'images'
+              ? 'Image posts will appear here in the same feed layout.'
             : 'Posts will appear here when they are available.'
         }
-        emptyTitle={params?.filter === 'videos' ? 'No videos yet' : 'No posts yet'}
+        emptyTitle={
+          params?.filter === 'videos'
+            ? 'No videos yet'
+            : params?.filter === 'images'
+              ? 'No images yet'
+              : 'No posts yet'
+        }
         loading={loading}
         loadingMore={loadingMore}
-        loadingText={
-          params?.source === 'post' ? 'Loading post' : 'Loading posts'
-        }
+        loadingText={params?.source === 'post' ? 'Loading post' : 'Loading posts'}
         message={message}
         onBookmark={handleBookmark}
-        onCommentPress={setCommentsPost}
+        onCommentPress={post => setCommentsPost(post)}
         onLike={handleLike}
-        onLikesPress={setLikesPost}
+        onLikesPress={post => setLikesPost(post)}
         onLoadMore={handleLoadMore}
         onRefresh={handleRefresh}
         posts={filteredPosts}
@@ -101,17 +108,16 @@ export const PostsScreen: React.FC = () => {
       <PostCommentsModal
         visible={Boolean(commentsPost)}
         post={commentsPost}
-        focusCommentId={commentsPost ? pendingFocusCommentId : null}
+        focusCommentId={pendingFocusCommentId}
+        onClose={() => {
+          setCommentsPost(null);
+          setPendingFocusCommentId(null);
+        }}
         onFocusHandled={() => setPendingFocusCommentId(null)}
-        onClose={() => setCommentsPost(null)}
         onPostUpdate={(postId, updater) => {
           updatePostById(postId, updater);
-          setCommentsPost(current =>
-            current?.id === postId ? updater(current) : current,
-          );
-          setLikesPost(current =>
-            current?.id === postId ? updater(current) : current,
-          );
+          setCommentsPost(current => (current?.id === postId ? updater(current) : current));
+          setLikesPost(current => (current?.id === postId ? updater(current) : current));
         }}
       />
 

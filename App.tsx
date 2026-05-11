@@ -1,7 +1,7 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import messaging from '@react-native-firebase/messaging';
-import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, Alert, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {
   RootNavigator,
@@ -257,22 +257,19 @@ const App = () => {
   }, []);
 
   useEffect(() => {
-    const unsubscribeOpened = messaging().onNotificationOpenedApp(remoteMessage => {
-      navigateFromNotificationPayload(remoteMessage?.data);
+    const unsubscribe = messaging().onMessage(async remoteMessage => {
+      const messageType = remoteMessage.data?.type;
+      const title = remoteMessage.notification?.title || '';
+      const body = remoteMessage.notification?.body || '';
+
+      if (messageType !== 'chat_message' || (!title && !body)) {
+        return;
+      }
+
+      Alert.alert(title || 'New message', body || 'You received a new message.');
     });
 
-    messaging()
-      .getInitialNotification()
-      .then(remoteMessage => {
-        if (remoteMessage) {
-          navigateFromNotificationPayload(remoteMessage.data);
-        }
-      })
-      .catch(() => {
-        // Notification deep links are best effort.
-      });
-
-    return unsubscribeOpened;
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -286,7 +283,7 @@ const App = () => {
       }
 
       try {
-        await syncCurrentUserToBackend(user, user.displayName || undefined);
+        await syncCurrentUserToBackend(user);
       } catch {
         // Keep the user in the app even if backend sync is temporarily unavailable.
       } finally {
@@ -312,7 +309,7 @@ const App = () => {
       // be created when the user verifies their email and signs in, because the
       // syncAuthenticatedUser effect also calls syncCurrentUserToBackend.
       try {
-        await syncCurrentUserToBackend(auth().currentUser, name);
+        await syncCurrentUserToBackend(auth().currentUser);
       } catch {
         // Non-blocking: the user is already created in Firebase and will be
         // synced to MongoDB on first successful sign-in.
@@ -336,13 +333,13 @@ const App = () => {
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
     const currentUser = auth().currentUser;
-    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
+    await syncCurrentUserToBackend(currentUser);
   };
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
     const currentUser = auth().currentUser;
-    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
+    await syncCurrentUserToBackend(currentUser);
   };
 
   const handleSignOut = async () => {

@@ -155,6 +155,7 @@ export const socialApi = {
     return data;
   },
 
+  getProfiles: () => unwrap<User[]>(socialClient.get('/profile')),
   /**
    * Search users for @mention autocomplete.
    * @param query  The text typed after '@'
