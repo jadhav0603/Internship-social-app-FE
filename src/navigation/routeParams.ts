@@ -1,5 +1,7 @@
 export type ProfileRouteParams = {
   userId?: string;
+  firebaseUid?: string;
+  displayName?: string;
   username?: string;
   source?: 'internal' | 'search' | 'deep_link';
 } | undefined;
@@ -7,10 +9,12 @@ export type ProfileRouteParams = {
 export type PostsRouteParams = {
   source?: 'profile' | 'post';
   userId?: string;
+  firebaseUid?: string;
   initialPostId?: string;
   initialCommentId?: string;
-  filter?: 'all' | 'videos';
+  filter?: 'all' | 'images' | 'videos';
   title?: string;
+  displayName?: string;
 } | undefined;
 
 export type SearchResultsSource = 'tag' | 'location';

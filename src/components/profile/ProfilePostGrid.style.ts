@@ -15,22 +15,36 @@ export const profilePostGridStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 4,
+    marginHorizontal: -2,
   },
   postTile: {
-    width: '32%',
+    width: '33.3333%',
     aspectRatio: 1,
+    paddingHorizontal: 2,
+    marginBottom: 4,
+  },
+  postTileCard: {
+    flex: 1,
     borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
-  postTileRaised: {
-    marginTop: 0,
-  },
   postImage: {
     width: '100%',
     height: '100%',
+  },
+  textPostTile: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.sm,
+  },
+  textPostCaption: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.sm,
+    lineHeight: 18,
+    textAlign: 'center',
+    fontWeight: Fonts.weight.semibold,
   },
   placeholderCard: {
     marginTop: spacing.sm,

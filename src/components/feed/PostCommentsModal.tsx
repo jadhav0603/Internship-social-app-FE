@@ -927,7 +927,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         return;
       }
 
-      navigation.navigate('Profile', {
+      navigation.navigate('UserProfile', {
         userId: normalizedUserId,
         username,
         source: 'internal',

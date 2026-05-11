@@ -4,6 +4,7 @@
 
 export interface User {
   id: string;
+  firebaseUid?: string;
   username: string;
   displayName: string;
   avatarUrl: string;

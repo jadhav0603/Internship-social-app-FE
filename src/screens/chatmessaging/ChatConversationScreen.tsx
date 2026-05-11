@@ -23,7 +23,6 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import FastImage from '@d11/react-native-fast-image';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
@@ -57,6 +56,7 @@ type ChatConversationScreenProps = {
   sending: boolean;
   typingUserName?: string | null;
   onBack: () => void;
+  onPressProfile?: () => void;
   onTypingChange: (isTyping: boolean) => void;
   onSendMessage: (payload: {
     text: string;
@@ -423,6 +423,7 @@ const ChatConversationScreen = ({
   loading,
   messages,
   onBack,
+  onPressProfile,
   onSendMessage,
   onTypingChange,
   sending,
@@ -692,7 +693,10 @@ const ChatConversationScreen = ({
                   <BackArrowIcon />
                 </Pressable>
 
-                <View style={styles.headerProfile}>
+                <Pressable
+                  style={styles.headerProfile}
+                  onPress={onPressProfile}
+                  disabled={!onPressProfile}>
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>{avatarLabel}</Text>
                   </View>
@@ -704,7 +708,7 @@ const ChatConversationScreen = ({
                       {headerStatus}
                     </Text>
                   </View>
-                </View>
+                </Pressable>
 
                 <View style={styles.headerActions}>
                   <Pressable
@@ -1354,11 +1358,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.2)',
     marginBottom: spacing.md,
-  },
-  sheetTitle: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
   },
   emojiSheetHeader: {
     flexDirection: 'row',
