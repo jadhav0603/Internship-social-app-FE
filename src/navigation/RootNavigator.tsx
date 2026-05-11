@@ -13,7 +13,6 @@ import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
 import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
-import {SettingsNavigator} from './SettingsNavigator';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
