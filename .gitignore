@@ -51,6 +51,7 @@ DerivedData/
 # ===========================================
 android/.gradle/
 android/build/
+package-lock.json
 *.iml
 .idea/
 local.properties
