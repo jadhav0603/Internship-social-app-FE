@@ -123,7 +123,7 @@ jest.mock('react-native-image-picker', () => ({
   launchImageLibrary: jest.fn(() => Promise.resolve({didCancel: false, assets: []})),
 }));
 
-jest.mock('react-native-fast-image', () => {
+jest.mock('@d11/react-native-fast-image', () => {
   const React = require('react');
   const ReactNative = require('react-native');
 
