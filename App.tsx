@@ -1,8 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
+import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import messaging from '@react-native-firebase/messaging';
+import {ActivityIndicator, Alert, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {RootNavigator} from './src/navigation/RootNavigator';
+import {
+  RootNavigator,
+  navigateFromNotificationPayload,
+} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
@@ -25,7 +29,6 @@ import { Colors } from './src/theme';
 import {ThemeProvider} from './src/context/ThemeContext';
 import {useAppUsageStore} from './src/store/appUsageStore';
 import {
-  fetchTimeManagementFromBackend,
   syncTimeUsageSnapshotToBackend,
   syncTimeUsageSessionToBackend,
 } from './src/services/timeManagementBackend';
@@ -33,10 +36,8 @@ import {
   appendPendingUsageSegment,
   loadPendingUsageSegments,
   loadPersistedUsageByDaySeconds,
-  migrateLegacyUsageIntoCurrentScope,
   savePendingUsageSegments,
   savePersistedUsageByDaySeconds,
-  setUsagePersistenceScope,
 } from './src/services/appUsagePersistence';
 
 const App = () => {
@@ -197,7 +198,9 @@ const App = () => {
       }
     };
 
-    void hydrateLocalUsage();
+    hydrateLocalUsage().catch(() => {
+      // Local usage hydration is best effort.
+    });
 
     return () => {
       active = false;
@@ -214,13 +217,17 @@ const App = () => {
       }
 
       if (nextState === 'inactive' || nextState === 'background') {
-        void flushActiveSessionToBackend(false);
+        flushActiveSessionToBackend(false).catch(() => {
+          // Best effort flush.
+        });
       }
     });
 
     return () => {
       subscription.remove();
-      void flushActiveSessionToBackend(false);
+      flushActiveSessionToBackend(false).catch(() => {
+        // Best effort flush.
+      });
     };
   }, [beginActiveSession, flushActiveSessionToBackend]);
 
@@ -247,6 +254,22 @@ const App = () => {
       active = false;
       unsubscribe();
     };
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = messaging().onMessage(async remoteMessage => {
+      const messageType = remoteMessage.data?.type;
+      const title = remoteMessage.notification?.title || '';
+      const body = remoteMessage.notification?.body || '';
+
+      if (messageType !== 'chat_message' || (!title && !body)) {
+        return;
+      }
+
+      Alert.alert(title || 'New message', body || 'You received a new message.');
+    });
+
+    return unsubscribe;
   }, []);
 
   useEffect(() => {

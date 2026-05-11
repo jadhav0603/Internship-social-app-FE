@@ -1,17 +1,16 @@
-// ─────────────────────────────────────────────
-//  HomeScreen — Main feed screen
-// ─────────────────────────────────────────────
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
-  ListRenderItem,
+  Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
   View,
-  ViewToken,
-  Platform,
+  type ListRenderItem,
+  type ViewToken,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -50,6 +49,34 @@ import { useChatStore } from '../../store/chatStore';
 
 // ── List header: Stories ───────────────────────
 type ListHeaderComponentProps = {
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {FeedHeader} from '../../components/feed/FeedHeader';
+import {PostCard} from '../../components/feed/PostCard';
+import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
+import {PostLikesModal} from '../../components/feed/PostLikesModal';
+import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
+import {StoriesRow} from '../../components/stories/StoriesRow';
+import {MOCK_STORIES} from '../../data/mockData';
+import {NAV} from '../../global/constants';
+import {useFeed} from '../../hooks/useFeed';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {ensureChatSocketConnected, subscribeToChatSocketEvent, subscribeToChatSocketLifecycle, syncUnreadConversations, type ConversationUpdatePayload, type RealtimeMessagePayload} from '../../services/chatmessaging/chatSocketManager';
+import {CHAT_SOCKET_EVENTS} from '../../services/chatmessaging/socketEvents';
+import {fetchIncomingFriendRequestCount} from '../../services/friends';
+import {useChatStore} from '../../store/chatStore';
+import {useFeedStore} from '../../store/feedStore';
+import {useNotificationStore} from '../../store/notificationStore';
+import {Colors} from '../../theme/colors';
+import {type Post} from '../../types';
+
+type ListHeaderComponentProps = {
+  onMessengerPress: () => void;
+  onHeartPress: () => void;
+  heartUnreadCount: number;
   topInset: number;
   headerHeight: number;
 };
@@ -58,12 +85,25 @@ const ListHeaderComponent = React.memo(
   ({ topInset, headerHeight }: ListHeaderComponentProps) => (
     <View style={[styles.listHeader, { paddingTop: topInset + headerHeight }]}>
       <UserDiscoverRow />
+  ({
+    onMessengerPress,
+    onHeartPress,
+    heartUnreadCount,
+    topInset,
+  }: ListHeaderComponentProps) => (
+    <View style={[styles.listHeader, {paddingTop: topInset}]}>
+      <FeedHeader
+        onSendPress={onMessengerPress}
+        onHeartPress={onHeartPress}
+        heartUnreadCount={heartUnreadCount}
+      />
+      <StoriesRow stories={MOCK_STORIES} />
       <View style={styles.separator} />
     </View>
   ),
 );
 
-const ListFooterComponent = React.memo(({ loading }: { loading: boolean }) =>
+const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
   loading ? (
     <View style={styles.footer}>
       <ActivityIndicator color={Colors.accent.purple} size="small" />
@@ -84,8 +124,13 @@ export const HomeScreen: React.FC = () => {
 
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
-  const { hydrateUnread, upsertConversationUnread, resetUnread } =
-    useChatStore();
+  const {hydrateUnread, upsertConversationUnread, resetUnread} = useChatStore();
+  const pendingFriendRequestCount = useNotificationStore(
+    state => state.pendingFriendRequestCount,
+  );
+  const setPendingFriendRequestCount = useNotificationStore(
+    state => state.setPendingFriendRequestCount,
+  );
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const {
@@ -122,6 +167,39 @@ export const HomeScreen: React.FC = () => {
 
     return unsubscribe;
   }, [navigation, refreshFeed]);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadFriendRequestCount = async () => {
+        const currentUser = auth().currentUser;
+
+        if (!currentUser) {
+          if (active) {
+            setPendingFriendRequestCount(0);
+          }
+          return;
+        }
+
+        try {
+          const nextCount = await fetchIncomingFriendRequestCount();
+          if (active) {
+            setPendingFriendRequestCount(nextCount);
+          }
+        } catch {
+          if (active) {
+            setPendingFriendRequestCount(0);
+          }
+        }
+      };
+
+      loadFriendRequestCount().catch(() => {});
+
+      return () => {
+        active = false;
+      };
+    }, [setPendingFriendRequestCount]),
+  );
 
   useEffect(() => {
     let active = true;
@@ -221,7 +299,7 @@ export const HomeScreen: React.FC = () => {
   }));
 
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({viewableItems}: {viewableItems: ViewToken[]}) => {
       if (!viewableItems.length) {
         return;
       }
@@ -239,8 +317,31 @@ export const HomeScreen: React.FC = () => {
     minimumViewTime: 150,
   }).current;
 
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (
+        targetFirebaseUid &&
+        currentFirebaseUid &&
+        targetFirebaseUid === currentFirebaseUid
+      ) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user.displayName || post.user.username,
+      });
+    },
+    [navigation],
+  );
+
   const renderItem: ListRenderItem<Post> = useCallback(
-    ({ item }) => (
+    ({item}) => (
       <PostCard
         post={item}
         scrollY={scrollY}
@@ -248,18 +349,20 @@ export const HomeScreen: React.FC = () => {
         onBookmark={handleBookmark}
         onCommentPress={post => setCommentsPost(post)}
         onLikesPress={post => setLikesPost(post)}
+        onPressProfile={handleOpenProfileFromPost}
       />
     ),
     [handleBookmark, handleLike, scrollY],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
+
   const onEndReached = useCallback(() => {
     loadMore();
   }, [loadMore]);
 
   const handleMessengerPress = useCallback(() => {
-    navigation.navigate('Messenger');
+    navigation.navigate('Messenger', {participantUserId: undefined});
   }, [navigation]);
 
   const handleHeartPress = useCallback(() => {
@@ -280,15 +383,26 @@ export const HomeScreen: React.FC = () => {
   );
 
   const bottomPad = NAV.height + NAV.bottomOffset + 12 + insets.bottom;
+
   const listHeader = useMemo(
     () => (
       <ListHeaderComponent
+        onMessengerPress={handleMessengerPress}
+        onHeartPress={handleHeartPress}
+        heartUnreadCount={pendingFriendRequestCount}
         topInset={insets.top}
         headerHeight={HEADER_HEIGHT}
       />
     ),
     [insets.top],
+    [
+      handleHeartPress,
+      handleMessengerPress,
+      insets.top,
+      pendingFriendRequestCount,
+    ],
   );
+
   const listFooter = useMemo(
     () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
     [isLoading, posts.length],
@@ -327,7 +441,7 @@ export const HomeScreen: React.FC = () => {
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: bottomPad },
+            {paddingBottom: bottomPad},
           ]}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={Platform.OS === 'android'}
@@ -384,7 +498,6 @@ const styles = StyleSheet.create({
   listHeader: {
     marginBottom: 6,
   },
-
   separator: {
     marginHorizontal: 16,
     height: 0.5,

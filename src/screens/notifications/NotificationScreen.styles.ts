@@ -26,6 +26,9 @@ export const styles = StyleSheet.create({
     fontSize: Fonts.size.xl,
     fontWeight: Fonts.weight.bold,
   },
+  headerSpacer: {
+    width: 40,
+  },
   chipsContainer: {
     paddingVertical: 12,
     borderBottomWidth: 0.5,
@@ -77,6 +80,15 @@ export const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     backgroundColor: Colors.bg.secondary,
+  },
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFallbackText: {
+    color: Colors.text.primary,
+    fontWeight: Fonts.weight.bold,
+    fontSize: Fonts.size.md,
   },
   iconBadge: {
     position: 'absolute',
@@ -135,6 +147,32 @@ export const styles = StyleSheet.create({
     color: Colors.text.primary,
     fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.medium,
+  },
+  disabledActionButton: {
+    opacity: 0.65,
+  },
+  stateWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 28,
+    gap: 10,
+  },
+  stateText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.md,
+    textAlign: 'center',
+  },
+  retryButton: {
+    backgroundColor: Colors.accent.purple,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+  },
+  retryButtonText: {
+    color: '#000',
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.bold,
   },
   separator: {
     height: 0.5,

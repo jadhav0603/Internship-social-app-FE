@@ -39,12 +39,14 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
   onCommentPress?: (post: Post) => void;
   onLikesPress?: (post: Post) => void;
+  onPressProfile?: (post: Post) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
   ({ post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress }) => {
     const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const [isExpanded, setIsExpanded] = useState(false);
+  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
@@ -74,6 +76,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const relativeCreatedAt =
       formatRelativeTime(post.createdAt) || post.createdAt;
 
+      post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
+    const textPostColor = post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
+    const textPostFontStyle = post.textStyle?.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle;
+    const textPostFontWeight = post.textStyle?.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight;
     const handleLike = useCallback(() => {
       void onLike(post.id);
     }, [onLike, post.id]);
@@ -89,6 +95,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const handleLikesPress = useCallback(() => {
       onLikesPress?.(post);
     }, [onLikesPress, post]);
+    const handlePressProfile = useCallback(() => {
+      onPressProfile?.(post);
+    }, [onPressProfile, post]);
+    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const handleProfilePress = useCallback(() => {
       // @ts-ignore
@@ -106,10 +116,12 @@ export const PostCard: React.FC<PostCardProps> = memo(
         [1, 0.992],
         Extrapolation.CLAMP,
       );
+
       return {
         transform: [{ scale }],
       };
-    });
+    }, [scrollY]);
+
     return (
       <Animated.View style={[styles.wrapper, animatedStyle]}>
         <GlassCard style={styles.card}>
@@ -217,6 +229,14 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   </Pressable>
                 )}
               </View>
+              <Text style={styles.caption} numberOfLines={3}>
+                <Text
+                  style={styles.captionUser}
+                  onPress={onPressProfile ? handlePressProfile : undefined}>
+                  {post.user.username}{' '}
+                </Text>
+                {post.caption}
+              </Text>
             ) : null}
 
             {post.commentsCount > 0 ? (

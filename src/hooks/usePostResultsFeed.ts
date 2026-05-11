@@ -173,6 +173,12 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     );
   }, []);
 
+  const updatePostById = useCallback((postId: string, updater: (post: Post) => Post) => {
+    setPosts(currentPosts =>
+      currentPosts.map(post => (post.id === postId ? updater(post) : post)),
+    );
+  }, []);
+
   return {
     handleBookmark,
     handleLike,
@@ -183,5 +189,6 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     message,
     posts,
     refreshing,
+    updatePostById,
   };
 };

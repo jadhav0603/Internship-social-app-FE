@@ -83,6 +83,41 @@ export const PostHeader: React.FC<PostHeaderProps> = React.memo(
     </View>
   ),
 );
+export const PostHeader: React.FC<PostHeaderProps> = React.memo(({ post, onMenuPress, onPressProfile }) => (
+  <View style={styles.container}>
+    {/* Avatar */}
+    <TouchableOpacity
+      style={styles.avatarRing}
+      onPress={onPressProfile}
+      activeOpacity={0.8}
+      disabled={!onPressProfile}>
+      <Image source={{ uri: post.user.avatarUrl }} style={styles.avatar} />
+    </TouchableOpacity>
+
+    {/* Name + location */}
+    <TouchableOpacity
+      style={styles.info}
+      onPress={onPressProfile}
+      activeOpacity={0.8}
+      disabled={!onPressProfile}>
+      <View style={styles.nameRow}>
+        <Text style={styles.username}>{post.user.username}</Text>
+        {post.user.isVerified && <VerifiedBadge />}
+      </View>
+      {post.location ? (
+        <View style={styles.locationRow}>
+          <LocationPinIcon />
+          <Text style={styles.location}>{post.location}</Text>
+        </View>
+      ) : null}
+    </TouchableOpacity>
+
+    {/* Three-dot menu */}
+    <TouchableOpacity style={styles.menuBtn} onPress={onMenuPress} hitSlop={12}>
+      <DotsIcon />
+    </TouchableOpacity>
+  </View>
+));
 
 const styles = StyleSheet.create({
   container: {

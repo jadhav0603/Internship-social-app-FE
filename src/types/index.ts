@@ -4,6 +4,7 @@
 
 export interface User {
   id: string;
+  firebaseUid?: string;
   username: string;
   displayName: string;
   avatarUrl: string;
@@ -97,6 +98,13 @@ export interface LikeItem {
   updatedAt: string;
 }
 
+// ─── Mention ───────────────────────────────────────────────────────────────
+export interface MentionUser {
+  id: string;
+  displayName: string;
+  photoURL?: string | null;
+}
+
 export interface CommentPermissions {
   canEdit: boolean;
   canDelete: boolean;
@@ -108,7 +116,6 @@ export interface CommentReplyTarget {
   commentId: string;
   user: PublicUser | null;
   isDeleted: boolean;
-  isHidden: boolean;
 }
 
 export interface CommentItem {
@@ -119,7 +126,7 @@ export interface CommentItem {
   originalText?: string;
   author: PublicUser | null;
   mentionedUserIds: string[];
-  mentions: PublicUser[];
+  mentions: MentionUser[];
   mentionedNames: string[];
   likesCount: number;
   likeSummary: LikeSummary;
@@ -130,9 +137,6 @@ export interface CommentItem {
   isDeleted: boolean;
   deletedAt?: string | null;
   isPinned: boolean;
-  isHidden: boolean;
-  hiddenAt?: string | null;
-  hiddenReason: string;
   state: string;
   replyingTo: CommentReplyTarget | null;
   permissions: CommentPermissions;
@@ -150,6 +154,13 @@ export interface PaginatedCommentsResponse {
 
 export interface CommentRepliesResponse extends PaginatedCommentsResponse {
   parentComment: CommentItem;
+}
+
+export interface CommentContextResponse {
+  postId: string;
+  topLevelCommentId: string;
+  topLevelComment: CommentItem;
+  targetComment: CommentItem;
 }
 
 export interface TargetLikesResponse {

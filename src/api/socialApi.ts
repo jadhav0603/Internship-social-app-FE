@@ -3,7 +3,9 @@ import axios from 'axios';
 import {API_BASE_URL} from '../config/api';
 import {
   CommentItem,
+  CommentContextResponse,
   CommentRepliesResponse,
+  MentionUser,
   PaginatedCommentsResponse,
   TargetLikesResponse,
   ToggleLikeResponse,
@@ -109,6 +111,11 @@ export const socialApi = {
       }),
     ),
 
+  getCommentContext: (commentId: string) =>
+    unwrap<CommentContextResponse>(
+      socialClient.get(`/comments/${commentId}/context`),
+    ),
+
   replyToComment: (commentId: string, text: string, mentionedUserIds: string[] = []) =>
     unwrap<{comment: CommentItem}>(
       socialClient.post(`/comments/${commentId}/replies`, {
@@ -149,4 +156,15 @@ export const socialApi = {
   },
 
   getProfiles: () => unwrap<User[]>(socialClient.get('/profile')),
+  /**
+   * Search users for @mention autocomplete.
+   * @param query  The text typed after '@'
+   * @param limit  Max results (default 8, max 20)
+   */
+  searchMentionUsers: (query: string, limit = 8) =>
+    unwrap<MentionUser[]>(
+      socialClient.get('/users/mention-search', {
+        params: {q: query, limit},
+      }),
+    ),
 };

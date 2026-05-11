@@ -7,6 +7,7 @@ type SearchNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const buildProfileParams = (account: AccountResult) => ({
   source: 'search' as const,
   userId: account.id,
+  displayName: account.name,
   username: account.handle?.replace(/^@/, '') || account.name,
 });
 
@@ -33,20 +34,16 @@ const navigateToRootRoute = <
   params: RootStackParamList[TRouteName],
 ) => {
   const parentNavigation = navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
+  const targetNavigation = parentNavigation || navigation;
 
-  if (parentNavigation) {
-    parentNavigation.navigate(routeName, params);
-    return;
-  }
-
-  navigation.navigate(routeName, params);
+  (targetNavigation as any).navigate(routeName, params);
 };
 
 export const createSearchResultActionMapper = (
   navigation: SearchNavigationProp,
 ) => ({
   onPressAccount: (account: AccountResult) => {
-    navigateToRootRoute(navigation, 'Profile', buildProfileParams(account));
+    navigateToRootRoute(navigation, 'UserProfile', buildProfileParams(account));
   },
   onPressPlace: (place: PlaceResult) => {
     navigateToRootRoute(
