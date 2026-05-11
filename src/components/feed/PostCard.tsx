@@ -18,6 +18,8 @@ const DEFAULT_TEXT_POST_STYLE = {
 
 interface PostCardProps {
   post: Post;
+  index?: number;
+  scrollY?: SharedValue<number>;
   onLike: (id: string) => void;
   onBookmark: (id: string) => void;
 }

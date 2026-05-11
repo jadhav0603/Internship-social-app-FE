@@ -12,7 +12,7 @@ import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
-import {SettingsScreen} from '../screens/settings/SettingsScreen';
+import {SettingsNavigator} from './SettingsNavigator';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
@@ -117,8 +117,9 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
 
         <Stack.Screen
           name="Settings"
-          component={SettingsScreen}
-        />
+          options={{animation: 'slide_from_right'}}>
+          {() => <SettingsNavigator onSignOut={onSignOut} />}
+        </Stack.Screen>
 
         <Stack.Screen
           name="RecentSearches"

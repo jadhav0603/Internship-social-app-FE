@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   },
 
   videoTapLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 1,
     elevation: 1,
     alignItems: 'center',

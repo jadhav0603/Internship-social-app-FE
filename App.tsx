@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
@@ -21,7 +21,23 @@ import {
   signUpWithEmail,
 } from './src/services/firebaseAuth';
 import {setCachedProfile} from './src/services/profile';
-import {Colors} from './src/theme';
+import { Colors } from './src/theme';
+import {ThemeProvider} from './src/context/ThemeContext';
+import {useAppUsageStore} from './src/store/appUsageStore';
+import {
+  fetchTimeManagementFromBackend,
+  syncTimeUsageSnapshotToBackend,
+  syncTimeUsageSessionToBackend,
+} from './src/services/timeManagementBackend';
+import {
+  appendPendingUsageSegment,
+  loadPendingUsageSegments,
+  loadPersistedUsageByDaySeconds,
+  migrateLegacyUsageIntoCurrentScope,
+  savePendingUsageSegments,
+  savePersistedUsageByDaySeconds,
+  setUsagePersistenceScope,
+} from './src/services/appUsagePersistence';
 
 const App = () => {
   const [booting, setBooting] = useState(true);
@@ -29,6 +45,9 @@ const App = () => {
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
   const signUpInProgress = useRef(false);
+  const usageSyncInFlightRef = useRef(false);
+  const setUsageByDaySeconds = useAppUsageStore(state => state.setUsageByDaySeconds);
+  const beginActiveSession = useAppUsageStore(state => state.beginActiveSession);
   const shouldAllowAuthenticatedApp =
     !!user &&
     (user.emailVerified ||
@@ -74,6 +93,136 @@ const App = () => {
 
     return unsubscribe;
   }, []);
+
+  const syncUsageSnapshotBestEffort = useCallback(async () => {
+    if (!auth().currentUser) {
+      return;
+    }
+
+    const usageByDaySeconds = useAppUsageStore
+      .getState()
+      .getUsageByDayWithLiveSession(Date.now());
+
+    if (Object.keys(usageByDaySeconds).length === 0) {
+      return;
+    }
+
+    try {
+      const data = await syncTimeUsageSnapshotToBackend(usageByDaySeconds);
+      if (data.usageByDaySeconds) {
+        useAppUsageStore.getState().setUsageByDaySeconds(data.usageByDaySeconds);
+        await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
+      }
+    } catch {
+      // Best effort snapshot sync.
+    }
+  }, []);
+
+  const syncPendingUsageSessions = useCallback(async () => {
+    if (usageSyncInFlightRef.current || !auth().currentUser) {
+      return;
+    }
+
+    usageSyncInFlightRef.current = true;
+
+    try {
+      let pendingSegments = await loadPendingUsageSegments();
+      if (pendingSegments.length === 0) {
+        return;
+      }
+
+      const remainingSegments: typeof pendingSegments = [];
+
+      for (let index = 0; index < pendingSegments.length; index += 1) {
+        const segment = pendingSegments[index];
+
+        try {
+          const data = await syncTimeUsageSessionToBackend(segment.startedAtMs, segment.endedAtMs);
+          if (data.usageByDaySeconds) {
+            useAppUsageStore.getState().setUsageByDaySeconds(data.usageByDaySeconds);
+            await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
+          }
+        } catch {
+          remainingSegments.push(...pendingSegments.slice(index));
+          await syncUsageSnapshotBestEffort();
+          break;
+        }
+      }
+
+      await savePendingUsageSegments(remainingSegments);
+    } finally {
+      usageSyncInFlightRef.current = false;
+    }
+  }, [syncUsageSnapshotBestEffort]);
+
+  const flushActiveSessionToBackend = useCallback(async (resumeSession: boolean) => {
+    const segment = useAppUsageStore.getState().endActiveSession();
+    const currentUser = auth().currentUser;
+
+    if (!segment) {
+      if (resumeSession && AppState.currentState === 'active') {
+        useAppUsageStore.getState().beginActiveSession();
+      }
+      return;
+    }
+
+    await savePersistedUsageByDaySeconds(useAppUsageStore.getState().usageByDaySeconds);
+    await appendPendingUsageSegment(segment);
+
+    if (!currentUser) {
+      if (resumeSession && AppState.currentState === 'active') {
+        useAppUsageStore.getState().beginActiveSession();
+      }
+      return;
+    }
+
+    try {
+      await syncPendingUsageSessions();
+    } catch {
+      // Best effort sync; usage continues to accumulate locally.
+    } finally {
+      if (resumeSession && AppState.currentState === 'active') {
+        useAppUsageStore.getState().beginActiveSession();
+      }
+    }
+  }, [syncPendingUsageSessions]);
+
+  useEffect(() => {
+    let active = true;
+
+    const hydrateLocalUsage = async () => {
+      const persistedUsage = await loadPersistedUsageByDaySeconds();
+      if (active) {
+        setUsageByDaySeconds(persistedUsage);
+      }
+    };
+
+    void hydrateLocalUsage();
+
+    return () => {
+      active = false;
+    };
+  }, [setUsageByDaySeconds, user?.uid]);
+
+  useEffect(() => {
+    beginActiveSession();
+
+    const subscription = AppState.addEventListener('change', nextState => {
+      if (nextState === 'active') {
+        beginActiveSession();
+        return;
+      }
+
+      if (nextState === 'inactive' || nextState === 'background') {
+        void flushActiveSessionToBackend(false);
+      }
+    });
+
+    return () => {
+      subscription.remove();
+      void flushActiveSessionToBackend(false);
+    };
+  }, [beginActiveSession, flushActiveSessionToBackend]);
 
   useEffect(() => {
     let active = true;
@@ -192,39 +341,36 @@ const App = () => {
     setCachedProfile(null);
   };
 
-  if (booting) {
-    return (
-      <SafeAreaProvider>
-      <View style={styles.loadingScreen}>
-        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-        <ActivityIndicator size="large" color={Colors.accent.purple} />
-      </View>
-      </SafeAreaProvider>
-    );
-  }
-
   return (
-    <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      {shouldAllowAuthenticatedApp ? (
-        <RootNavigator onSignOut={handleSignOut} />
-      ) : activeScreen === 'signUp' ? (
-        <SignUpScreen
-          onEmailSignUp={handleEmailSignUp}
-          onEmailVerificationComplete={handleEmailSignIn}
-          onResendVerificationEmail={handleResendVerificationEmail}
-          onGoogleSignUp={handleGoogleAuth}
-          onOpenSignIn={() => setActiveScreen('signIn')}
-        />
-      ) : (
-        <SignInScreen
-          onEmailSignIn={handleEmailSignIn}
-          onForgotPassword={handleForgotPassword}
-          onGoogleSignIn={handleGoogleAuth}
-          onOpenSignUp={() => setActiveScreen('signUp')}
-        />
-      )}
-    </View>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <View style={styles.root}>
+          <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+          {booting ? (
+            <View style={styles.loadingScreen}>
+              <ActivityIndicator size="large" color={Colors.accent.purple} />
+            </View>
+          ) : shouldAllowAuthenticatedApp ? (
+            <RootNavigator onSignOut={handleSignOut} />
+          ) : activeScreen === 'signUp' ? (
+            <SignUpScreen
+              onEmailSignUp={handleEmailSignUp}
+              onEmailVerificationComplete={handleEmailSignIn}
+              onResendVerificationEmail={handleResendVerificationEmail}
+              onGoogleSignUp={handleGoogleAuth}
+              onOpenSignIn={() => setActiveScreen('signIn')}
+            />
+          ) : (
+            <SignInScreen
+              onEmailSignIn={handleEmailSignIn}
+              onForgotPassword={handleForgotPassword}
+              onGoogleSignIn={handleGoogleAuth}
+              onOpenSignUp={() => setActiveScreen('signUp')}
+            />
+          )}
+        </View>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 };
 
