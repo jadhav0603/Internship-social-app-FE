@@ -21,12 +21,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Post } from '../../types';
 import { useFeed } from '../../hooks/useFeed';
 import { useFeedStore } from '../../store/feedStore';
-import { MOCK_STORIES } from '../../data/mockData';
 import { NAV } from '../../global/constants';
 import { RootStackParamList } from '../../navigation/RootNavigator';
 
 import { FeedHeader } from '../../components/feed/FeedHeader';
-import { StoriesRow } from '../../components/stories/StoriesRow';
+import { UserDiscoverRow } from '../../components/feed/UserDiscoverRow';
 import { PostCard } from '../../components/feed/PostCard';
 import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
 import { PostLikesModal } from '../../components/feed/PostLikesModal';
@@ -60,7 +59,7 @@ const ListHeaderComponent = React.memo(
   }: ListHeaderComponentProps) => (
     <View style={[styles.listHeader, {paddingTop: topInset}]}>
       <FeedHeader onSendPress={onMessengerPress} onHeartPress={onHeartPress} />
-      <StoriesRow stories={MOCK_STORIES} />
+      <UserDiscoverRow />
       <View style={styles.separator} />
     </View>
   ),

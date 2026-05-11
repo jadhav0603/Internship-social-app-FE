@@ -147,4 +147,6 @@ export const socialApi = {
     );
     return data;
   },
+
+  getProfiles: () => unwrap<User[]>(socialClient.get('/profile')),
 };
