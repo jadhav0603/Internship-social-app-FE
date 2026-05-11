@@ -23,6 +23,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import FastImage from '@d11/react-native-fast-image';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import Modal from 'react-native-modal';
 import LinearGradient from 'react-native-linear-gradient';

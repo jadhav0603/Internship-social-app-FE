@@ -91,9 +91,8 @@ jest.mock('../src/store/feedStore', () => ({
 
 import {HomeScreen} from '../src/screens/home/HomeScreen';
 
-describe('HomeScreen sign out shortcut', () => {
-  it('shows and runs sign out from the header heart button', async () => {
-    const onSignOut = jest.fn(() => Promise.resolve());
+describe('HomeScreen', () => {
+  it('renders the messenger shortcut in the header', async () => {
     const metrics = {
       frame: {x: 0, y: 0, width: 390, height: 844},
       insets: {top: 0, left: 0, right: 0, bottom: 0},
@@ -103,25 +102,13 @@ describe('HomeScreen sign out shortcut', () => {
     ReactTestRenderer.act(() => {
       renderer = ReactTestRenderer.create(
         <SafeAreaProvider initialMetrics={metrics}>
-          <HomeScreen onSignOut={onSignOut} />
+          <HomeScreen />
         </SafeAreaProvider>,
       );
     });
 
     const root = renderer!.root;
-    const heartButton = root.findByProps({accessibilityLabel: 'Show sign out'});
-
-    await ReactTestRenderer.act(async () => {
-      heartButton.props.onPress();
-    });
-
-    const signOutButton = root.findByProps({accessibilityLabel: 'Sign out'});
-
-    await ReactTestRenderer.act(async () => {
-      await signOutButton.props.onPress();
-    });
-
-    expect(onSignOut).toHaveBeenCalledTimes(1);
+    expect(root.findByProps({accessibilityLabel: 'Open messenger'})).toBeTruthy();
     ReactTestRenderer.act(() => {
       renderer!.unmount();
     });

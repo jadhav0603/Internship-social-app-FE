@@ -19,27 +19,49 @@ export interface Story {
   hasActiveStory: boolean;
 }
 
+export type MediaResourceType = 'image' | 'video';
+export type PostType = 'text' | MediaResourceType;
+
+export interface PostMedia {
+  resourceType: MediaResourceType;
+  secureUrl: string;
+  publicId: string;
+  thumbnailUrl?: string;
+  format?: string;
+  width?: number;
+  height?: number;
+  duration?: number;
+  bytes?: number;
+}
+
+export interface TextPostStyle {
+  backgroundColor: string;
+  textColor: string;
+}
+
 export interface Post {
   id: string;
   user: User;
+  postType: PostType;
   location?: string;
   imageUrl?: string;
   mediaUrl?: string;
-  mediaType?: 'image' | 'video';
+  mediaType?: MediaResourceType;
   thumbnailUrl?: string;
+  media?: PostMedia;
   caption: string;
   likesCount: number;
   commentsCount: number;
+  savesCount?: number;
   sharesCount: number;
   isLiked: boolean;
   isBookmarked: boolean;
+  textStyle?: TextPostStyle;
   createdAt: string;
   aspectRatio?: number; // width/height — defaults to 1 (square)
 }
 
 export type TabName = 'Home' | 'Search' | 'Add' | 'Reels' | 'Profile';
-
-export type MediaResourceType = 'image' | 'video';
 
 export interface UploadSignatureResponse {
   apiKey: string;
@@ -75,10 +97,10 @@ export interface CreatePostMediaPayload {
 
 export interface CreatePostPayload {
   caption: string;
+  postType?: PostType;
   location?: string;
   media?: CreatePostMediaPayload;
-  mediaUrl?: string;
-  mediaType?: MediaResourceType;
+  textStyle?: TextPostStyle;
   privacy?: 'public' | 'friends' | 'private';
 }
 
