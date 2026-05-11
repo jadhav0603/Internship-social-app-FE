@@ -24,6 +24,7 @@ import {
   View,
 } from 'react-native';
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
+import {errorCodes, isErrorWithCode, pick, types} from '@react-native-documents/picker';
 import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -41,9 +42,11 @@ type DraftMedia = {
   uri: string;
   fileName: string;
   type: string;
+  kind: 'image' | 'video' | 'file';
   width?: number;
   height?: number;
   size?: number;
+  duration?: number;
   progress: number;
   status: 'ready' | 'uploading' | 'failed';
 };
@@ -63,6 +66,11 @@ type ChatConversationScreenProps = {
     attachments: ChatAttachment[];
     type: 'text' | 'media' | 'image' | 'emoji';
   }) => Promise<void>;
+  onDeleteMessages: (payload: {
+    messageIds: string[];
+    scope: 'self' | 'everyone';
+  }) => Promise<void>;
+  onClearConversation: () => Promise<void>;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -190,21 +198,36 @@ const isEmojiOnlyMessage = (value: string) => {
   return Boolean(trimmed) && EMOJI_ONLY_REGEX.test(trimmed);
 };
 
-const buildImageAttachment = (
+const inferAttachmentKind = (mimeType = ''): 'image' | 'video' | 'file' => {
+  if (mimeType.startsWith('video/')) {
+    return 'video';
+  }
+
+  if (mimeType.startsWith('image/')) {
+    return 'image';
+  }
+
+  return 'file';
+};
+
+const buildDraftAttachment = (
   item: DraftMedia,
   uploaded?: ChatAttachment,
 ): ChatAttachment => ({
-  kind: 'image',
+  kind: uploaded?.kind || item.kind,
   url: uploaded?.url || item.uri,
-  thumbnailUrl: uploaded?.thumbnailUrl || uploaded?.url || item.uri,
-  mimeType: uploaded?.mimeType || item.type || 'image/jpeg',
+  thumbnailUrl:
+    uploaded?.thumbnailUrl ||
+    uploaded?.url ||
+    (item.kind === 'image' || item.kind === 'video' ? item.uri : ''),
+  mimeType: uploaded?.mimeType || item.type || 'application/octet-stream',
   fileName: uploaded?.fileName || item.fileName,
   size: uploaded?.size || item.size || 0,
   width: uploaded?.width ?? item.width ?? null,
   height: uploaded?.height ?? item.height ?? null,
-  duration: uploaded?.duration ?? null,
+  duration: uploaded?.duration ?? item.duration ?? null,
   publicId: uploaded?.publicId,
-  resourceType: uploaded?.resourceType || 'image',
+  resourceType: uploaded?.resourceType || item.kind,
 });
 
 // ── Professional SVG icons ─────────────────────────────────
@@ -243,17 +266,37 @@ const CloseIcon = ({size = 14}: {size?: number}) => (
   </Svg>
 );
 
-const CallIcon = () => (
+const DotsVerticalIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.11a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .5h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 8.28A16 16 0 0015.71 17.9l1.16-1.16a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"
-      stroke="rgba(255,255,255,0.9)" strokeWidth={1.8} strokeLinejoin="round" />
+    <Circle cx="12" cy="5" r="1.8" fill="rgba(255,255,255,0.92)" />
+    <Circle cx="12" cy="12" r="1.8" fill="rgba(255,255,255,0.92)" />
+    <Circle cx="12" cy="19" r="1.8" fill="rgba(255,255,255,0.92)" />
   </Svg>
 );
 
-const VideoIcon = () => (
+const PlayIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Polyline points="23 7 16 12 23 17 23 7" stroke="rgba(255,255,255,0.9)" strokeWidth={1.8} strokeLinejoin="round" />
-    <Rect x="1" y="5" width="15" height="14" rx="2" ry="2" stroke="rgba(255,255,255,0.9)" strokeWidth={1.8} />
+    <Path
+      d="M8 6.5v11l9-5.5-9-5.5z"
+      fill="rgba(255,255,255,0.95)"
+    />
+  </Svg>
+);
+
+const FileIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M8 3h6l5 5v13a1 1 0 01-1 1H8a2 2 0 01-2-2V5a2 2 0 012-2z"
+      stroke="rgba(255,255,255,0.92)"
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M14 3v5h5"
+      stroke="rgba(255,255,255,0.92)"
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+    />
   </Svg>
 );
 
@@ -271,18 +314,39 @@ const MessageBubble = memo(
     isMine,
     maxBubbleWidth,
     onPreviewImage,
+    selected,
+    selectionEnabled,
+    onPressMessage,
+    onLongPressMessage,
   }: {
     item: ChatMessage;
     isMine: boolean;
     maxBubbleWidth: number;
     onPreviewImage: (attachment: ChatAttachment) => void;
+    selected: boolean;
+    selectionEnabled: boolean;
+    onPressMessage: (message: ChatMessage) => void;
+    onLongPressMessage: (message: ChatMessage) => void;
   }) => {
     const imageAttachments = item.attachments.filter(
       attachment =>
         attachment.kind === 'image' || attachment.resourceType === 'image',
     );
+    const videoAttachments = item.attachments.filter(
+      attachment =>
+        attachment.kind === 'video' || attachment.resourceType === 'video',
+    );
+    const fileAttachments = item.attachments.filter(
+      attachment =>
+        attachment.kind === 'file' ||
+        (attachment.resourceType !== 'image' &&
+          attachment.resourceType !== 'video' &&
+          attachment.kind !== 'image' &&
+          attachment.kind !== 'video'),
+    );
+    const isDeletedMessage = Boolean(item.deletedForEveryoneAt) || item.isActive === false;
     const emojiOnly =
-      item.type === 'emoji' ||
+      (!isDeletedMessage && item.type === 'emoji') ||
       (!imageAttachments.length && isEmojiOnlyMessage(item.text));
 
     return (
@@ -293,12 +357,17 @@ const MessageBubble = memo(
           styles.messageBlock,
           isMine ? styles.messageBlockMine : styles.messageBlockOther,
         ]}>
-        <View
+        <Pressable
+          onLongPress={() => onLongPressMessage(item)}
+          onPress={() => onPressMessage(item)}
+          delayLongPress={220}
           style={[
             styles.messageBubble,
             {maxWidth: maxBubbleWidth},
             isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
             emojiOnly && styles.messageBubbleEmoji,
+            selected && styles.messageBubbleSelected,
+            selectionEnabled && styles.messageBubbleSelectable,
           ]}>
           {imageAttachments.length > 0 ? (
             <View style={styles.imageGrid}>
@@ -338,7 +407,59 @@ const MessageBubble = memo(
             </View>
           ) : null}
 
-          {item.text ? (
+          {videoAttachments.length > 0 ? (
+            <View style={styles.imageGrid}>
+              {videoAttachments.map(attachment => (
+                <Pressable
+                  key={`${item.id}-${attachment.url}`}
+                  onPress={() => onPreviewImage(attachment)}
+                  style={styles.videoCard}>
+                  {attachment.thumbnailUrl ? (
+                    <Image
+                      source={{uri: attachment.thumbnailUrl}}
+                      style={styles.videoPreview}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View style={styles.videoFallback} />
+                  )}
+                  <View style={styles.videoOverlay}>
+                    <PlayIcon />
+                    <Text style={styles.videoMetaText}>
+                      {attachment.duration
+                        ? `${Math.round(attachment.duration)}s`
+                        : 'Video'}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          {fileAttachments.length > 0 ? (
+            <View style={styles.fileList}>
+              {fileAttachments.map(attachment => (
+                <View
+                  key={`${item.id}-${attachment.url}`}
+                  style={styles.fileCard}>
+                  <FileIcon />
+                  <View style={styles.fileMeta}>
+                    <Text style={styles.fileName} numberOfLines={1}>
+                      {attachment.fileName || 'Attachment'}
+                    </Text>
+                    <Text style={styles.fileInfo}>
+                      {attachment.mimeType || 'File'}
+                      {attachment.size ? ` • ${formatSize(attachment.size)}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {isDeletedMessage ? (
+            <Text style={styles.deletedMessageText}>Message deleted</Text>
+          ) : item.text ? (
             <Text
               style={[
                 styles.messageText,
@@ -367,7 +488,7 @@ const MessageBubble = memo(
               </Text>
             ) : null}
           </View>
-        </View>
+        </Pressable>
       </Animated.View>
     );
   },
@@ -384,17 +505,35 @@ const ComposerThumbnail = memo(
     <Animated.View
       entering={FadeIn.duration(160)}
       style={styles.draftAttachmentCard}>
-      <Image
-        source={{uri: item.uri}}
-        style={styles.draftAttachmentImage}
-        resizeMode="cover"
-      />
+      {item.kind === 'image' ? (
+        <Image
+          source={{uri: item.uri}}
+          style={styles.draftAttachmentImage}
+          resizeMode="cover"
+        />
+      ) : item.kind === 'video' ? (
+        <View style={styles.draftAttachmentVideoWrap}>
+          <View style={styles.draftAttachmentVideoOverlay}>
+            <PlayIcon />
+          </View>
+        </View>
+      ) : (
+        <View style={styles.draftAttachmentFileWrap}>
+          <FileIcon />
+        </View>
+      )}
       <View style={styles.draftAttachmentOverlay}>
         <Text style={styles.draftAttachmentName} numberOfLines={1}>
           {item.fileName}
         </Text>
         <Text style={styles.draftAttachmentMeta}>
-          {item.size ? formatSize(item.size) : 'Image'}
+          {item.size
+            ? `${item.kind === 'video' ? 'Video' : item.kind === 'file' ? 'File' : 'Image'} • ${formatSize(item.size)}`
+            : item.kind === 'video'
+            ? 'Video'
+            : item.kind === 'file'
+            ? 'File'
+            : 'Image'}
         </Text>
         {item.status === 'uploading' ? (
           <View style={styles.uploadBarTrack}>
@@ -423,6 +562,8 @@ const ChatConversationScreen = ({
   loading,
   messages,
   onBack,
+  onClearConversation,
+  onDeleteMessages,
   onPressProfile,
   onSendMessage,
   onTypingChange,
@@ -435,9 +576,13 @@ const ChatConversationScreen = ({
   const [draftMedia, setDraftMedia] = useState<DraftMedia[]>([]);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showAttachSheet, setShowAttachSheet] = useState(false);
+  const [showConversationActions, setShowConversationActions] = useState(false);
   const [previewAttachment, setPreviewAttachment] =
     useState<ChatAttachment | null>(null);
   const [composerHeight, setComposerHeight] = useState(46);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
+  const [showSelectionActions, setShowSelectionActions] = useState(false);
+  const [deletingMessages, setDeletingMessages] = useState(false);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<FlatList<ChatMessage> | null>(null);
 
@@ -456,6 +601,9 @@ const ChatConversationScreen = ({
     setDraftMedia([]);
     setShowEmojiPicker(false);
     setShowAttachSheet(false);
+    setShowConversationActions(false);
+    setSelectedMessageIds([]);
+    setShowSelectionActions(false);
     onTypingChange(false);
   }, [conversation.id, onTypingChange]);
 
@@ -478,12 +626,25 @@ const ChatConversationScreen = ({
   );
 
   const headerStatus = useMemo(() => {
+    if (selectedMessageIds.length > 0) {
+      return `${selectedMessageIds.length} selected`;
+    }
+
     if (typingUserName) {
       return `${typingUserName} is typing...`;
     }
 
     return otherParticipant.email || 'Realtime conversation';
-  }, [otherParticipant.email, typingUserName]);
+  }, [otherParticipant.email, selectedMessageIds.length, typingUserName]);
+
+  const selectedMessages = useMemo(
+    () => messages.filter(message => selectedMessageIds.includes(message.id)),
+    [messages, selectedMessageIds],
+  );
+
+  const canDeleteForEveryone =
+    selectedMessages.length > 0 &&
+    selectedMessages.every(message => message.senderId === currentUserId);
 
   const setUploadProgress = useCallback((progress: number) => {
     setDraftMedia(current =>
@@ -520,23 +681,61 @@ const ChatConversationScreen = ({
         .map(asset => ({
           id: `${asset.uri}-${Date.now()}-${Math.random()}`,
           uri: asset.uri,
-          fileName: asset.fileName || `image-${Date.now()}.jpg`,
-          type: asset.type || 'image/jpeg',
+          fileName:
+            asset.fileName ||
+            `${inferAttachmentKind(asset.type || '')}-${Date.now()}.${(
+              asset.type?.split?.('/')?.[1] || 'bin'
+            ).replace(/[^a-zA-Z0-9]/g, '')}`,
+          type: asset.type || 'application/octet-stream',
+          kind: inferAttachmentKind(asset.type || ''),
           width: asset.width,
           height: asset.height,
           size: asset.fileSize,
+          duration: asset.duration,
           progress: 0,
           status: 'ready' as const,
         })),
     ]);
   }, []);
 
+  const appendDocumentAssets = useCallback((assets?: any[]) => {
+    if (!assets?.length) {
+      return;
+    }
+
+    setDraftMedia(current => [
+      ...current,
+      ...assets
+        .filter(asset => asset?.uri || asset?.fileCopyUri)
+        .map(asset => {
+          const mimeType = asset.type || 'application/octet-stream';
+
+          return {
+            id: `${asset.fileCopyUri || asset.uri}-${Date.now()}-${Math.random()}`,
+            uri: asset.fileCopyUri || asset.uri,
+            fileName:
+              asset.name ||
+              `file-${Date.now()}.${(mimeType.split('/')?.[1] || 'bin').replace(
+                /[^a-zA-Z0-9]/g,
+                '',
+              )}`,
+            type: mimeType,
+            kind: inferAttachmentKind(mimeType),
+            size: asset.size || undefined,
+            progress: 0,
+            status: 'ready' as const,
+          };
+        }),
+    ]);
+  }, []);
+
   const handleOpenGallery = useCallback(async () => {
     setShowAttachSheet(false);
     const result = await launchImageLibrary({
-      mediaType: 'photo',
+      mediaType: 'mixed',
       selectionLimit: 6,
       quality: 0.9,
+      includeExtra: true,
     });
 
     if (result.didCancel) {
@@ -554,12 +753,38 @@ const ChatConversationScreen = ({
     appendMediaAssets(result.assets);
   }, [appendMediaAssets]);
 
+  const handleOpenFiles = useCallback(async () => {
+    setShowAttachSheet(false);
+
+    try {
+      const result = await pick({
+        allowMultiSelection: true,
+        type: [types.allFiles],
+      });
+
+      appendDocumentAssets(result);
+    } catch (error) {
+      if (
+        isErrorWithCode(error) &&
+        error.code === errorCodes.OPERATION_CANCELED
+      ) {
+        return;
+      }
+
+      Alert.alert(
+        'Files unavailable',
+        error instanceof Error ? error.message : 'Unable to open files.',
+      );
+    }
+  }, [appendDocumentAssets]);
+
   const handleOpenCamera = useCallback(async () => {
     setShowAttachSheet(false);
     const result = await launchCamera({
       mediaType: 'photo',
       quality: 0.9,
       saveToPhotos: true,
+      includeExtra: true,
     });
 
     if (result.didCancel) {
@@ -577,9 +802,105 @@ const ChatConversationScreen = ({
     appendMediaAssets(result.assets);
   }, [appendMediaAssets]);
 
+  const handleOpenVideoCamera = useCallback(async () => {
+    setShowAttachSheet(false);
+    const result = await launchCamera({
+      mediaType: 'video',
+      videoQuality: 'high',
+      durationLimit: 120,
+      saveToPhotos: true,
+      includeExtra: true,
+    });
+
+    if (result.didCancel) {
+      return;
+    }
+
+    if (result.errorCode) {
+      Alert.alert(
+        'Camera unavailable',
+        result.errorMessage || 'Unable to record video.',
+      );
+      return;
+    }
+
+    appendMediaAssets(result.assets);
+  }, [appendMediaAssets]);
+
   const handleRemoveAttachment = useCallback((id: string) => {
     setDraftMedia(current => current.filter(item => item.id !== id));
   }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelectedMessageIds([]);
+    setShowSelectionActions(false);
+  }, []);
+
+  const toggleSelection = useCallback((message: ChatMessage) => {
+    setSelectedMessageIds(current => {
+      if (current.includes(message.id)) {
+        return current.filter(id => id !== message.id);
+      }
+
+      return [...current, message.id];
+    });
+  }, []);
+
+  const handleMessagePress = useCallback(
+    (message: ChatMessage) => {
+      if (selectedMessageIds.length > 0) {
+        toggleSelection(message);
+      }
+    },
+    [selectedMessageIds.length, toggleSelection],
+  );
+
+  const handleMessageLongPress = useCallback(
+    (message: ChatMessage) => {
+      toggleSelection(message);
+    },
+    [toggleSelection],
+  );
+
+  const handleDeleteSelectedMessages = useCallback(
+    async (scope: 'self' | 'everyone') => {
+      if (selectedMessageIds.length === 0) {
+        return;
+      }
+
+      try {
+        setDeletingMessages(true);
+        await onDeleteMessages({
+          messageIds: selectedMessageIds,
+          scope,
+        });
+        clearSelection();
+      } catch (error) {
+        Alert.alert(
+          'Delete failed',
+          error instanceof Error
+            ? error.message
+            : 'Unable to delete the selected messages.',
+        );
+      } finally {
+        setDeletingMessages(false);
+      }
+    },
+    [clearSelection, onDeleteMessages, selectedMessageIds],
+  );
+
+  const handleClearChat = useCallback(async () => {
+    try {
+      await onClearConversation();
+      setShowConversationActions(false);
+      clearSelection();
+    } catch (error) {
+      Alert.alert(
+        'Clear failed',
+        error instanceof Error ? error.message : 'Unable to clear this chat.',
+      );
+    }
+  }, [clearSelection, onClearConversation]);
 
   const handleSend = useCallback(async () => {
     const nextText = draftText.trim();
@@ -606,9 +927,13 @@ const ChatConversationScreen = ({
 
       const type: 'text' | 'media' | 'image' | 'emoji' =
         uploadedAttachments.length > 0
-          ? nextText
-            ? 'media'
-            : 'image'
+          ? uploadedAttachments.every(
+              attachment =>
+                attachment.kind === 'image' ||
+                attachment.resourceType === 'image',
+            ) && !nextText
+            ? 'image'
+            : 'media'
           : isEmojiOnlyMessage(nextText)
           ? 'emoji'
           : 'text';
@@ -618,7 +943,7 @@ const ChatConversationScreen = ({
         attachments:
           uploadedAttachments.length > 0
             ? uploadedAttachments
-            : draftMedia.map(item => buildImageAttachment(item)),
+            : draftMedia.map(item => buildDraftAttachment(item)),
         type,
       });
 
@@ -667,10 +992,20 @@ const ChatConversationScreen = ({
           isMine={isMine}
           maxBubbleWidth={maxBubbleWidth}
           onPreviewImage={setPreviewAttachment}
+          selected={selectedMessageIds.includes(item.id)}
+          selectionEnabled={selectedMessageIds.length > 0}
+          onPressMessage={handleMessagePress}
+          onLongPressMessage={handleMessageLongPress}
         />
       );
     },
-    [currentUserId, maxBubbleWidth],
+    [
+      currentUserId,
+      handleMessageLongPress,
+      handleMessagePress,
+      maxBubbleWidth,
+      selectedMessageIds,
+    ],
   );
 
   return (
@@ -687,7 +1022,14 @@ const ChatConversationScreen = ({
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Pressable
-                  onPress={onBack}
+                  onPress={() => {
+                    if (selectedMessageIds.length > 0) {
+                      clearSelection();
+                      return;
+                    }
+
+                    onBack();
+                  }}
                   hitSlop={8}
                   style={styles.backButton}>
                   <BackArrowIcon />
@@ -711,23 +1053,26 @@ const ChatConversationScreen = ({
                 </Pressable>
 
                 <View style={styles.headerActions}>
-                  <Pressable
-                    style={styles.headerActionButton}
-                    onPress={() =>
-                      Alert.alert('Call', 'Call UI is ready for integration.')
-                    }>
-                    <CallIcon />
-                  </Pressable>
-                  <Pressable
-                    style={styles.headerActionButton}
-                    onPress={() =>
-                      Alert.alert(
-                        'Video',
-                        'Video call UI is ready for integration.',
-                      )
-                    }>
-                    <VideoIcon />
-                  </Pressable>
+                  {selectedMessageIds.length > 0 ? (
+                    <>
+                      <Pressable
+                        style={styles.headerActionButton}
+                        onPress={() => setShowSelectionActions(true)}>
+                        <DotsVerticalIcon />
+                      </Pressable>
+                      <Pressable
+                        style={styles.headerActionButton}
+                        onPress={clearSelection}>
+                        <CloseIcon size={16} />
+                      </Pressable>
+                    </>
+                  ) : (
+                    <Pressable
+                      style={styles.headerActionButton}
+                      onPress={() => setShowConversationActions(true)}>
+                      <DotsVerticalIcon />
+                    </Pressable>
+                  )}
                 </View>
               </View>
 
@@ -774,7 +1119,7 @@ const ChatConversationScreen = ({
                 }
               />
 
-              {draftMedia.length > 0 ? (
+              {selectedMessageIds.length === 0 && draftMedia.length > 0 ? (
                 <View style={styles.attachmentTray}>
                   {draftMedia.map(item => (
                     <ComposerThumbnail
@@ -786,7 +1131,7 @@ const ChatConversationScreen = ({
                 </View>
               ) : null}
 
-              {showEmojiPicker ? (
+              {selectedMessageIds.length === 0 && showEmojiPicker ? (
                 <Animated.View
                   entering={FadeInDown.duration(180)}
                   style={[
@@ -830,12 +1175,19 @@ const ChatConversationScreen = ({
                   styles.composerShell,
                   {paddingBottom: Math.max(insets.bottom, spacing.xs)},
                 ]}>
-                <View style={styles.composer}>
-                  <Pressable
-                    style={styles.sideComposerButton}
-                    onPress={() => setShowAttachSheet(true)}>
-                    <AttachIcon />
-                  </Pressable>
+                {selectedMessageIds.length > 0 ? (
+                  <View style={styles.selectionHintWrap}>
+                    <Text style={styles.selectionHintText}>
+                      Use the menu to delete selected messages.
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.composer}>
+                    <Pressable
+                      style={styles.sideComposerButton}
+                      onPress={() => setShowAttachSheet(true)}>
+                      <AttachIcon />
+                    </Pressable>
 
                   <View style={styles.inputWrap}>
                     <TextInput
@@ -872,30 +1224,103 @@ const ChatConversationScreen = ({
                     </Pressable>
                   </View>
 
-                  <AnimatedPressable
-                    style={[
-                      styles.sendButton,
-                      sending ? styles.sendButtonDisabled : null,
-                    ]}
-                    onPress={handleSend}
-                    disabled={
-                      sending || (!draftText.trim() && draftMedia.length === 0)
-                    }>
-                    {sending ? (
-                      <ActivityIndicator
-                        color={colors.textPrimary}
-                        size="small"
-                      />
-                    ) : (
-                      <SendPlaneIcon />
-                    )}
-                  </AnimatedPressable>
-                </View>
+                    <AnimatedPressable
+                      style={[
+                        styles.sendButton,
+                        sending ? styles.sendButtonDisabled : null,
+                      ]}
+                      onPress={handleSend}
+                      disabled={
+                        sending || (!draftText.trim() && draftMedia.length === 0)
+                      }>
+                      {sending ? (
+                        <ActivityIndicator
+                          color={colors.textPrimary}
+                          size="small"
+                        />
+                      ) : (
+                        <SendPlaneIcon />
+                      )}
+                    </AnimatedPressable>
+                  </View>
+                )}
               </View>
             </View>
           </KeyboardAvoidingView>
         </SafeAreaView>
       </View>
+
+      <Modal
+        isVisible={showConversationActions}
+        onBackdropPress={() => setShowConversationActions(false)}
+        onBackButtonPress={() => setShowConversationActions(false)}
+        style={styles.bottomModal}
+        backdropOpacity={0.45}>
+        <View
+          style={[
+            styles.sheetCard,
+            {paddingBottom: Math.max(insets.bottom, spacing.md)},
+          ]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Conversation options</Text>
+          <Pressable
+            style={styles.sheetAction}
+            onPress={handleClearChat}>
+            <Text style={styles.sheetActionTitle}>Clear chat</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Remove all visible messages from this chat for you, but keep the chat in the list.
+            </Text>
+          </Pressable>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={showSelectionActions}
+        onBackdropPress={() => setShowSelectionActions(false)}
+        onBackButtonPress={() => setShowSelectionActions(false)}
+        style={styles.bottomModal}
+        backdropOpacity={0.45}>
+        <View
+          style={[
+            styles.sheetCard,
+            {paddingBottom: Math.max(insets.bottom, spacing.md)},
+          ]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Selected messages</Text>
+          <Pressable
+            style={styles.sheetAction}
+            disabled={deletingMessages}
+            onPress={() => {
+              setShowSelectionActions(false);
+              handleDeleteSelectedMessages('self');
+            }}>
+            <Text style={styles.sheetActionTitle}>Delete for me</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Hide these messages from your chat only.
+            </Text>
+          </Pressable>
+          {canDeleteForEveryone ? (
+            <Pressable
+              style={styles.sheetAction}
+              disabled={deletingMessages}
+              onPress={() => {
+                setShowSelectionActions(false);
+                handleDeleteSelectedMessages('everyone');
+              }}>
+              <Text style={styles.sheetActionTitle}>Delete for everyone</Text>
+              <Text style={styles.sheetActionSubtitle}>
+                Remove these messages for both participants.
+              </Text>
+            </Pressable>
+          ) : null}
+          <Pressable style={styles.sheetAction} onPress={clearSelection}>
+            <Text style={styles.sheetActionTitle}>Clear selection</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Exit selection mode without deleting anything.
+            </Text>
+          </Pressable>
+        </View>
+      </Modal>
 
       <Modal
         isVisible={showAttachSheet}
@@ -911,15 +1336,27 @@ const ChatConversationScreen = ({
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>Add to message</Text>
           <Pressable style={styles.sheetAction} onPress={handleOpenCamera}>
-            <Text style={styles.sheetActionTitle}>Camera</Text>
+            <Text style={styles.sheetActionTitle}>Camera photo</Text>
             <Text style={styles.sheetActionSubtitle}>
               Capture a photo and send it instantly.
             </Text>
           </Pressable>
-          <Pressable style={styles.sheetAction} onPress={handleOpenGallery}>
-            <Text style={styles.sheetActionTitle}>Gallery</Text>
+          <Pressable style={styles.sheetAction} onPress={handleOpenVideoCamera}>
+            <Text style={styles.sheetActionTitle}>Camera video</Text>
             <Text style={styles.sheetActionSubtitle}>
-              Choose one or more images from your library.
+              Record a short video and send it with a Cloudinary link.
+            </Text>
+          </Pressable>
+          <Pressable style={styles.sheetAction} onPress={handleOpenGallery}>
+            <Text style={styles.sheetActionTitle}>Media library</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Choose images or videos from your library.
+            </Text>
+          </Pressable>
+          <Pressable style={styles.sheetAction} onPress={handleOpenFiles}>
+            <Text style={styles.sheetActionTitle}>Files</Text>
+            <Text style={styles.sheetActionSubtitle}>
+              Choose documents or other files to upload and send.
             </Text>
           </Pressable>
         </View>
@@ -938,13 +1375,29 @@ const ChatConversationScreen = ({
             <CloseIcon size={18} />
           </Pressable>
           {previewAttachment ? (
-            <Image
-              source={{
-                uri: previewAttachment.url,
-              }}
-              style={styles.previewImage}
-              resizeMode="contain"
-            />
+            previewAttachment.kind === 'file' ? (
+              <View style={styles.previewFileCard}>
+                <FileIcon />
+                <Text style={styles.previewFileName} numberOfLines={2}>
+                  {previewAttachment.fileName || 'Attachment'}
+                </Text>
+                <Text style={styles.previewFileMeta}>
+                  {previewAttachment.mimeType || 'File'}
+                </Text>
+              </View>
+            ) : (
+              <Image
+                source={{
+                  uri:
+                    previewAttachment.kind === 'video' &&
+                    previewAttachment.thumbnailUrl
+                      ? previewAttachment.thumbnailUrl
+                      : previewAttachment.url,
+                }}
+                style={styles.previewImage}
+                resizeMode="contain"
+              />
+            )
           ) : null}
         </View>
       </Modal>
@@ -970,23 +1423,16 @@ const styles = StyleSheet.create({
   },
   card: {
     flex: 1,
-    borderRadius: 34,
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.cardBorder,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 18},
-    shadowOpacity: 0.28,
-    shadowRadius: 28,
-    elevation: 12,
+    paddingHorizontal: 4,
+    paddingTop: 8,
+    backgroundColor: 'transparent',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: spacing.md,
-    paddingBottom: 14,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
@@ -1045,23 +1491,18 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   headerActionButton: {
-    minWidth: 52,
+    width: 42,
     height: 42,
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 10,
-    backgroundColor: 'rgba(111, 169, 255, 0.14)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(111, 169, 255, 0.28)',
-  },
-  headerActionText: {
-    fontSize: 12,
-    color: colors.textPrimary,
-    fontWeight: '700',
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   messagesContent: {
     paddingTop: 2,
+    paddingHorizontal: 12,
     paddingBottom: spacing.md,
   },
   dayChipWrap: {
@@ -1099,23 +1540,35 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   messageBubbleMine: {
-    backgroundColor: 'rgba(111, 169, 255, 0.18)',
-    borderColor: 'rgba(111, 169, 255, 0.35)',
+    backgroundColor: 'rgba(123, 97, 255, 0.16)',
+    borderColor: 'rgba(123, 97, 255, 0.32)',
     borderBottomRightRadius: 8,
   },
   messageBubbleOther: {
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     borderBottomLeftRadius: 8,
   },
   messageBubbleEmoji: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  messageBubbleSelectable: {
+    borderWidth: 1.5,
+  },
+  messageBubbleSelected: {
+    borderColor: colors.accent,
+    backgroundColor: 'rgba(111, 169, 255, 0.28)',
+  },
   messageText: {
     color: colors.textPrimary,
     fontSize: 15,
     lineHeight: 22,
+  },
+  deletedMessageText: {
+    color: colors.textMuted,
+    fontSize: 14,
+    fontStyle: 'italic',
   },
   emojiMessageText: {
     fontSize: 30,
@@ -1127,6 +1580,64 @@ const styles = StyleSheet.create({
   imageWrap: {
     overflow: 'hidden',
     borderRadius: 16,
+  },
+  videoCard: {
+    width: 196,
+    height: 150,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  videoPreview: {
+    width: '100%',
+    height: '100%',
+  },
+  videoFallback: {
+    flex: 1,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  videoOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    top: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.24)',
+    gap: 8,
+  },
+  videoMetaText: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  fileList: {
+    gap: 8,
+  },
+  fileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  fileMeta: {
+    flex: 1,
+  },
+  fileName: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  fileInfo: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
   },
   messageImage: {
     width: 168,
@@ -1213,6 +1724,28 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  draftAttachmentVideoWrap: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  draftAttachmentVideoOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.24)',
+  },
+  draftAttachmentFileWrap: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
   draftAttachmentOverlay: {
     position: 'absolute',
     left: 0,
@@ -1261,9 +1794,25 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   composerShell: {
-    paddingTop: 8,
+    paddingTop: 10,
+    paddingHorizontal: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  selectionHintWrap: {
+    minHeight: 46,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    paddingHorizontal: spacing.md,
+  },
+  selectionHintText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    textAlign: 'center',
   },
   composer: {
     flexDirection: 'row',
@@ -1276,9 +1825,9 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
   quickActionText: {
     fontSize: 18,
@@ -1298,9 +1847,9 @@ const styles = StyleSheet.create({
     paddingBottom: 11,
     paddingRight: 42,
     color: colors.textPrimary,
-    backgroundColor: colors.inputFill,
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: colors.inputBorder,
+    borderColor: 'rgba(255,255,255,0.08)',
     fontSize: 15,
     lineHeight: 20,
     textAlignVertical: 'top',
@@ -1343,11 +1892,11 @@ const styles = StyleSheet.create({
     margin: 0,
   },
   sheetCard: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     paddingTop: spacing.md,
     paddingHorizontal: spacing.md,
-    backgroundColor: 'rgba(17, 24, 39, 0.96)',
+    backgroundColor: '#1C1F2E',
     borderTopWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
@@ -1369,6 +1918,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 16,
     fontWeight: '700',
+    marginBottom: spacing.sm,
   },
   sheetAction: {
     paddingVertical: spacing.md,
@@ -1453,6 +2003,28 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: '82%',
+  },
+  previewFileCard: {
+    width: '84%',
+    borderRadius: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  previewFileName: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  previewFileMeta: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    textAlign: 'center',
   },
 });
 
