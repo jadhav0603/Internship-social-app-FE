@@ -1,5 +1,7 @@
 import auth from '@react-native-firebase/auth';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {useNavigation} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Alert,
@@ -7,6 +9,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,17 +23,28 @@ import {getCachedProfile} from '../../services/profile';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
-import {CommentItem, Post} from '../../types';
+import {CommentItem, MentionUser, Post} from '../../types';
 import {
   formatCompactCount,
   formatRelativeTime,
 } from '../../utils/socialFormatters';
 import {SocialAvatar} from './SocialAvatar';
+import {MentionSuggestionList} from './MentionSuggestionList';
+import {useMentionComposer} from '../../hooks/useMentionComposer';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
+
+const PREMIUM_BLUE = Colors.accent.blue;
+const PREMIUM_BLUE_LIGHT = Colors.accent.blueLight;
+const PREMIUM_BLUE_DARK = Colors.accent.blueDark;
+const QUICK_REACTION_EMOJIS = ['❤️', '🙌', '🔥', '👏', '🥹', '😍', '😮', '😂'];
+
 
 type PostCommentsModalProps = {
   visible: boolean;
   post: Post | null;
+  focusCommentId?: string | null;
   onClose: () => void;
+  onFocusHandled?: () => void;
   onPostUpdate: (postId: string, updater: (post: Post) => Post) => void;
 };
 
@@ -52,17 +66,19 @@ type ReplyTargetState = {
 
 type CommentRowProps = {
   comment: CommentItem;
+  highlightedCommentId?: string | null;
   isReply?: boolean;
   replyState?: ReplyThreadState;
-  isHiddenExpanded: (commentId: string) => boolean;
   isBusy: (commentId: string) => boolean;
   onReply: (comment: CommentItem) => void;
   onToggleLike: (comment: CommentItem) => void;
   onToggleReplies: (comment: CommentItem) => void;
   onLoadMoreReplies: (commentId: string) => void;
   onOpenMenu: (comment: CommentItem) => void;
-  onToggleHiddenPreview: (commentId: string) => void;
+  onPressUser: (userId?: string, username?: string) => void;
 };
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const CloseIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -151,23 +167,97 @@ const patchCommentInItems = (
   updater: (comment: CommentItem) => CommentItem,
 ) => items.map(item => (item.id === commentId ? updater(item) : item));
 
+const upsertComment = (items: CommentItem[], nextComment: CommentItem) => {
+  const existingIndex = items.findIndex(item => item.id === nextComment.id);
+
+  if (existingIndex === -1) {
+    return insertCommentAfterPinned(items, nextComment);
+  }
+
+  return items.map(item => (item.id === nextComment.id ? nextComment : item));
+};
+
+const mergeReplyWithTarget = (
+  items: CommentItem[],
+  targetComment?: CommentItem | null,
+) => {
+  if (!targetComment || items.some(item => item.id === targetComment.id)) {
+    return items;
+  }
+
+  return [...items, targetComment];
+};
+
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const renderMentionText = (
+  text: string,
+  mentions: MentionUser[] = [],
+  onPressUser?: (userId?: string, username?: string) => void,
+) => {
+  if (!mentions.length || !text) {
+    return text;
+  }
+
+  const displayNames = mentions
+    .map(user => user.displayName?.trim())
+    .filter((name): name is string => Boolean(name))
+    .sort((left, right) => right.length - left.length);
+
+  if (!displayNames.length) {
+    return text;
+  }
+
+  const matcher = new RegExp(
+    `@(${displayNames.map(escapeRegex).join('|')})(?=$|\\s|[.,!?])`,
+    'g',
+  );
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = matcher.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    const matchedUser = mentions.find(user => user.displayName?.trim() === match?.[1]);
+    nodes.push(
+      <Text
+        key={`${match[1]}-${match.index}`}
+        style={styles.mentionText}
+        onPress={
+          matchedUser && onPressUser
+            ? () => onPressUser(matchedUser.id, matchedUser.displayName)
+            : undefined
+        }>
+        @{match[1]}
+      </Text>,
+    );
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+};
+
 const CommentRow: React.FC<CommentRowProps> = ({
   comment,
+  highlightedCommentId,
   isReply = false,
   replyState,
-  isHiddenExpanded,
   isBusy,
   onReply,
   onToggleLike,
   onToggleReplies,
   onLoadMoreReplies,
   onOpenMenu,
-  onToggleHiddenPreview,
+  onPressUser,
 }) => {
-  const hiddenExpanded = isHiddenExpanded(comment.id);
-  const hiddenText = comment.originalText || comment.text;
-  const visibleText =
-    comment.isHidden && !hiddenExpanded ? 'Comment hidden by post owner' : hiddenText;
+  const visibleText = comment.text;
   const timeLabel = formatRelativeTime(comment.createdAt);
   const hasMenu =
     comment.permissions.canDelete || comment.permissions.canModerate || comment.permissions.canEdit;
@@ -175,18 +265,30 @@ const CommentRow: React.FC<CommentRowProps> = ({
   return (
     <View style={[styles.commentShell, isReply ? styles.replyShell : null]}>
       <View style={styles.commentRow}>
-        <SocialAvatar
-          name={comment.author?.displayName || 'User'}
-          uri={comment.author?.photoURL}
-          size={isReply ? 34 : 42}
-        />
+        <Pressable
+          disabled={!comment.author?.id}
+          onPress={() => onPressUser(comment.author?.id, comment.author?.displayName)}>
+          <SocialAvatar
+            name={comment.author?.displayName || 'User'}
+            uri={comment.author?.photoURL}
+            size={isReply ? 34 : 42}
+          />
+        </Pressable>
 
-        <View style={styles.commentContent}>
+        <View
+          style={[
+            styles.commentContent,
+            highlightedCommentId === comment.id ? styles.highlightedCommentContent : null,
+          ]}>
           <View style={styles.commentHeaderRow}>
             <View style={styles.commentHeaderCopy}>
-              <Text style={styles.commentAuthor}>
-                {comment.author?.displayName || 'User'}
-              </Text>
+              <Pressable
+                disabled={!comment.author?.id}
+                onPress={() => onPressUser(comment.author?.id, comment.author?.displayName)}>
+                <Text style={styles.commentAuthor}>
+                  {comment.author?.displayName || 'User'}
+                </Text>
+              </Pressable>
               {timeLabel ? <Text style={styles.commentTime}>{timeLabel}</Text> : null}
               {comment.isPinned && !isReply ? (
                 <View style={styles.metaPill}>
@@ -209,32 +311,31 @@ const CommentRow: React.FC<CommentRowProps> = ({
 
           {comment.replyingTo?.user?.displayName ? (
             <Text style={styles.replyingToText}>
-              Replying to {comment.replyingTo.user.displayName}
+              Replying to{' '}
+              <Text
+                style={styles.replyingToLink}
+                onPress={
+                  comment.replyingTo.user?.id
+                    ? () =>
+                        onPressUser(
+                          comment.replyingTo?.user?.id,
+                          comment.replyingTo?.user?.displayName,
+                        )
+                    : undefined
+                }>
+                {comment.replyingTo.user.displayName}
+              </Text>
             </Text>
           ) : null}
 
+          {/* Render comment text with @mentions highlighted */}
           <Text
             style={[
               styles.commentText,
-              comment.isHidden && !hiddenExpanded ? styles.hiddenCommentText : null,
               comment.isDeleted ? styles.deletedCommentText : null,
             ]}>
-            {visibleText}
+            {renderMentionText(visibleText, comment.mentions, onPressUser)}
           </Text>
-
-          {comment.isHidden ? (
-            <Pressable
-              onPress={() => onToggleHiddenPreview(comment.id)}
-              style={styles.inlineActionButton}>
-              <Text style={styles.inlineActionButtonText}>
-                {hiddenExpanded ? 'Hide comment' : 'Show comment'}
-              </Text>
-            </Pressable>
-          ) : null}
-
-          {!!comment.hiddenReason && comment.isHidden && hiddenExpanded ? (
-            <Text style={styles.hiddenReasonText}>{comment.hiddenReason}</Text>
-          ) : null}
 
           <View style={styles.commentFooterRow}>
             <View style={styles.commentFooterLeft}>
@@ -274,15 +375,15 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 <CommentRow
                   key={reply.id}
                   comment={reply}
+                  highlightedCommentId={highlightedCommentId}
                   isReply
-                  isHiddenExpanded={isHiddenExpanded}
                   isBusy={isBusy}
                   onReply={onReply}
                   onToggleLike={onToggleLike}
                   onToggleReplies={onToggleReplies}
                   onLoadMoreReplies={onLoadMoreReplies}
                   onOpenMenu={onOpenMenu}
-                  onToggleHiddenPreview={onToggleHiddenPreview}
+                  onPressUser={onPressUser}
                 />
               ))}
 
@@ -321,10 +422,14 @@ const CommentRow: React.FC<CommentRowProps> = ({
 export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   visible,
   post,
+  focusCommentId,
   onClose,
+  onFocusHandled,
   onPostUpdate,
 }) => {
+  const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
+  const commentsListRef = useRef<FlatList<CommentItem>>(null);
   const cachedProfile = getCachedProfile();
   const firebaseUser = auth().currentUser;
   const postId = post?.id;
@@ -340,19 +445,32 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     '';
 
   const [comments, setComments] = useState<CommentItem[]>([]);
+  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThreadState>>({});
+  const [busyCommentIds, setBusyCommentIds] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [replyThreads, setReplyThreads] = useState<Record<string, ReplyThreadState>>({});
-  const [expandedHiddenComments, setExpandedHiddenComments] = useState<Record<string, boolean>>({});
-  const [busyCommentIds, setBusyCommentIds] = useState<Record<string, boolean>>({});
-  const [composerText, setComposerText] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTargetState | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [menuComment, setMenuComment] = useState<CommentItem | null>(null);
+  const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
+  const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
+  const [scrollTargetCommentId, setScrollTargetCommentId] = useState<string | null>(null);
+
+  // ── Mention Composer ─────────────────────────────────────────────────────
+  const {
+    text: composerText,
+    onTextChange: onComposerTextChange,
+    mentionQuery,
+    mentionedUsers,
+    suggestions: mentionSuggestions,
+    searching: mentionSearching,
+    insertMention,
+    clearComposer,
+  } = useMentionComposer();
 
   const markBusy = useCallback((commentId: string, busy: boolean) => {
     setBusyCommentIds(current => {
@@ -440,7 +558,12 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   );
 
   const loadReplies = useCallback(
-    async (commentId: string, nextPage: number, append: boolean) => {
+    async (
+      commentId: string,
+      nextPage: number,
+      append: boolean,
+      preserveComment?: CommentItem | null,
+    ) => {
       setReplyThreads(current => ({
         ...current,
         [commentId]: {
@@ -466,7 +589,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
                       nextReply => !thread.items.some(existingReply => existingReply.id === nextReply.id),
                     ),
                   ]
-                : response.items,
+                : mergeReplyWithTarget(response.items, preserveComment),
               page: response.page,
               hasMore: response.hasMore,
               loading: false,
@@ -496,16 +619,107 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   useEffect(() => {
     if (!visible || !postId) {
       setMenuComment(null);
+      setPendingFocusCommentId(null);
+      setHighlightedCommentId(null);
+      setScrollTargetCommentId(null);
       return;
     }
 
-    setComposerText('');
+    clearComposer();
     setReplyTarget(null);
     setReplyThreads({});
-    setExpandedHiddenComments({});
     setBusyCommentIds({});
+    setHighlightedCommentId(null);
+    setScrollTargetCommentId(null);
     loadComments(1, 'replace').catch(() => {});
-  }, [loadComments, postId, visible]);
+  }, [clearComposer, loadComments, postId, visible]);
+
+  useEffect(() => {
+    if (!visible || !focusCommentId) {
+      return;
+    }
+
+    setPendingFocusCommentId(focusCommentId);
+    onFocusHandled?.();
+  }, [focusCommentId, onFocusHandled, visible]);
+
+  useEffect(() => {
+    if (!visible || !postId || !pendingFocusCommentId || loading) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const resolveCommentContext = async () => {
+      try {
+        const context = await socialApi.getCommentContext(pendingFocusCommentId);
+
+        if (cancelled || context.postId !== postId) {
+          return;
+        }
+
+        setComments(current => upsertComment(current, context.topLevelComment));
+        setHighlightedCommentId(context.targetComment.id);
+        setScrollTargetCommentId(context.topLevelCommentId);
+
+        if (context.targetComment.parentId) {
+          setReplyThreads(current => {
+            const existingThread = current[context.topLevelCommentId] || createEmptyReplyState();
+
+            return {
+              ...current,
+              [context.topLevelCommentId]: {
+                ...existingThread,
+                loaded: true,
+                items: mergeReplyWithTarget(existingThread.items, context.targetComment),
+              },
+            };
+          });
+
+          await loadReplies(
+            context.topLevelCommentId,
+            1,
+            false,
+            context.targetComment,
+          );
+        }
+      } catch {
+        // Best effort focus resolution for notification navigation.
+      } finally {
+        if (!cancelled) {
+          setPendingFocusCommentId(null);
+        }
+      }
+    };
+
+    resolveCommentContext().catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadReplies, loading, pendingFocusCommentId, postId, visible]);
+
+  useEffect(() => {
+    if (!visible || !scrollTargetCommentId || comments.length === 0) {
+      return;
+    }
+
+    const index = comments.findIndex(comment => comment.id === scrollTargetCommentId);
+
+    if (index < 0) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      commentsListRef.current?.scrollToIndex({
+        index,
+        animated: true,
+        viewPosition: 0.2,
+      });
+    }, 180);
+
+    return () => clearTimeout(timer);
+  }, [comments, scrollTargetCommentId, visible]);
 
   const handleRefresh = useCallback(() => {
     loadComments(1, 'refresh').catch(() => {});
@@ -552,12 +766,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     [loadReplies, replyThreads],
   );
 
-  const handleToggleHiddenPreview = useCallback((commentId: string) => {
-    setExpandedHiddenComments(current => ({
-      ...current,
-      [commentId]: !current[commentId],
-    }));
-  }, []);
 
   const handleReply = useCallback((comment: CommentItem) => {
     setReplyTarget({
@@ -636,39 +844,39 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
       try {
         await socialApi.deleteComment(comment.id);
+
+        // Decrement post comment count
         onPostUpdate(comment.postId, currentPost => ({
           ...currentPost,
           commentsCount: clampCount(currentPost.commentsCount - 1),
         }));
 
         if (comment.parentId) {
-          patchReplyThreadComment(comment.parentId, comment.id, currentComment => ({
-            ...currentComment,
-            isDeleted: true,
-            text: 'Comment deleted.',
-            isPinned: false,
-            permissions: {
-              ...currentComment.permissions,
-              canEdit: false,
-              canReply: false,
-            },
-          }));
-          patchTopLevelComment(comment.parentId, currentComment => ({
-            ...currentComment,
-            repliesCount: clampCount(currentComment.repliesCount - 1),
+          // Reply: remove it from the reply thread entirely
+          setReplyThreads(current => {
+            const thread = current[comment.parentId!];
+            if (!thread) {return current;}
+            return {
+              ...current,
+              [comment.parentId!]: {
+                ...thread,
+                items: thread.items.filter(r => r.id !== comment.id),
+              },
+            };
+          });
+          // Decrement the parent's repliesCount
+          patchTopLevelComment(comment.parentId, c => ({
+            ...c,
+            repliesCount: clampCount(c.repliesCount - 1),
           }));
         } else {
-          patchTopLevelComment(comment.id, currentComment => ({
-            ...currentComment,
-            isDeleted: true,
-            text: 'Comment deleted.',
-            isPinned: false,
-            permissions: {
-              ...currentComment.permissions,
-              canEdit: false,
-              canReply: false,
-            },
-          }));
+          // Top-level: remove comment AND its entire reply thread from state
+          setComments(current => current.filter(c => c.id !== comment.id));
+          setReplyThreads(current => {
+            const next = {...current};
+            delete next[comment.id];
+            return next;
+          });
         }
       } catch (actionError) {
         Alert.alert(
@@ -679,8 +887,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         markBusy(comment.id, false);
       }
     },
-    [markBusy, onPostUpdate, patchReplyThreadComment, patchTopLevelComment],
+    [markBusy, onPostUpdate, patchTopLevelComment],
   );
+
+
 
   const handleTogglePin = useCallback(
     async (comment: CommentItem) => {
@@ -701,34 +911,39 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     [loadComments, markBusy],
   );
 
-  const handleToggleHide = useCallback(
-    async (comment: CommentItem) => {
-      markBusy(comment.id, true);
-
-      try {
-        await socialApi.hideComment(
-          comment.id,
-          !comment.isHidden,
-          comment.isHidden ? '' : 'Hidden by post owner.',
-        );
-        await loadComments(1, 'replace');
-      } catch (actionError) {
-        Alert.alert(
-          'Unable to update visibility',
-          actionError instanceof Error ? actionError.message : 'Please try again.',
-        );
-      } finally {
-        markBusy(comment.id, false);
-      }
-    },
-    [loadComments, markBusy],
-  );
 
   const handleOpenMenu = useCallback(
     (comment: CommentItem) => {
       setMenuComment(comment);
     },
     [],
+  );
+
+  const handleOpenProfile = useCallback(
+    (userId?: string, username?: string) => {
+      const normalizedUserId = userId?.trim();
+
+      if (!normalizedUserId) {
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: normalizedUserId,
+        username,
+        source: 'internal',
+      });
+    },
+    [navigation],
+  );
+
+  const handleQuickEmojiPress = useCallback(
+    (emoji: string) => {
+      const nextValue = composerText
+        ? `${composerText}${composerText.endsWith(' ') ? '' : ' '}${emoji}`
+        : emoji;
+      onComposerTextChange(nextValue);
+    },
+    [composerText, onComposerTextChange],
   );
 
   const handleSubmit = useCallback(async () => {
@@ -744,8 +959,14 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     setSubmitting(true);
 
     try {
+      const mentionedUserIds = mentionedUsers.map(user => user.id);
+
       if (replyTarget) {
-        const response = await socialApi.replyToComment(replyTarget.id, trimmedText);
+        const response = await socialApi.replyToComment(
+          replyTarget.id,
+          trimmedText,
+          mentionedUserIds,
+        );
         const nextReply = response.comment;
 
         onPostUpdate(post.id, currentPost => ({
@@ -770,7 +991,11 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
           };
         });
       } else {
-        const response = await socialApi.createPostComment(post.id, trimmedText);
+        const response = await socialApi.createPostComment(
+          post.id,
+          trimmedText,
+          mentionedUserIds,
+        );
         const nextComment = response.comment;
 
         onPostUpdate(post.id, currentPost => ({
@@ -781,7 +1006,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         setComments(current => insertCommentAfterPinned(current, nextComment));
       }
 
-      setComposerText('');
+      clearComposer();
       setReplyTarget(null);
     } catch (actionError) {
       Alert.alert(
@@ -798,6 +1023,8 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     post,
     replyTarget,
     submitting,
+    clearComposer,
+    mentionedUsers,
   ]);
 
   const commentTitle = useMemo(() => {
@@ -832,7 +1059,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
           {loading ? (
             <View style={styles.stateWrap}>
-              <ActivityIndicator color={Colors.accent.pink} />
+              <ActivityIndicator color={PREMIUM_BLUE} />
             </View>
           ) : error ? (
             <View style={styles.stateWrap}>
@@ -843,12 +1070,13 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </View>
           ) : (
             <FlatList
+              ref={commentsListRef}
               data={comments}
               keyExtractor={item => item.id}
               contentContainerStyle={[
                 styles.commentsContent,
                 {
-                  paddingBottom: insets.bottom + 132,
+                  paddingBottom: insets.bottom + 208,
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -857,18 +1085,27 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               onEndReached={handleLoadMore}
               onEndReachedThreshold={0.35}
               keyboardShouldPersistTaps="handled"
+              onScrollToIndexFailed={info => {
+                setTimeout(() => {
+                  commentsListRef.current?.scrollToIndex({
+                    index: info.index,
+                    animated: true,
+                    viewPosition: 0.2,
+                  });
+                }, 240);
+              }}
               renderItem={({item}) => (
                 <CommentRow
                   comment={item}
+                  highlightedCommentId={highlightedCommentId}
                   replyState={replyThreads[item.id]}
-                  isHiddenExpanded={commentId => Boolean(expandedHiddenComments[commentId])}
                   isBusy={commentId => Boolean(busyCommentIds[commentId])}
                   onReply={handleReply}
                   onToggleLike={handleToggleCommentLike}
                   onToggleReplies={handleToggleReplies}
                   onLoadMoreReplies={handleLoadMoreReplies}
                   onOpenMenu={handleOpenMenu}
-                  onToggleHiddenPreview={handleToggleHiddenPreview}
+                  onPressUser={handleOpenProfile}
                 />
               )}
               ListEmptyComponent={
@@ -890,6 +1127,13 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
           )}
 
           <View style={[styles.composerWrap, {paddingBottom: Math.max(insets.bottom, 12)}]}>
+            <MentionSuggestionList
+              suggestions={mentionSuggestions}
+              searching={mentionSearching}
+              query={mentionQuery}
+              onSelect={insertMention}
+            />
+
             {replyTarget ? (
               <View style={styles.replyBanner}>
                 <Text style={styles.replyBannerText}>Replying to {replyTarget.name}</Text>
@@ -899,13 +1143,32 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               </View>
             ) : null}
 
+            <View style={styles.quickEmojiWrap}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.quickEmojiContent}>
+                {QUICK_REACTION_EMOJIS.map(emoji => (
+                  <Pressable
+                    key={emoji}
+                    onPress={() => handleQuickEmojiPress(emoji)}
+                    style={({pressed}) => [
+                      styles.quickEmojiChip,
+                      pressed ? styles.quickEmojiChipPressed : null,
+                    ]}>
+                    <Text style={styles.quickEmojiText}>{emoji}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+
             <View style={styles.composerRow}>
               <SocialAvatar name={currentUserName} uri={currentUserAvatar} size={38} />
 
               <View style={styles.inputShell}>
                 <TextInput
                   value={composerText}
-                  onChangeText={setComposerText}
+                  onChangeText={onComposerTextChange}
                   placeholder={replyTarget ? `Reply to ${replyTarget.name}` : 'Join the conversation...'}
                   placeholderTextColor="rgba(255,255,255,0.34)"
                   multiline
@@ -937,7 +1200,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         onBackdropPress={() => setMenuComment(null)}
         onBackButtonPress={() => setMenuComment(null)}
         style={styles.actionModal}
-        propagateSwipe>
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        backdropOpacity={0.4}
+        useNativeDriver>
         <View style={styles.actionSheet}>
           <Text style={styles.actionTitle}>Comment actions</Text>
 
@@ -957,46 +1223,15 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </Pressable>
           ) : null}
 
-          {menuComment?.permissions.canModerate ? (
-            <Pressable
-              style={styles.actionSheetButton}
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleToggleHide(activeComment).catch(() => {});
-                }
-              }}>
-              <Text style={styles.actionSheetButtonText}>
-                {menuComment.isHidden ? 'Show comment to everyone' : 'Hide comment'}
-              </Text>
-            </Pressable>
-          ) : null}
-
           {menuComment?.permissions.canDelete ? (
             <Pressable
               style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
               onPress={() => {
                 const activeComment = menuComment;
                 setMenuComment(null);
-                if (!activeComment) {
-                  return;
+                if (activeComment) {
+                  handleDeleteComment(activeComment).catch(() => {});
                 }
-
-                Alert.alert(
-                  'Delete comment',
-                  'This action cannot be undone.',
-                  [
-                    {text: 'Cancel', style: 'cancel'},
-                    {
-                      text: 'Delete',
-                      style: 'destructive',
-                      onPress: () => {
-                        handleDeleteComment(activeComment).catch(() => {});
-                      },
-                    },
-                  ],
-                );
               }}>
               <Text style={styles.actionSheetButtonDangerText}>Delete comment</Text>
             </Pressable>
@@ -1020,10 +1255,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   actionModal: {
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
     margin: 0,
-    paddingHorizontal: 12,
-    paddingBottom: 18,
+    paddingHorizontal: 32,
   },
   sheet: {
     height: '86%',
@@ -1091,6 +1325,16 @@ const styles = StyleSheet.create({
   },
   commentContent: {
     flex: 1,
+    borderRadius: 18,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginHorizontal: -10,
+    marginVertical: -8,
+  },
+  highlightedCommentContent: {
+    backgroundColor: 'rgba(79,124,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(79,124,255,0.24)',
   },
   commentHeaderRow: {
     flexDirection: 'row',
@@ -1146,15 +1390,23 @@ const styles = StyleSheet.create({
   },
   replyingToText: {
     marginTop: 6,
-    color: Colors.accent.purpleLight,
+    color: PREMIUM_BLUE_LIGHT,
     fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.medium,
+  },
+  replyingToLink: {
+    color: PREMIUM_BLUE,
+    fontWeight: Fonts.weight.semibold,
   },
   commentText: {
     marginTop: 6,
     color: Colors.text.primary,
     fontSize: Fonts.size.lg,
     lineHeight: 24,
+  },
+  mentionText: {
+    color: PREMIUM_BLUE_LIGHT,
+    fontWeight: Fonts.weight.semibold,
   },
   hiddenCommentText: {
     color: Colors.text.secondary,
@@ -1236,22 +1488,49 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingTop: 10,
+    overflow: 'visible',
+    paddingTop: 12,
     paddingHorizontal: Spacing.base,
-    backgroundColor: 'rgba(23,25,29,0.98)',
+    backgroundColor: 'rgba(16,18,24,0.985)',
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
+  },
+  quickEmojiWrap: {
+    marginBottom: 12,
+  },
+  quickEmojiContent: {
+    gap: 10,
+    paddingRight: 8,
+  },
+  quickEmojiChip: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(79,124,255,0.16)',
+  },
+  quickEmojiChipPressed: {
+    backgroundColor: 'rgba(79,124,255,0.14)',
+    borderColor: 'rgba(79,124,255,0.28)',
+  },
+  quickEmojiText: {
+    fontSize: 24,
   },
   replyBanner: {
     marginBottom: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(123,97,255,0.12)',
+    backgroundColor: 'rgba(79,124,255,0.12)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(79,124,255,0.18)',
   },
   replyBannerText: {
     flex: 1,
@@ -1260,7 +1539,7 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.medium,
   },
   replyBannerAction: {
-    color: Colors.accent.pinkLight,
+    color: PREMIUM_BLUE_LIGHT,
     fontWeight: Fonts.weight.semibold,
   },
   composerRow: {
@@ -1272,12 +1551,12 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 52,
     maxHeight: 120,
-    borderRadius: 26,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 28,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(255,255,255,0.045)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(79,124,255,0.14)',
   },
   input: {
     color: Colors.text.primary,
@@ -1286,12 +1565,17 @@ const styles = StyleSheet.create({
     maxHeight: 96,
   },
   sendButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.accent.purple,
+    backgroundColor: PREMIUM_BLUE,
+    shadowColor: PREMIUM_BLUE_DARK,
+    shadowOffset: {width: 0, height: 8},
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
   },
   sendButtonDisabled: {
     opacity: 0.45,
@@ -1324,7 +1608,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: Colors.accent.purple,
+    backgroundColor: PREMIUM_BLUE,
   },
   retryText: {
     color: Colors.text.primary,
@@ -1335,14 +1619,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   actionSheet: {
-    borderRadius: 24,
+    borderRadius: 20,
     paddingHorizontal: 16,
     paddingTop: 18,
     paddingBottom: 12,
-    backgroundColor: '#1B1E23',
+    backgroundColor: '#1C1E24',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.07)',
     gap: 10,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 8,
+    },
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    elevation: 12,
   },
   actionTitle: {
     color: Colors.text.secondary,
@@ -1351,14 +1643,14 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   actionSheetButton: {
-    minHeight: 54,
-    borderRadius: 18,
+    minHeight: 52,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: '#26292F',
   },
   actionSheetButtonDanger: {
-    backgroundColor: 'rgba(255,59,48,0.12)',
+    backgroundColor: '#2A1A1A',
   },
   actionSheetButtonText: {
     color: Colors.text.primary,
@@ -1371,11 +1663,11 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
   },
   actionSheetCancel: {
-    minHeight: 52,
-    borderRadius: 18,
+    minHeight: 50,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#26292F',
   },
   actionSheetCancelText: {
     color: Colors.text.primary,

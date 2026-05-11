@@ -322,7 +322,6 @@ const Search = ({
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.35}
         onScroll={onScroll}
-        estimatedItemSize={560}
         refreshControl={
           <RefreshControl
             colors={[colors.accentStrong]}

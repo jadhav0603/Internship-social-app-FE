@@ -1,8 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
+import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import messaging from '@react-native-firebase/messaging';
 import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {RootNavigator} from './src/navigation/RootNavigator';
+import {
+  RootNavigator,
+  navigateFromNotificationPayload,
+} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {
@@ -25,7 +29,6 @@ import { Colors } from './src/theme';
 import {ThemeProvider} from './src/context/ThemeContext';
 import {useAppUsageStore} from './src/store/appUsageStore';
 import {
-  fetchTimeManagementFromBackend,
   syncTimeUsageSnapshotToBackend,
   syncTimeUsageSessionToBackend,
 } from './src/services/timeManagementBackend';
@@ -33,10 +36,8 @@ import {
   appendPendingUsageSegment,
   loadPendingUsageSegments,
   loadPersistedUsageByDaySeconds,
-  migrateLegacyUsageIntoCurrentScope,
   savePendingUsageSegments,
   savePersistedUsageByDaySeconds,
-  setUsagePersistenceScope,
 } from './src/services/appUsagePersistence';
 
 const App = () => {
@@ -197,7 +198,9 @@ const App = () => {
       }
     };
 
-    void hydrateLocalUsage();
+    hydrateLocalUsage().catch(() => {
+      // Local usage hydration is best effort.
+    });
 
     return () => {
       active = false;
@@ -214,13 +217,17 @@ const App = () => {
       }
 
       if (nextState === 'inactive' || nextState === 'background') {
-        void flushActiveSessionToBackend(false);
+        flushActiveSessionToBackend(false).catch(() => {
+          // Best effort flush.
+        });
       }
     });
 
     return () => {
       subscription.remove();
-      void flushActiveSessionToBackend(false);
+      flushActiveSessionToBackend(false).catch(() => {
+        // Best effort flush.
+      });
     };
   }, [beginActiveSession, flushActiveSessionToBackend]);
 
@@ -250,6 +257,25 @@ const App = () => {
   }, []);
 
   useEffect(() => {
+    const unsubscribeOpened = messaging().onNotificationOpenedApp(remoteMessage => {
+      navigateFromNotificationPayload(remoteMessage?.data);
+    });
+
+    messaging()
+      .getInitialNotification()
+      .then(remoteMessage => {
+        if (remoteMessage) {
+          navigateFromNotificationPayload(remoteMessage.data);
+        }
+      })
+      .catch(() => {
+        // Notification deep links are best effort.
+      });
+
+    return unsubscribeOpened;
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
 
     const syncAuthenticatedUser = async () => {
@@ -260,7 +286,7 @@ const App = () => {
       }
 
       try {
-        await syncCurrentUserToBackend(user, user.displayName || undefined);
+        await syncCurrentUserToBackend(user);
       } catch {
         // Keep the user in the app even if backend sync is temporarily unavailable.
       } finally {
@@ -286,7 +312,7 @@ const App = () => {
       // be created when the user verifies their email and signs in, because the
       // syncAuthenticatedUser effect also calls syncCurrentUserToBackend.
       try {
-        await syncCurrentUserToBackend(auth().currentUser, name);
+        await syncCurrentUserToBackend(auth().currentUser);
       } catch {
         // Non-blocking: the user is already created in Firebase and will be
         // synced to MongoDB on first successful sign-in.
@@ -310,13 +336,13 @@ const App = () => {
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
     const currentUser = auth().currentUser;
-    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
+    await syncCurrentUserToBackend(currentUser);
   };
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
     const currentUser = auth().currentUser;
-    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
+    await syncCurrentUserToBackend(currentUser);
   };
 
   const handleSignOut = async () => {

@@ -7,9 +7,15 @@ import {profilePostGridStyles as styles} from './ProfilePostGrid.style';
 type ProfilePost = {
   id: string;
   image: string;
+  caption?: string;
   mediaUrl?: string;
+  postType?: 'text' | 'image' | 'video';
   mediaType?: 'image' | 'video';
   thumbnailUrl?: string;
+  textStyle?: {
+    backgroundColor?: string;
+    textColor?: string;
+  };
 };
 
 type ProfilePostGridProps = {
@@ -19,11 +25,6 @@ type ProfilePostGridProps = {
   onPressPost: (postId: string, activeTab: ProfileTabKey) => void;
 };
 
-const TAB_TITLES: Record<Exclude<ProfileTabKey, 'grid'>, string> = {
-  videos: 'Videos',
-  tagged: 'Tagged',
-};
-
 export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
   loading,
   activeTab,
@@ -31,11 +32,11 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
   onPressPost,
 }) => {
   const filteredPosts =
-    activeTab === 'videos'
-      ? posts.filter(post => post.mediaType === 'video')
-      : activeTab === 'grid'
-        ? posts
-        : [];
+    activeTab === 'images'
+      ? posts.filter(post => post.postType === 'image' || post.mediaType === 'image')
+      : activeTab === 'videos'
+        ? posts.filter(post => post.postType === 'video' || post.mediaType === 'video')
+        : posts;
 
   if (loading && posts.length === 0) {
     return (
@@ -46,27 +47,22 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
     );
   }
 
-  if (activeTab === 'tagged') {
-    return (
-      <View style={styles.placeholderCard}>
-        <Text style={styles.placeholderTitle}>{TAB_TITLES[activeTab]} tab</Text>
-        <Text style={styles.placeholderText}>
-          This section is ready for real social activity when you add it.
-        </Text>
-      </View>
-    );
-  }
-
   if (filteredPosts.length === 0) {
     return (
       <View style={styles.placeholderCard}>
         <Text style={styles.placeholderTitle}>
-          {activeTab === 'videos' ? 'No videos yet' : 'No posts yet'}
+          {activeTab === 'videos'
+            ? 'No videos yet'
+            : activeTab === 'images'
+              ? 'No images yet'
+              : 'No posts yet'}
         </Text>
         <Text style={styles.placeholderText}>
           {activeTab === 'videos'
             ? 'Video posts will appear here in the same grid layout.'
-            : 'Posts will appear here as they are added to your profile.'}
+            : activeTab === 'images'
+              ? 'Image posts will appear here in the same grid layout.'
+              : 'Posts will appear here as they are added to your profile.'}
         </Text>
       </View>
     );
@@ -74,12 +70,36 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
 
   return (
     <View style={styles.grid}>
-      {filteredPosts.map((post, index) => (
+      {filteredPosts.map(post => (
         <Pressable
           key={post.id}
-          style={[styles.postTile, index % 3 === 1 ? styles.postTileRaised : null]}
+          style={styles.postTile}
           onPress={() => onPressPost(post.id, activeTab)}>
-          <Image source={{uri: post.thumbnailUrl || post.image || post.mediaUrl}} style={styles.postImage} />
+          <View
+            style={[
+              styles.postTileCard,
+              post.postType === 'text'
+                ? {backgroundColor: post.textStyle?.backgroundColor || '#1A2033'}
+                : null,
+            ]}>
+            {post.postType === 'text' ? (
+              <View style={styles.textPostTile}>
+                <Text
+                  style={[
+                    styles.textPostCaption,
+                    {color: post.textStyle?.textColor || Colors.text.primary},
+                  ]}
+                  numberOfLines={5}>
+                  {post.caption?.trim() || 'Text post'}
+                </Text>
+              </View>
+            ) : (
+              <Image
+                source={{uri: post.thumbnailUrl || post.image || post.mediaUrl}}
+                style={styles.postImage}
+              />
+            )}
+          </View>
         </Pressable>
       ))}
     </View>

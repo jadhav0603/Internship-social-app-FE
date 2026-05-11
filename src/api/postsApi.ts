@@ -65,40 +65,8 @@ export const postsApi = {
 
     return payload.data;
   },
-  getPostsFeed: async (
-    token: string,
-    params: PostFeedQueryParams,
-  ): Promise<{posts: Post[]; nextCursor: string | null}> => {
-    const searchParams = new URLSearchParams();
-
-    if (params.authorId) {
-      searchParams.append('authorId', params.authorId);
-    }
-
-    if (params.cursor) {
-      searchParams.append('cursor', params.cursor);
-    }
-
-    if (typeof params.limit === 'number') {
-      searchParams.append('limit', `${params.limit}`);
-    }
-
-    if (params.location) {
-      searchParams.append('location', params.location);
-    }
-
-    if (params.postId) {
-      searchParams.append('postId', params.postId);
-    }
-
-    if (params.tag) {
-      searchParams.append('tag', params.tag);
-    }
-
-    const endpoint = searchParams.toString()
-      ? `${API_BASE_URL}/posts?${searchParams.toString()}`
-      : `${API_BASE_URL}/posts`;
-    const response = await fetch(endpoint, {
+  getUserPosts: async (token: string, identifier: string): Promise<Post[]> => {
+    const response = await fetch(`${API_BASE_URL}/posts/user/${encodeURIComponent(identifier)}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -106,9 +74,45 @@ export const postsApi = {
       },
     });
 
+    const payload = await readJsonResponse<PostsResponse>(
+      response,
+      'The posts endpoint returned an unexpected response. Check backend availability.',
+    );
+
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(payload.message || 'Unable to load posts.');
+    }
+
+    return payload.data;
+  },
+  getPostsFeed: async (
+    token: string,
+    params: PostFeedQueryParams = {},
+  ): Promise<{posts: Post[]; nextCursor: string | null}> => {
+    const searchParams = new URLSearchParams();
+
+    if (params.authorId) searchParams.set('authorId', params.authorId);
+    if (params.cursor) searchParams.set('cursor', params.cursor);
+    if (typeof params.limit === 'number') searchParams.set('limit', String(params.limit));
+    if (params.location) searchParams.set('location', params.location);
+    if (params.postId) searchParams.set('postId', params.postId);
+    if (params.tag) searchParams.set('tag', params.tag);
+
+    const query = searchParams.toString();
+    const response = await fetch(
+      `${API_BASE_URL}/posts/feed${query ? `?${query}` : ''}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
     const payload = await readJsonResponse<PostFeedResponse>(
       response,
-      'The posts listing endpoint returned an unexpected response. Check backend availability.',
+      'The posts feed endpoint returned an unexpected response. Check backend availability.',
     );
 
     if (!response.ok || !payload.success || !payload.data) {
@@ -116,11 +120,8 @@ export const postsApi = {
     }
 
     return {
-      posts: Array.isArray(payload.data.posts) ? payload.data.posts : [],
-      nextCursor:
-        typeof payload.data.nextCursor === 'string' || payload.data.nextCursor === null
-          ? payload.data.nextCursor
-          : null,
+      posts: payload.data.posts || [],
+      nextCursor: payload.data.nextCursor || null,
     };
   },
 };

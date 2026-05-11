@@ -24,6 +24,8 @@ import {PostImage} from './PostImage';
 const DEFAULT_TEXT_POST_STYLE = {
   backgroundColor: 'rgba(255,255,255,0.03)',
   textColor: Colors.text.primary,
+  fontStyle: 'normal' as const,
+  fontWeight: Fonts.weight.regular,
 };
 
 interface PostCardProps {
@@ -34,10 +36,11 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
   onCommentPress?: (post: Post) => void;
   onLikesPress?: (post: Post) => void;
+  onPressProfile?: (post: Post) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress}) => {
+  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
@@ -54,8 +57,8 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const textPostBackgroundColor =
       post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
     const textPostColor = post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
-    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
-
+    const textPostFontStyle = post.textStyle?.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle;
+    const textPostFontWeight = post.textStyle?.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight;
     const handleLike = useCallback(() => {
       void onLike(post.id);
     }, [onLike, post.id]);
@@ -71,6 +74,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const handleLikesPress = useCallback(() => {
       onLikesPress?.(post);
     }, [onLikesPress, post]);
+    const handlePressProfile = useCallback(() => {
+      onPressProfile?.(post);
+    }, [onPressProfile, post]);
+    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const animatedStyle = useAnimatedStyle(() => {
       if (!scrollY) {
@@ -83,15 +90,20 @@ export const PostCard: React.FC<PostCardProps> = memo(
         [1, 0.992],
         Extrapolation.CLAMP,
       );
+
       return {
         transform: [{scale}],
       };
-    });
+    }, [scrollY]);
+
     return (
       <Animated.View style={[styles.wrapper, animatedStyle]}>
         <GlassCard style={styles.card}>
-          <PostHeader post={post} onMenuPress={() => {}} />
-
+          <PostHeader
+            post={post}
+            onMenuPress={() => {}}
+            onPressProfile={onPressProfile ? handlePressProfile : undefined}
+          />
           {hasMedia ? (
             <PostImage
               uri={mediaUri}
@@ -104,8 +116,16 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
           {isTextOnlyPost ? (
             <View style={[styles.textPostBody, {backgroundColor: textPostBackgroundColor}]}>
-              <Text style={[styles.textPostContent, {color: textPostColor}]}>
-                {caption}
+              <Text
+                style={[
+                  styles.textPostContent,
+                  {
+                    color: textPostColor,
+                    fontStyle: textPostFontStyle,
+                    fontWeight: textPostFontWeight,
+                  },
+                ]}>
+                {post.caption}
               </Text>
             </View>
           ) : null}
@@ -142,8 +162,12 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
             {!isTextOnlyPost && caption ? (
               <Text style={styles.caption} numberOfLines={3}>
-                <Text style={styles.captionUser}>{post.user.username} </Text>
-                {caption}
+                <Text
+                  style={styles.captionUser}
+                  onPress={onPressProfile ? handlePressProfile : undefined}>
+                  {post.user.username}{' '}
+                </Text>
+                {post.caption}
               </Text>
             ) : null}
 
@@ -155,10 +179,12 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
             <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
           </View>
-      </GlassCard>
-    </Animated.View>
-  );
-}, areEqual);
+        </GlassCard>
+      </Animated.View>
+    );
+  },
+  areEqual,
+);
 
 function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
   return (
@@ -170,6 +196,8 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
     prevProps.post.caption === nextProps.post.caption &&
     prevProps.post.textStyle?.backgroundColor === nextProps.post.textStyle?.backgroundColor &&
     prevProps.post.textStyle?.textColor === nextProps.post.textStyle?.textColor &&
+    prevProps.post.textStyle?.fontStyle === nextProps.post.textStyle?.fontStyle &&
+    prevProps.post.textStyle?.fontWeight === nextProps.post.textStyle?.fontWeight &&
     prevProps.post.mediaUrl === nextProps.post.mediaUrl &&
     prevProps.post.imageUrl === nextProps.post.imageUrl
   );
