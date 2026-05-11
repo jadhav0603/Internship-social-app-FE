@@ -51,16 +51,18 @@ import { useChatStore } from '../../store/chatStore';
 // ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
   onMessengerPress: () => void;
+  onHeartPress: () => void;
   topInset: number;
 };
 
 const ListHeaderComponent = React.memo(
   ({
     onMessengerPress,
+    onHeartPress,
     topInset,
   }: ListHeaderComponentProps) => (
     <View style={[styles.listHeader, {paddingTop: topInset}]}>
-      <FeedHeader onSendPress={onMessengerPress} />
+      <FeedHeader onSendPress={onMessengerPress} onHeartPress={onHeartPress} />
       <StoriesRow stories={MOCK_STORIES} />
       <View style={styles.separator} />
     </View>
@@ -209,6 +211,10 @@ export const HomeScreen: React.FC = () => {
     navigation.navigate('Messenger');
   }, [navigation]);
 
+  const handleHeartPress = useCallback(() => {
+    navigation.navigate('Notifications');
+  }, [navigation]);
+
   const refreshControl = useMemo(
     () => (
       <RefreshControl
@@ -231,7 +237,7 @@ export const HomeScreen: React.FC = () => {
 
       {isLoading && posts.length === 0 ? (
         <View style={[styles.skeletonWrapper, {paddingTop: insets.top}]}>
-          <FeedHeader onSendPress={handleMessengerPress} />
+          <FeedHeader onSendPress={handleMessengerPress} onHeartPress={handleHeartPress} />
           <FeedSkeleton />
         </View>
       ) : (
@@ -242,6 +248,7 @@ export const HomeScreen: React.FC = () => {
           ListHeaderComponent={
             <ListHeaderComponent
               onMessengerPress={handleMessengerPress}
+              onHeartPress={handleHeartPress}
               topInset={insets.top}
             />
           }

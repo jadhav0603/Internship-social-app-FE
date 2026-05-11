@@ -18,6 +18,7 @@ import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
+import {NotificationScreen} from '../screens/notifications/NotificationScreen';
 
 export type RootStackParamList = {
   MainTabs: undefined;
@@ -27,6 +28,7 @@ export type RootStackParamList = {
   Messenger: undefined;
   CreatePost: undefined;
   EditProfile: undefined;
+  Notifications: undefined;
   RecentSearches:
     | {recentSearches?: RecentSearchItem[]}
     | undefined;
@@ -130,6 +132,12 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
         <Stack.Screen
           name="Messenger"
           component={ChatMessagingScreen}
+          options={{animation: 'slide_from_right'}}
+        />
+
+        <Stack.Screen
+          name="Notifications"
+          component={NotificationScreen}
           options={{animation: 'slide_from_right'}}
         />
 
