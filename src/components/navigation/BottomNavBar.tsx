@@ -17,6 +17,7 @@ import {NAV} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Gradients} from '../../theme/gradients';
 import {useFeedStore} from '../../store/feedStore';
+import {useKeyboardVisibility} from '../../hooks/useKeyboardVisibility';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -135,12 +136,17 @@ export const BottomNavBar: React.FC<Partial<BottomTabBarProps>> = props => {
   const {navigation, state} = props;
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const setActiveTab = useFeedStore(store => store.setActiveTab);
+  const isKeyboardVisible = useKeyboardVisibility();
 
   if (!navigation || !state?.routes?.length) {
     return null;
   }
 
   const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
+
+  if (isKeyboardVisible) {
+    return null;
+  }
 
   const handlePress = useCallback(
     (name: keyof AppTabParamList) => {
