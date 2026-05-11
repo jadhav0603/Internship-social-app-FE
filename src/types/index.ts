@@ -46,6 +46,8 @@ export interface PostMedia {
 export interface TextPostStyle {
   backgroundColor: string;
   textColor: string;
+  fontStyle?: 'normal' | 'italic';
+  fontWeight?: '400' | '500' | '600' | '700';
 }
 
 export interface Post {
