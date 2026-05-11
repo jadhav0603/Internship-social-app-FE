@@ -271,7 +271,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
           <SocialAvatar
             name={comment.author?.displayName || 'User'}
             uri={comment.author?.photoURL}
-            size={isReply ? 34 : 42}
+            size={isReply ? 30 : 38}
           />
         </Pressable>
 
@@ -302,11 +302,25 @@ const CommentRow: React.FC<CommentRowProps> = ({
               ) : null}
             </View>
 
-            {hasMenu ? (
-              <Pressable style={styles.menuButton} onPress={() => onOpenMenu(comment)}>
-                <MoreIcon />
+            <View style={styles.commentHeaderActions}>
+              <Pressable
+                disabled={isBusy(comment.id)}
+                onPress={() => onToggleLike(comment)}
+                style={styles.commentLikeButtonTop}>
+                <HeartIcon filled={comment.isLiked} />
+                {comment.likesCount > 0 ? (
+                  <Text style={styles.commentLikeCount}>
+                    {formatCompactCount(comment.likesCount)}
+                  </Text>
+                ) : null}
               </Pressable>
-            ) : null}
+
+              {hasMenu ? (
+                <Pressable style={styles.menuButton} onPress={() => onOpenMenu(comment)}>
+                  <MoreIcon />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
           {comment.replyingTo?.user?.displayName ? (
@@ -355,18 +369,6 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 </Pressable>
               ) : null}
             </View>
-
-            <Pressable
-              disabled={isBusy(comment.id)}
-              onPress={() => onToggleLike(comment)}
-              style={styles.commentLikeButton}>
-              <HeartIcon filled={comment.isLiked} />
-              {comment.likesCount > 0 ? (
-                <Text style={styles.commentLikeCount}>
-                  {formatCompactCount(comment.likesCount)}
-                </Text>
-              ) : null}
-            </Pressable>
           </View>
 
           {!isReply && replyState?.loaded && replyState.items.length > 0 ? (
@@ -1076,7 +1078,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               contentContainerStyle={[
                 styles.commentsContent,
                 {
-                  paddingBottom: insets.bottom + 208,
+                  paddingBottom: insets.bottom + 184,
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -1163,7 +1165,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </View>
 
             <View style={styles.composerRow}>
-              <SocialAvatar name={currentUserName} uri={currentUserAvatar} size={38} />
+              <SocialAvatar name={currentUserName} uri={currentUserAvatar} size={34} />
 
               <View style={styles.inputShell}>
                 <TextInput
@@ -1269,18 +1271,18 @@ const styles = StyleSheet.create({
   },
   handle: {
     alignSelf: 'center',
-    width: 52,
-    height: 5,
+    width: 46,
+    height: 4,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.18)',
-    marginTop: 10,
+    marginTop: 8,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,
-    paddingTop: 14,
+    paddingTop: 12,
   },
   headerSpacer: {
     width: 36,
@@ -1289,47 +1291,47 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     color: Colors.text.primary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: Fonts.weight.semibold,
   },
   subtitle: {
     paddingHorizontal: Spacing.base,
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: 8,
+    paddingBottom: 6,
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
   },
   closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
   commentsContent: {
     paddingHorizontal: Spacing.base,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   commentShell: {
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
   replyShell: {
-    paddingTop: 12,
+    paddingTop: 8,
     paddingBottom: 0,
   },
   commentRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 10,
   },
   commentContent: {
     flex: 1,
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginHorizontal: -10,
-    marginVertical: -8,
+    borderRadius: 16,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    marginHorizontal: -8,
+    marginVertical: -6,
   },
   highlightedCommentContent: {
     backgroundColor: 'rgba(79,124,255,0.12)',
@@ -1338,26 +1340,32 @@ const styles = StyleSheet.create({
   },
   commentHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 8,
+  },
+  commentHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginTop: -2,
   },
   commentHeaderCopy: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    columnGap: 8,
-    rowGap: 6,
+    columnGap: 6,
+    rowGap: 4,
     flex: 1,
   },
   commentAuthor: {
     color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
+    fontSize: Fonts.size.base,
     fontWeight: Fonts.weight.semibold,
   },
   commentTime: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
   },
   metaPill: {
     paddingHorizontal: 8,
@@ -1382,16 +1390,16 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.medium,
   },
   menuButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   replyingToText: {
-    marginTop: 6,
+    marginTop: 4,
     color: PREMIUM_BLUE_LIGHT,
-    fontSize: Fonts.size.sm,
+    fontSize: Fonts.size.xs,
     fontWeight: Fonts.weight.medium,
   },
   replyingToLink: {
@@ -1399,10 +1407,10 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
   },
   commentText: {
-    marginTop: 6,
+    marginTop: 4,
     color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    lineHeight: 24,
+    fontSize: Fonts.size.base,
+    lineHeight: 20,
   },
   mentionText: {
     color: PREMIUM_BLUE_LIGHT,
@@ -1422,7 +1430,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   commentFooterRow: {
-    marginTop: 10,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1431,38 +1439,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 16,
+    gap: 12,
   },
   commentActionText: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.semibold,
   },
-  commentLikeButton: {
+  commentLikeButtonTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
+    minHeight: 28,
+    paddingHorizontal: 4,
   },
   commentLikeCount: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
-    minWidth: 18,
+    fontSize: Fonts.size.sm,
+    minWidth: 16,
     textAlign: 'right',
   },
   repliesWrap: {
-    marginTop: 10,
-    marginLeft: 6,
-    paddingLeft: 14,
+    marginTop: 8,
+    marginLeft: 4,
+    paddingLeft: 12,
     borderLeftWidth: 1,
     borderLeftColor: 'rgba(255,255,255,0.08)',
   },
   inlineLoader: {
-    marginTop: 10,
+    marginTop: 8,
     alignItems: 'flex-start',
   },
   inlineActionButton: {
     alignSelf: 'flex-start',
-    marginTop: 8,
+    marginTop: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
@@ -1474,13 +1484,13 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
   },
   moreRepliesButton: {
-    marginTop: 10,
+    marginTop: 8,
     alignSelf: 'flex-start',
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   moreRepliesText: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.semibold,
   },
   composerWrap: {
@@ -1489,23 +1499,23 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     overflow: 'visible',
-    paddingTop: 12,
+    paddingTop: 10,
     paddingHorizontal: Spacing.base,
     backgroundColor: 'rgba(16,18,24,0.985)',
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
   },
   quickEmojiWrap: {
-    marginBottom: 12,
+    marginBottom: 10,
   },
   quickEmojiContent: {
-    gap: 10,
+    gap: 8,
     paddingRight: 8,
   },
   quickEmojiChip: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.04)',
@@ -1517,13 +1527,13 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(79,124,255,0.28)',
   },
   quickEmojiText: {
-    fontSize: 24,
+    fontSize: 21,
   },
   replyBanner: {
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
+    marginBottom: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
     backgroundColor: 'rgba(79,124,255,0.12)',
     flexDirection: 'row',
     alignItems: 'center',
@@ -1535,7 +1545,7 @@ const styles = StyleSheet.create({
   replyBannerText: {
     flex: 1,
     color: Colors.text.primary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.medium,
   },
   replyBannerAction: {
@@ -1544,30 +1554,33 @@ const styles = StyleSheet.create({
   },
   composerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 10,
+    alignItems: 'center',
+    gap: 8,
   },
   inputShell: {
     flex: 1,
-    minHeight: 52,
-    maxHeight: 120,
-    borderRadius: 28,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    minHeight: 46,
+    maxHeight: 104,
+    borderRadius: 23,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
     backgroundColor: 'rgba(255,255,255,0.045)',
     borderWidth: 1,
     borderColor: 'rgba(79,124,255,0.14)',
+    justifyContent: 'center',
   },
   input: {
     color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    lineHeight: 22,
-    maxHeight: 96,
+    fontSize: Fonts.size.base,
+    lineHeight: 20,
+    maxHeight: 84,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   sendButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PREMIUM_BLUE,
