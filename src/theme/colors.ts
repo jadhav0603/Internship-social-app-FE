@@ -32,6 +32,9 @@ export const Colors = {
 
   // ── Accent palette ────────────────────────
   accent: {
+    blue:        '#4F7CFF',
+    blueLight:   '#7FA6FF',
+    blueDark:    '#315CE0',
     purple:      '#7B61FF',
     purpleLight: '#9B84FF',
     purpleDark:  '#5A42E0',

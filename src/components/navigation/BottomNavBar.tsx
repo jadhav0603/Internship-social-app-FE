@@ -19,6 +19,7 @@ import {NAV} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Gradients} from '../../theme/gradients';
 import {useFeedStore} from '../../store/feedStore';
+import {useKeyboardVisibility} from '../../hooks/useKeyboardVisibility';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -181,6 +182,10 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
       navigation.navigate(name);
     }
   };
+
+  if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {
+    return null;
+  }
 
   return (
     <View style={styles.container} pointerEvents="box-none">

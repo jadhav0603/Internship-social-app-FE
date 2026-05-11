@@ -1,5 +1,8 @@
 import React from 'react';
-import {NavigationContainer} from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import {
   createBottomTabNavigator,
   type BottomTabBarProps,
@@ -11,22 +14,37 @@ import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
+import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
-import {SettingsNavigator} from './SettingsNavigator';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
+import {SettingsNavigator} from './SettingsNavigator';
+import {NotificationScreen} from '../screens/notifications/NotificationScreen';
+import {
+  type PostsRouteParams,
+  type ProfileRouteParams,
+  type SearchResultsRouteParams,
+} from './routeParams';
 
 export type RootStackParamList = {
   MainTabs: undefined;
   Profile: undefined;
-  Posts: {initialPostId?: string; filter?: 'all' | 'videos'} | undefined;
+  UserProfile: ProfileRouteParams;
+  Posts: PostsRouteParams;
+  SearchResults: SearchResultsRouteParams;
   Settings: undefined;
-  Messenger: undefined;
+  Messenger:
+    | {
+        participantUserId?: string;
+        participantDisplayName?: string;
+      }
+    | undefined;
   CreatePost: undefined;
   EditProfile: undefined;
+  Notifications: undefined;
   RecentSearches:
     | {recentSearches?: RecentSearchItem[]}
     | undefined;
@@ -41,6 +59,80 @@ export type AppTabParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<AppTabParamList>();
+
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+let pendingPostNavigation: PostsRouteParams | null = null;
+
+const flushPendingPostNavigation = () => {
+  if (!pendingPostNavigation || !navigationRef.isReady()) {
+    return;
+  }
+
+  navigationRef.navigate('Posts', pendingPostNavigation);
+  pendingPostNavigation = null;
+};
+
+export const navigateToPostComment = ({
+  postId,
+  commentId,
+  title = 'Post',
+}: {
+  postId?: string;
+  commentId?: string;
+  title?: string;
+}) => {
+  if (!postId) {
+    return;
+  }
+
+  const params: PostsRouteParams = {
+    source: 'post',
+    initialPostId: postId,
+    initialCommentId: commentId,
+    title,
+  };
+
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('Posts', params);
+    return;
+  }
+
+  pendingPostNavigation = params;
+};
+
+export const navigateFromNotificationPayload = (
+  data?: Record<string, string | object> | null,
+) => {
+  if (!data) {
+    return;
+  }
+
+  const type = typeof data.type === 'string' ? data.type : undefined;
+
+  if (type === 'comment_mention' || type === 'comment_reply' || type === 'comment_like') {
+    navigateToPostComment({
+      postId: typeof data.postId === 'string' ? data.postId : undefined,
+      commentId:
+        typeof data.replyId === 'string'
+          ? data.replyId
+          : typeof data.commentId === 'string'
+            ? data.commentId
+            : typeof data.targetId === 'string'
+              ? data.targetId
+              : typeof data.topLevelCommentId === 'string'
+                ? data.topLevelCommentId
+                : undefined,
+    });
+    return;
+  }
+
+  if (type === 'post_like') {
+    navigateToPostComment({
+      postId: typeof data.postId === 'string' ? data.postId : undefined,
+    });
+  }
+};
 
 type RootNavigatorProps = {
   onSignOut: () => Promise<void>;
@@ -93,7 +185,9 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
   onSignOut,
 }) => (
   <SignOutContext.Provider value={onSignOut}>
-    <NavigationContainer>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={flushPendingPostNavigation}>
       <Stack.Navigator
         initialRouteName="MainTabs"
         screenOptions={{
@@ -102,37 +196,40 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
           contentStyle: {backgroundColor: Colors.bg.primary},
         }}>
         <Stack.Screen name="MainTabs" component={MainTabs} />
-
         <Stack.Screen name="Profile" component={ProfileRouteScreen} />
-
+        <Stack.Screen name="UserProfile" component={ProfileRouteScreen} />
         <Stack.Screen
           name="EditProfile"
           component={EditProfileScreen}
         />
-
         <Stack.Screen
           name="Posts"
           component={PostsScreen}
         />
-
+        <Stack.Screen
+          name="SearchResults"
+          component={SearchResultsListingScreen}
+        />
         <Stack.Screen
           name="Settings"
           options={{animation: 'slide_from_right'}}>
           {() => <SettingsNavigator onSignOut={onSignOut} />}
         </Stack.Screen>
-
         <Stack.Screen
           name="RecentSearches"
           component={RecentSearchesScreen}
           options={{animation: 'slide_from_right'}}
         />
-
         <Stack.Screen
           name="Messenger"
           component={ChatMessagingScreen}
           options={{animation: 'slide_from_right'}}
         />
-
+        <Stack.Screen
+          name="Notifications"
+          component={NotificationScreen}
+          options={{animation: 'slide_from_right'}}
+        />
         <Stack.Screen
           name="CreatePost"
           component={CreatePostScreen}

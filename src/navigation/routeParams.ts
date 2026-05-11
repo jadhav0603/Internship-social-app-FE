@@ -1,0 +1,48 @@
+export type ProfileRouteParams = {
+  userId?: string;
+  firebaseUid?: string;
+  displayName?: string;
+  username?: string;
+  source?: 'internal' | 'search' | 'deep_link';
+} | undefined;
+
+export type PostsRouteParams = {
+  source?: 'profile' | 'post';
+  userId?: string;
+  firebaseUid?: string;
+  initialPostId?: string;
+  initialCommentId?: string;
+  filter?: 'all' | 'images' | 'videos';
+  title?: string;
+  displayName?: string;
+} | undefined;
+
+export type SearchResultsSource = 'tag' | 'location';
+
+export type SearchResultsRouteParams = {
+  source: SearchResultsSource;
+  value: string;
+  title?: string;
+  initialPostId?: string;
+};
+
+export type PostFeedSourceConfig =
+  | {
+      type: 'profile';
+      userId?: string;
+      postId?: string;
+    }
+  | {
+      type: 'post';
+      postId: string;
+    }
+  | {
+      type: 'tag';
+      value: string;
+      postId?: string;
+    }
+  | {
+      type: 'location';
+      value: string;
+      postId?: string;
+    };

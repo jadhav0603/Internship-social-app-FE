@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
-import {useNavigation} from '@react-navigation/native';
+import {type RouteProp, useNavigation, useRoute} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {Alert} from 'react-native';
 import {RootStackParamList} from '../../navigation/RootNavigator';
@@ -232,6 +232,9 @@ const buildOptimisticConversation = (
 const ChatMessagingScreen = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Messenger'>>();
+  const routeParticipantUserId = route.params?.participantUserId?.trim() || '';
+  const messengerParams = (route.params ?? undefined) as RootStackParamList['Messenger'];
   const {hydrateUnread, upsertConversationUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
@@ -249,6 +252,8 @@ const ChatMessagingScreen = () => {
   const lastReadAtRef = useRef<string | null>(null);
   const optimisticMessageIdByClientIdRef = useRef<Record<string, string>>({});
   const lastReconnectSyncAtRef = useRef<string | null>(null);
+  const openedParticipantUserIdRef = useRef('');
+  const initialOpenHandledRef = useRef(false);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -257,6 +262,17 @@ const ChatMessagingScreen = () => {
   useEffect(() => {
     currentUserIdRef.current = currentUserId;
   }, [currentUserId]);
+
+  useEffect(() => {
+    if (!routeParticipantUserId) {
+      openedParticipantUserIdRef.current = '';
+      return;
+    }
+
+    if (openedParticipantUserIdRef.current && openedParticipantUserIdRef.current !== routeParticipantUserId) {
+      openedParticipantUserIdRef.current = '';
+    }
+  }, [routeParticipantUserId]);
 
   const refreshChatDirectory = useCallback(async (options?: {silent?: boolean}) => {
     setDirectoryLoading(true);
@@ -603,6 +619,23 @@ const ChatMessagingScreen = () => {
     [conversations, upsertConversationUnread],
   );
 
+  useEffect(() => {
+    if (!routeParticipantUserId || !currentUserId || conversationLoading) {
+      return;
+    }
+
+    if (selectedConversationRef.current) {
+      return;
+    }
+
+    if (openedParticipantUserIdRef.current === routeParticipantUserId) {
+      return;
+    }
+
+    openedParticipantUserIdRef.current = routeParticipantUserId;
+    openConversation({participantUserId: routeParticipantUserId}).catch(() => {});
+  }, [conversationLoading, currentUserId, openConversation, routeParticipantUserId]);
+
   const handleBackFromConversation = useCallback(() => {
     if (selectedConversationRef.current) {
       leaveConversationRoom(selectedConversationRef.current.id).catch(() => {});
@@ -614,6 +647,32 @@ const ChatMessagingScreen = () => {
     setMessages([]);
     setSelectedConversation(null);
   }, []);
+
+  const handleOpenParticipantProfile = useCallback(() => {
+    if (!selectedConversation?.otherParticipant) {
+      return;
+    }
+
+    const participant = selectedConversation.otherParticipant;
+    navigation.navigate('UserProfile', {
+      userId: participant.id,
+      firebaseUid: participant.firebaseUid,
+      displayName: participant.displayName || participant.email,
+    });
+  }, [navigation, selectedConversation]);
+
+  useEffect(() => {
+    if (initialOpenHandledRef.current) {
+      return;
+    }
+
+    if (!messengerParams?.participantUserId || directoryLoading || !currentUserId) {
+      return;
+    }
+
+    initialOpenHandledRef.current = true;
+    openConversation({participantUserId: messengerParams.participantUserId}).catch(() => {});
+  }, [currentUserId, directoryLoading, messengerParams?.participantUserId, openConversation]);
 
   const handleTypingChange = useCallback((isTyping: boolean) => {
     if (!selectedConversationRef.current) {
@@ -777,6 +836,7 @@ const ChatMessagingScreen = () => {
         sending={sending}
         typingUserName={typingUserName}
         onBack={handleBackFromConversation}
+        onPressProfile={handleOpenParticipantProfile}
         onTypingChange={handleTypingChange}
         onSendMessage={handleSendMessage}
       />
@@ -787,6 +847,7 @@ const ChatMessagingScreen = () => {
     currentUserId,
     directoryLoading,
     handleBackFromConversation,
+    handleOpenParticipantProfile,
     handleSendMessage,
     handleTypingChange,
     messages,

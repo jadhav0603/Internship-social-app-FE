@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {settingsStyles} from '../../styles/settingsStyles';
 import {loadSettings, saveProfile} from '../../services/settingsService';
@@ -19,7 +18,6 @@ type Props = NativeStackScreenProps<SettingsStackParamList, 'EditProfile'>;
 export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
   const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState('');
@@ -35,7 +33,6 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
           return;
         }
         setDisplayName(settings.displayName);
-        setEmail(settings.email);
         setBio(settings.bio);
       } catch {
         if (mounted) {
@@ -55,7 +52,7 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
     setStatus('');
     setError('');
     try {
-      await saveProfile({displayName, email, bio});
+      await saveProfile({displayName, bio});
       setStatus('Profile settings saved.');
     } catch (saveError: unknown) {
       const message = saveError instanceof Error ? saveError.message : 'Could not save profile settings.';
@@ -67,7 +64,6 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Edit Profile"
@@ -88,19 +84,6 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
             style={settingsStyles.textInput}
             placeholder="Your name"
             placeholderTextColor="rgba(255,255,255,0.35)"
-          />
-        </View>
-
-        <View>
-          <Text style={settingsStyles.inputLabel}>Email</Text>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            style={settingsStyles.textInput}
-            placeholder="you@example.com"
-            placeholderTextColor="rgba(255,255,255,0.35)"
-            keyboardType="email-address"
-            autoCapitalize="none"
           />
         </View>
 

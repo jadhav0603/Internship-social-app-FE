@@ -2,6 +2,68 @@ import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 
+jest.mock('../src/components/feed/FeedHeader', () => {
+  const ReactModule = require('react');
+  const {Pressable, View} = require('react-native');
+
+  return {
+    FeedHeader: ({onHeartPress}: {onHeartPress?: () => void}) =>
+      ReactModule.createElement(
+        View,
+        null,
+        ReactModule.createElement(Pressable, {
+          accessibilityLabel: 'Show sign out',
+          onPress: onHeartPress,
+        }),
+      ),
+  };
+});
+
+jest.mock('../src/components/stories/StoriesRow', () => {
+  const ReactModule = require('react');
+  const {View} = require('react-native');
+
+  return {
+    StoriesRow: () => ReactModule.createElement(View, null),
+  };
+});
+
+jest.mock('../src/components/feed/PostCard', () => {
+  const ReactModule = require('react');
+  const {View} = require('react-native');
+
+  return {
+    PostCard: () => ReactModule.createElement(View, null),
+  };
+});
+
+jest.mock('../src/components/navigation/BottomNavBar', () => {
+  const ReactModule = require('react');
+  const {View} = require('react-native');
+
+  return {
+    BottomNavBar: () => ReactModule.createElement(View, null),
+  };
+});
+
+jest.mock('../src/components/loaders/SkeletonLoader', () => {
+  const ReactModule = require('react');
+  const {View} = require('react-native');
+
+  return {
+    FeedSkeleton: () => ReactModule.createElement(View, null),
+  };
+});
+
+jest.mock('../src/components/feed/DynamicBackground', () => {
+  const ReactModule = require('react');
+  const {View} = require('react-native');
+
+  return {
+    DynamicBackground: () => ReactModule.createElement(View, null),
+  };
+});
+
 jest.mock('../src/hooks/useFeed', () => ({
   useFeed: () => ({
     posts: [],
@@ -37,7 +99,7 @@ describe('HomeScreen', () => {
     };
 
     let renderer: ReactTestRenderer.ReactTestRenderer;
-    await ReactTestRenderer.act(async () => {
+    ReactTestRenderer.act(() => {
       renderer = ReactTestRenderer.create(
         <SafeAreaProvider initialMetrics={metrics}>
           <HomeScreen />
@@ -47,5 +109,8 @@ describe('HomeScreen', () => {
 
     const root = renderer!.root;
     expect(root.findByProps({accessibilityLabel: 'Open messenger'})).toBeTruthy();
+    ReactTestRenderer.act(() => {
+      renderer!.unmount();
+    });
   });
 });
