@@ -1,44 +1,36 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import {ActivityIndicator, FlatList, Image, ScrollView, Text, TouchableOpacity, View} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {navigateToPostComment, type RootStackParamList} from '../../navigation/RootNavigator';
-import {Colors} from '../../theme/colors';
 import {
   fetchIncomingFriendRequests,
   respondToFriendRequest,
   type FriendRequestItem,
 } from '../../services/friends';
 import {useNotificationStore} from '../../store/notificationStore';
+import {Colors} from '../../theme/colors';
 import {styles} from './NotificationScreen.styles';
 
 type NotificationFilter = 'all' | 'activity' | 'requests';
+type NotificationType = 'like' | 'comment' | 'mention' | 'friend_request';
 
 type NotificationItem = {
   id: string;
-  type: 'friend_request';
-  requestId: string;
+  type: NotificationType;
+  requestId?: string;
   user: {
     id: string;
     name: string;
     avatar: string;
   };
   content: string;
-  time: string;
-  isRead: boolean;
-  requestId?: string;
   postId?: string;
   commentId?: string;
+  time: string;
+  isRead: boolean;
 };
 
 const ACTIVITY_NOTIFICATIONS: NotificationItem[] = [
@@ -70,8 +62,6 @@ const ACTIVITY_NOTIFICATIONS: NotificationItem[] = [
     commentId: 'demo-comment-1',
   },
 ];
-
-const headerSpacerStyle = {width: 40};
 
 const BackIcon = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
@@ -120,20 +110,6 @@ const UserPlusIcon = () => (
       strokeLinejoin="round"
     />
     <Path
-      d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-      stroke={Colors.accent.purple}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <Path
-      d="M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-      stroke={Colors.accent.purple}
-      strokeWidth={1.7}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <Path
       d="M20 8v6M23 11h-6"
       stroke={Colors.accent.purple}
       strokeWidth={2}
@@ -142,20 +118,16 @@ const UserPlusIcon = () => (
   </Svg>
 );
 
-const HeaderSpacer = () => <View style={headerSpacerStyle} />;
-
+const HeaderSpacer = () => <View style={{width: 40}} />;
 const NotificationSeparator = () => <View style={styles.separator} />;
 
 const formatRelativeTime = (value: string) => {
   const timestamp = new Date(value).getTime();
-
   if (!Number.isFinite(timestamp)) {
     return 'now';
   }
 
-  const elapsedMs = Date.now() - timestamp;
-  const minutes = Math.max(1, Math.floor(elapsedMs / 60000));
-
+  const minutes = Math.max(1, Math.floor((Date.now() - timestamp) / 60000));
   if (minutes < 60) {
     return `${minutes}m`;
   }
@@ -205,7 +177,7 @@ const renderIcon = (type: NotificationType) => {
 export const NotificationScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const [activeFilter, setActiveFilter] = useState<'all' | 'activity' | 'requests'>('all');
+  const [activeFilter, setActiveFilter] = useState<NotificationFilter>('all');
   const [requestItems, setRequestItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -226,7 +198,6 @@ export const NotificationScreen: React.FC = () => {
       const mapped = response.items
         .map(toNotificationItem)
         .filter((item): item is NotificationItem => Boolean(item));
-
       setRequestItems(mapped);
       setPendingFriendRequestCount(response.total || mapped.length);
     } catch (requestError) {
@@ -249,11 +220,15 @@ export const NotificationScreen: React.FC = () => {
 
   const filteredNotifications = useMemo(() => {
     if (activeFilter === 'activity') {
-      return [];
+      return ACTIVITY_NOTIFICATIONS;
     }
 
-    return items;
-  }, [activeFilter, items]);
+    if (activeFilter === 'requests') {
+      return requestItems;
+    }
+
+    return [...requestItems, ...ACTIVITY_NOTIFICATIONS];
+  }, [activeFilter, requestItems]);
 
   const handleRequestAction = useCallback(
     async (requestId: string, action: 'accept' | 'reject') => {
@@ -280,23 +255,11 @@ export const NotificationScreen: React.FC = () => {
     [decrementPendingFriendRequestCount],
   );
 
-  const filteredNotifications = useMemo(() => {
-    if (activeFilter === 'activity') {
-      return ACTIVITY_NOTIFICATIONS;
-    }
-
-    if (activeFilter === 'requests') {
-      return requestItems;
-    }
-
-    return [...requestItems, ...ACTIVITY_NOTIFICATIONS];
-  }, [activeFilter, requestItems]);
-
   const renderItem = useCallback(
     ({item}: {item: NotificationItem}) => {
       const isProcessing = Boolean(item.requestId && processingRequestIds[item.requestId]);
 
-        const handlePress = () => {
+      const handlePress = () => {
         if (item.type === 'friend_request') {
           navigation.navigate('UserProfile', {
             userId: item.user.id,
@@ -305,11 +268,13 @@ export const NotificationScreen: React.FC = () => {
           return;
         }
 
-        navigateToPostComment({
-          postId: item.postId,
-          commentId: item.commentId,
-          title: 'Post',
-        });
+        if (item.postId) {
+          navigateToPostComment({
+            postId: item.postId,
+            commentId: item.commentId,
+            title: 'Post',
+          });
+        }
       };
 
       return (
@@ -348,7 +313,6 @@ export const NotificationScreen: React.FC = () => {
                   {isProcessing ? '...' : 'Accept'}
                 </Text>
               </TouchableOpacity>
-
               <TouchableOpacity
                 style={[styles.declineButton, isProcessing && styles.disabledActionButton]}
                 onPress={() => item.requestId && handleRequestAction(item.requestId, 'reject')}
@@ -388,21 +352,17 @@ export const NotificationScreen: React.FC = () => {
               All
             </Text>
           </TouchableOpacity>
-
           <TouchableOpacity
             style={[styles.chip, activeFilter === 'activity' && styles.activeChip]}
             onPress={() => setActiveFilter('activity')}>
-            <Text
-              style={[styles.chipText, activeFilter === 'activity' && styles.activeChipText]}>
+            <Text style={[styles.chipText, activeFilter === 'activity' && styles.activeChipText]}>
               Interactions
             </Text>
           </TouchableOpacity>
-
           <TouchableOpacity
             style={[styles.chip, activeFilter === 'requests' && styles.activeChip]}
             onPress={() => setActiveFilter('requests')}>
-            <Text
-              style={[styles.chipText, activeFilter === 'requests' && styles.activeChipText]}>
+            <Text style={[styles.chipText, activeFilter === 'requests' && styles.activeChipText]}>
               Friend Requests
             </Text>
           </TouchableOpacity>

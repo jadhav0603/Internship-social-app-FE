@@ -107,14 +107,7 @@ const eventSubscribers = new Map<
 >();
 const lifecycleSubscribers = new Set<(event: SocketLifecycleEvent) => void>();
 
-const socketDebug = (event: string, details: Record<string, unknown> = {}) => {
-  console.log(`[chat-socket-client] ${event}`, {
-    socketConnected: socket?.connected ?? false,
-    socketId: socket?.id ?? null,
-    baseUrl: SOCKET_BASE_URL,
-    ...details,
-  });
-};
+const socketDebug = (_event: string, _details: Record<string, unknown> = {}) => {};
 
 const emitLifecycle = (event: SocketLifecycleEvent) => {
   lifecycleSubscribers.forEach(listener => listener(event));

@@ -3,10 +3,7 @@ import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import messaging from '@react-native-firebase/messaging';
 import {ActivityIndicator, Alert, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {
-  RootNavigator,
-  navigateFromNotificationPayload,
-} from './src/navigation/RootNavigator';
+import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
 import {

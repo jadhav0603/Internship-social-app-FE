@@ -78,7 +78,8 @@ const extractHashtagsFromText = (value: string) =>
   Array.from(new Set((normalizeSearchQuery(value).match(/#[a-z0-9_]+/gi) || []).map(item => item.toLowerCase())));
 
 const mapUserToAccountResult = (user: UserSearchItem, index: number): AccountResult => ({
-  id: ensureEntityId(user._id, `account-${index}`),
+  id: ensureEntityId(user._id || user.id, `account-${index}`),
+  firebaseUid: user.firebaseUid || undefined,
   name: normalizeSearchQuery(user.displayName) || 'Unknown account',
   followers: 'Creator',
   posts: 'Active profile',
@@ -207,19 +208,6 @@ export const mapSearchResponseToResults = (
   const tags = payload.data.hashtags.length
     ? payload.data.hashtags.map(mapSearchTagToTagResult)
     : deriveTagsFromPosts(payload.data.posts);
-
-  console.log('[search][frontend] Mapping search payload for UI.', {
-    query: payload.query,
-    payload,
-    usersCount: accounts.length,
-    postsCount: posts.length,
-    placesCount: places.length,
-    tagsCount: tags.length,
-    accounts,
-    posts,
-    places,
-    tags,
-  });
 
   return {
     accounts,
