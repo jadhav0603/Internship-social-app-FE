@@ -233,6 +233,19 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
     applyRecentSearches([]);
   }, [applyRecentSearches]);
 
+  const handlePersistRecentSearch = useCallback(
+    async (value: string) => {
+      const normalizedValue = normalizeSearchQuery(value);
+
+      if (normalizedValue.length < MIN_SEARCH_QUERY_LENGTH) {
+        return;
+      }
+
+      await persistRecentSearchLocally(normalizedValue);
+    },
+    [persistRecentSearchLocally],
+  );
+
   const executeSearch = useCallback(
     async ({
       ignoreDuplicate = false,
@@ -595,6 +608,7 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
     error,
     handleClear,
     handleLoadMore,
+    handlePersistRecentSearch,
     handleQueryChange,
     handleClearRecentSearches,
     handleRefresh,

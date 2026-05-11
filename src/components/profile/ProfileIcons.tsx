@@ -28,6 +28,18 @@ export const SignOutIcon = () => (
   </Svg>
 );
 
+export const BackIcon = () => (
+  <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 18l-6-6 6-6"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const SettingsIcon = () => (
   <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
     <Path

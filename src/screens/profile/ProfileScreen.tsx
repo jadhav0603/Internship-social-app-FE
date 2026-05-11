@@ -25,8 +25,8 @@ import {SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {HEADER, NAV} from '../../global/constants';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type BackendUser} from '../../services/backendAuth';
 import {launchCamera, launchImageLibrary} from '../../services/mediaPicker';
 import {
@@ -144,9 +144,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               postsApi.getUserPosts(token, profileIdentifier),
             ]);
 
-        if (cancelled) {
-          return;
-        }
+          if (cancelled) {
+            return;
+          }
 
         setProfile(nextProfile);
         setProfilePosts(nextPosts);
@@ -170,7 +170,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       }
     };
 
-    loadProfile();
+    void loadProfile();
 
     return () => {
       cancelled = true;
@@ -180,12 +180,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const firstName = useMemo(() => {
     return (
       profile?.displayName?.split(' ').filter(Boolean)[0] ||
-      user?.displayName?.split(' ').filter(Boolean)[0] ||
       profile?.email?.split('@')[0] ||
-      user?.email?.split('@')[0] ||
+      (isOwnProfile ? user?.displayName?.split(' ').filter(Boolean)[0] : '') ||
+      (isOwnProfile ? user?.email?.split('@')[0] : '') ||
+      profileParams?.username ||
       'Friend'
     );
-  }, [profile?.displayName, profile?.email, user?.displayName, user?.email]);
+  }, [
+    isOwnProfile,
+    profile?.displayName,
+    profile?.email,
+    profileParams?.username,
+    user?.displayName,
+    user?.email,
+  ]);
 
   const avatarLetter = firstName.charAt(0).toUpperCase();
   const profileImage =
@@ -474,6 +482,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           postsCount={stats.posts}
           friendsCount={stats.friends}
           savedCount={savedCount}
+          isAvatarInteractive={isOwnProfile}
           isUploadingPhoto={uploadingPhoto}
           isUploadingCover={uploadingCover}
           primaryActionLabel={isOwnProfile ? 'Edit profile' : 'Follow'}

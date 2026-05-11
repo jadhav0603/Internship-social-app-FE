@@ -2,6 +2,8 @@ import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   Text,
@@ -21,12 +23,18 @@ import {
 import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
+import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
+import {normalizeSearchQuery} from './search.utils';
 
 import styles from './search.style';
 
 type SearchProps = {
   onGoBack: () => void;
   onOpenRecentSearches: (recentSearches: RecentSearchItem[]) => void;
+  onPressAccount: (account: AccountResult) => void;
+  onPressPlace: (place: PlaceResult) => void;
+  onPressPost: (post: PostResult) => void;
+  onPressTag: (tag: TagResult) => void;
 };
 
 type SearchListItem = {
@@ -34,14 +42,23 @@ type SearchListItem = {
   type: 'content' | 'default' | 'suggestions';
 };
 
-const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
+const Search = ({
+  onGoBack,
+  onOpenRecentSearches,
+  onPressAccount,
+  onPressPlace,
+  onPressPost,
+  onPressTag,
+}: SearchProps) => {
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const [showResultsOnly, setShowResultsOnly] = useState(false);
   const {
     activeTab,
     canSearch,
     error,
     handleClear,
     handleLoadMore,
+    handlePersistRecentSearch,
     handleQueryChange,
     handleRefresh,
     handleRemoveRecentSearch,
@@ -79,14 +96,14 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
 
     const items: SearchListItem[] = [];
 
-    if (suggestions.length > 0) {
+    if (!showResultsOnly && suggestions.length > 0) {
       items.push({id: 'suggestions', type: 'suggestions'});
     }
 
     items.push({id: 'content', type: 'content'});
 
     return items;
-  }, [canSearch, hasInputQuery, suggestions.length]);
+  }, [canSearch, hasInputQuery, showResultsOnly, suggestions.length]);
 
   const headerBackdropOpacity = scrollY.interpolate({
     inputRange: [0, 56, 140],
@@ -100,12 +117,73 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
     extrapolate: 'clamp',
   });
 
-  const onScroll = useMemo(
-    () =>
-      Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {
-        useNativeDriver: true,
-      }),
+  const onScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.setValue(event.nativeEvent.contentOffset.y);
+    },
     [scrollY],
+  );
+
+  const handleQueryChangeWithSuggestions = useCallback(
+    (value: string) => {
+      setShowResultsOnly(false);
+      handleQueryChange(value);
+    },
+    [handleQueryChange],
+  );
+
+  const handleClearWithSuggestions = useCallback(() => {
+    setShowResultsOnly(false);
+    handleClear();
+  }, [handleClear]);
+
+  const handleSearchWithResultsOnly = useCallback(() => {
+    setShowResultsOnly(true);
+    handleSearch();
+  }, [handleSearch]);
+
+  const persistAndNavigate = useCallback(
+    (recentValue: string, action: () => void) => {
+      const fallbackValue = normalizeSearchQuery(query);
+      const nextRecentValue = normalizeSearchQuery(recentValue) || fallbackValue;
+
+      setShowResultsOnly(true);
+
+      if (nextRecentValue) {
+        void handlePersistRecentSearch(nextRecentValue);
+      }
+
+      action();
+    },
+    [handlePersistRecentSearch, query],
+  );
+
+  const handlePressAccountResult = useCallback(
+    (account: AccountResult) => {
+      persistAndNavigate(account.name, () => onPressAccount(account));
+    },
+    [onPressAccount, persistAndNavigate],
+  );
+
+  const handlePressPlaceResult = useCallback(
+    (place: PlaceResult) => {
+      persistAndNavigate(place.name, () => onPressPlace(place));
+    },
+    [onPressPlace, persistAndNavigate],
+  );
+
+  const handlePressPostResult = useCallback(
+    (post: PostResult) => {
+      persistAndNavigate(query || post.title, () => onPressPost(post));
+    },
+    [onPressPost, persistAndNavigate, query],
+  );
+
+  const handlePressTagResult = useCallback(
+    (tag: TagResult) => {
+      persistAndNavigate(tag.tag, () => onPressTag(tag));
+    },
+    [onPressTag, persistAndNavigate],
   );
 
   const renderFooter = useCallback(() => {
@@ -164,6 +242,10 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
             activeTab={activeTab}
             canSearch={canSearch}
             error={error}
+            onPressAccount={handlePressAccountResult}
+            onPressPlace={handlePressPlaceResult}
+            onPressPost={handlePressPostResult}
+            onPressTag={handlePressTagResult}
             onRetry={handleRetry}
             query={query}
             results={results}
@@ -198,6 +280,10 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
       results,
       suggestions,
       trendingSearches,
+      handlePressAccountResult,
+      handlePressPlaceResult,
+      handlePressPostResult,
+      handlePressTagResult,
     ],
   );
 
@@ -210,12 +296,12 @@ const Search = ({onGoBack, onOpenRecentSearches}: SearchProps) => {
         />
         <Animated.View style={{transform: [{translateY: headerTranslateY}]}}>
           <SearchHeader
-            onChangeQuery={handleQueryChange}
-            onClearQuery={handleClear}
+            onChangeQuery={handleQueryChangeWithSuggestions}
+            onClearQuery={handleClearWithSuggestions}
             onFocus={() => setIsInputFocused(true)}
             onGoBack={onGoBack}
             onBlur={() => setIsInputFocused(false)}
-            onSearch={handleSearch}
+            onSearch={handleSearchWithResultsOnly}
             isInputFocused={isInputFocused}
             query={query}
           />

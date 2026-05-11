@@ -11,6 +11,7 @@ import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
+import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
@@ -18,26 +19,19 @@ import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
 import {SettingsNavigator} from './SettingsNavigator';
+import {NotificationScreen} from '../screens/notifications/NotificationScreen';
+import {
+  type PostsRouteParams,
+  type ProfileRouteParams,
+  type SearchResultsRouteParams,
+} from './routeParams';
 
 export type RootStackParamList = {
   MainTabs: undefined;
   Profile: undefined;
-  UserProfile:
-    | {
-        userId?: string;
-        firebaseUid?: string;
-        displayName?: string;
-      }
-    | undefined;
-  Posts:
-    | {
-        initialPostId?: string;
-        filter?: 'all' | 'images' | 'videos';
-        userId?: string;
-        firebaseUid?: string;
-        displayName?: string;
-      }
-    | undefined;
+  UserProfile: ProfileRouteParams;
+  Posts: PostsRouteParams;
+  SearchResults: SearchResultsRouteParams;
   Settings: undefined;
   Messenger:
     | {
@@ -47,6 +41,7 @@ export type RootStackParamList = {
     | undefined;
   CreatePost: undefined;
   EditProfile: undefined;
+  Notifications: undefined;
   RecentSearches:
     | {recentSearches?: RecentSearchItem[]}
     | undefined;
@@ -137,6 +132,11 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
         />
 
         <Stack.Screen
+          name="SearchResults"
+          component={SearchResultsListingScreen}
+        />
+
+        <Stack.Screen
           name="Settings"
           options={{animation: 'slide_from_right'}}>
           {() => <SettingsNavigator onSignOut={onSignOut} />}
@@ -148,11 +148,17 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
           options={{animation: 'slide_from_right'}}
         />
 
-        <Stack.Screen
-          name="Messenger"
-          component={ChatMessagingScreen}
-          options={{animation: 'slide_from_right'}}
-        />
+      <Stack.Screen
+        name="Messenger"
+        component={ChatMessagingScreen}
+        options={{animation: 'slide_from_right'}}
+      />
+
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationScreen}
+        options={{animation: 'slide_from_right'}}
+      />
 
         <Stack.Screen
           name="CreatePost"

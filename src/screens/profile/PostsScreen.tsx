@@ -11,9 +11,12 @@ import {
   StyleSheet,
   Text,
   View,
-  ViewToken,
+  type ViewToken,
 } from 'react-native';
-import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {postsApi} from '../../api/postsApi';
@@ -90,7 +93,7 @@ export const PostsScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      loadPosts();
+      void loadPosts();
     }, [loadPosts]),
   );
 
@@ -160,11 +163,13 @@ export const PostsScreen: React.FC = () => {
   const handleBookmark = useCallback(async (id: string) => {
     const currentPost = posts.find(post => post.id === id);
     if (!currentPost) return;
+
     setPosts(currentPosts =>
       currentPosts.map(post =>
         post.id === id ? {...post, isBookmarked: !post.isBookmarked} : post,
       ),
     );
+
     try {
       const result = await socialApi.toggleSavePost(id);
       if (result.isBookmarked !== !currentPost.isBookmarked) {
@@ -182,6 +187,12 @@ export const PostsScreen: React.FC = () => {
       );
     }
   }, [posts]);
+
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: event => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
 
   const onViewableItemsChanged = useRef(
     ({viewableItems}: {viewableItems: ViewToken[]}) => {
@@ -201,12 +212,6 @@ export const PostsScreen: React.FC = () => {
     itemVisiblePercentThreshold: 50,
     minimumViewTime: 120,
   }).current;
-
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: event => {
-      scrollY.value = event.contentOffset.y;
-    },
-  });
 
   const handleOpenProfile = useCallback(
     (post: Post) => {
@@ -285,7 +290,7 @@ export const PostsScreen: React.FC = () => {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              onRefresh={() => loadPosts(true)}
+              onRefresh={() => void loadPosts(true)}
               tintColor={Colors.accent.purple}
               colors={[Colors.accent.purple, Colors.accent.pink]}
               progressBackgroundColor="rgba(18,18,26,0.95)"
@@ -309,7 +314,7 @@ export const PostsScreen: React.FC = () => {
                   ? 'Your video posts will appear here.'
                   : params?.filter === 'images'
                     ? 'Your image posts will appear here.'
-                  : 'Your posts will appear here after you create them.'}
+                    : 'Your posts will appear here after you create them.'}
               </Text>
             </View>
           }

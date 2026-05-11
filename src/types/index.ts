@@ -47,6 +47,8 @@ export interface PostMedia {
 export interface TextPostStyle {
   backgroundColor: string;
   textColor: string;
+  fontStyle?: 'normal' | 'italic';
+  fontWeight?: '400' | '500' | '600' | '700';
 }
 
 export interface Post {
@@ -54,6 +56,7 @@ export interface Post {
   user: User;
   postType: PostType;
   location?: string;
+  hashtags?: string[];
   imageUrl?: string;
   mediaUrl?: string;
   mediaType?: MediaResourceType;
@@ -68,6 +71,7 @@ export interface Post {
   isBookmarked: boolean;
   textStyle?: TextPostStyle;
   createdAt: string;
+  privacy?: 'public' | 'friends' | 'private';
   aspectRatio?: number; // width/height — defaults to 1 (square)
 }
 

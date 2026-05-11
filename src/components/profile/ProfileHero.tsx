@@ -17,6 +17,7 @@ type ProfileHeroProps = {
   friendsCount: number;
   savedCount: number;
   isUploadingPhoto?: boolean;
+  isAvatarInteractive?: boolean;
   isUploadingCover?: boolean;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
@@ -41,6 +42,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   friendsCount,
   savedCount,
   isUploadingPhoto = false,
+  isAvatarInteractive = true,
   isUploadingCover = false,
   primaryActionLabel = 'Edit profile',
   secondaryActionLabel = 'Share profile',
@@ -56,9 +58,12 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   return (
     <View style={styles.heroSection}>
       <Pressable
+       
         style={styles.avatarShell}
+       
         onPress={onPressAvatar}
-        disabled={isUploadingPhoto || !canEditProfilePhoto}>
+       
+        disabled={isUploadingPhoto || !canEditProfilePhoto || !isAvatarInteractive}>
         <LinearGradient
           colors={[Colors.accent.pink, Colors.accent.purple, Colors.accent.orange]}
           start={{x: 0, y: 0}}

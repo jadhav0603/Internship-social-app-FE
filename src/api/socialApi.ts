@@ -140,13 +140,6 @@ export const socialApi = {
       }),
     ),
 
-  hideComment: (commentId: string, isHidden: boolean, reason: string = '') =>
-    unwrap<{comment: CommentItem}>(
-      socialClient.post(`/comments/${commentId}/hide`, {
-        isHidden,
-        reason,
-      }),
-    ),
 
   toggleSavePost: async (postId: string) => {
     const data = await unwrap<{isBookmarked: boolean; action: 'saved' | 'unsaved'; savesCount: number}>(
