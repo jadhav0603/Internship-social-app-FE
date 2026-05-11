@@ -329,7 +329,7 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
 const styles = StyleSheet.create({
   screenRoot: {
     flex: 1,
-    backgroundColor: '#020B14',
+    backgroundColor: Colors.bg.secondary,
   },
   scrollContent: {
     paddingHorizontal: 0,
@@ -385,9 +385,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 10,
-    backgroundColor: 'rgba(8,14,24,0.9)',
+    backgroundColor: Colors.bg.tertiary,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: Colors.bg.elevated,
   },
   barTooltipText: {
     color: '#F5F7FB',
@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   sectionDivider: {
     marginTop: 8,
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: Colors.bg.elevated,
   },
   manageSection: {
     marginTop: 12,
@@ -455,8 +455,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderColor: Colors.bg.elevated,
+    backgroundColor: Colors.bg.tertiary,
     padding: 12,
   },
   inlineToggleRow: {

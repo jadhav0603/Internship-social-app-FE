@@ -3,7 +3,6 @@ import {Modal, Pressable, ScrollView, StatusBar, Text, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {useNavigation} from '@react-navigation/native';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsOption} from '../../components/settings/SettingsOption';
 import {SettingsSection} from '../../components/settings/SettingsSection';
@@ -57,7 +56,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({onSignOut}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <StatusBar translucent barStyle="light-content" backgroundColor="transparent" />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
@@ -126,9 +124,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({onSignOut}) => {
                 <Text style={settingsStyles.popupCancelText}>Cancel</Text>
               </Pressable>
               <Pressable
-                onPress={() => {
-                  void confirmSignOut();
-                }}
+                onPress={confirmSignOut}
                 style={[settingsStyles.popupButton, settingsStyles.popupLogoutButton]}>
                 <Text style={settingsStyles.popupLogoutText}>Log out</Text>
               </Pressable>

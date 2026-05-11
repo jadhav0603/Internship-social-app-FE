@@ -2,8 +2,6 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, ScrollView, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import LinearGradient from 'react-native-linear-gradient';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {ThemeToggle} from '../../components/settings/ThemeToggle';
 import {settingsStyles} from '../../styles/settingsStyles';
@@ -102,7 +100,6 @@ export const PrivacySettingsScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Privacy Settings"
@@ -116,12 +113,6 @@ export const PrivacySettingsScreen: React.FC<Props> = ({navigation}) => {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={settingsStyles.container}>
         <View style={settingsStyles.cardShell}>
-          <LinearGradient
-            colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={settingsStyles.cardGradient}
-          />
           <View style={settingsStyles.cardContent}>
             {PRIVACY_ROWS.map((row, index) => (
               <View key={row.key}>

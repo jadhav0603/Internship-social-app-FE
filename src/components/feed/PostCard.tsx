@@ -1,17 +1,20 @@
 import React, {memo, useCallback} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
+import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Extrapolation,
   SharedValue,
   interpolate,
   useAnimatedStyle,
 } from 'react-native-reanimated';
-import {formatLikesCount} from '../../data/mockData';
 import {SCREEN_HEIGHT} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
 import {Post} from '../../types';
+import {
+  formatCompactCount,
+  formatRelativeTime,
+} from '../../utils/socialFormatters';
 import {useFeedStore} from '../../store/feedStore';
 import {GlassCard} from '../common/GlassCard';
 import {PostActions} from './PostActions';
@@ -27,12 +30,14 @@ interface PostCardProps {
   post: Post;
   index?: number;
   scrollY?: SharedValue<number>;
-  onLike: (id: string) => void;
+  onLike: (id: string) => void | Promise<void>;
   onBookmark: (id: string) => void;
+  onCommentPress?: (post: Post) => void;
+  onLikesPress?: (post: Post) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark}) => {
+  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress}) => {
     const activePostUrl = useFeedStore((state) => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
@@ -51,6 +56,13 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
     const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
     const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
+    const handleCommentPress = useCallback(() => {
+      onCommentPress?.(post);
+    }, [onCommentPress, post]);
+    const handleLikesPress = useCallback(() => {
+      onLikesPress?.(post);
+    }, [onLikesPress, post]);
+    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const animStyle = useAnimatedStyle(() => {
       if (!scrollY) {
@@ -64,10 +76,8 @@ export const PostCard: React.FC<PostCardProps> = memo(
         Extrapolation.CLAMP,
       );
 
-      return {
-        transform: [{scale}],
-      };
-    }, [scrollY]);
+  const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
+  const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
 
     return (
       <Animated.View style={[styles.wrapper, animStyle]}>
@@ -93,12 +103,27 @@ export const PostCard: React.FC<PostCardProps> = memo(
             likesCount={post.likesCount}
             commentsCount={post.commentsCount}
             onLike={handleLike}
-            onComment={() => {}}
+            onComment={handleCommentPress}
             onShare={() => {}}
             onBookmark={handleBookmark}
           />
           <View style={styles.captionArea}>
-            <Text style={styles.likes}>{formatLikesCount(post.likesCount)} likes</Text>
+            <View style={styles.metricsRow}>
+              <Pressable
+                disabled={!onLikesPress}
+                onPress={handleLikesPress}
+                style={styles.metricPressable}>
+                <Text style={styles.likes}>{formatCompactCount(post.likesCount)} likes</Text>
+              </Pressable>
+              <Pressable
+                disabled={!onCommentPress}
+                onPress={handleCommentPress}
+                style={styles.metricPressable}>
+                <Text style={styles.commentsMetric}>
+                  {formatCompactCount(post.commentsCount)} comments
+                </Text>
+              </Pressable>
+            </View>
             {!isTextOnlyPost ? (
               <Text style={styles.caption} numberOfLines={3}>
                 <Text style={styles.captionUser}>{post.user.username} </Text>
@@ -106,16 +131,40 @@ export const PostCard: React.FC<PostCardProps> = memo(
               </Text>
             ) : null}
             {post.commentsCount > 0 ? (
-              <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
+              <Pressable disabled={!onCommentPress} onPress={handleCommentPress}>
+                <Text style={styles.viewComments}>View all comments</Text>
+              </Pressable>
             ) : null}
-            <Text style={styles.timestamp}>{post.createdAt}</Text>
+            <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
           </View>
-        </GlassCard>
-      </Animated.View>
-    );
-  },
-  areEqual,
-);
+        ) : null}
+        <PostActions
+          isLiked={post.isLiked}
+          isBookmarked={post.isBookmarked}
+          likesCount={post.likesCount}
+          commentsCount={post.commentsCount}
+          onLike={handleLike}
+          onComment={() => {}}
+          onShare={() => {}}
+          onBookmark={handleBookmark}
+        />
+        <View style={styles.captionArea}>
+          <Text style={styles.likes}>{formatLikesCount(post.likesCount)} likes</Text>
+          {!isTextOnlyPost ? (
+            <Text style={styles.caption} numberOfLines={3}>
+              <Text style={styles.captionUser}>{post.user.username} </Text>
+              {post.caption}
+            </Text>
+          ) : null}
+          {post.commentsCount > 0 ? (
+            <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
+          ) : null}
+          <Text style={styles.timestamp}>{post.createdAt}</Text>
+        </View>
+      </GlassCard>
+    </View>
+  );
+}, areEqual);
 
 function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
   return (
@@ -163,10 +212,23 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     gap: 4,
   },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  metricPressable: {
+    alignSelf: 'flex-start',
+  },
   likes: {
     color: Colors.text.primary,
     fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.semibold,
+  },
+  commentsMetric: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.medium,
   },
   caption: {
     color: Colors.text.secondary,
