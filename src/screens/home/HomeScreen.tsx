@@ -45,6 +45,18 @@ import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
 import { Colors } from '../../theme/colors';
 import { useChatStore } from '../../store/chatStore';
 
+const getActiveMediaUrl = (post?: Post) => {
+  if (!post) {
+    return null;
+  }
+
+  if (post.media?.resourceType === 'video') {
+    return post.media.secureUrl || post.mediaUrl || post.imageUrl || null;
+  }
+
+  return post.imageUrl || post.media?.secureUrl || post.mediaUrl || null;
+};
+
 // ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
   onMessengerPress: () => void;
@@ -185,7 +197,7 @@ export const HomeScreen: React.FC = () => {
       const nextVisible = (focusedItem || viewableItems[0])?.item as
         | Post
         | undefined;
-      setActivePostUrl(nextVisible?.imageUrl || null);
+      setActivePostUrl(getActiveMediaUrl(nextVisible));
     },
   ).current;
 

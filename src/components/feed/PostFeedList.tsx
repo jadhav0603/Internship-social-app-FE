@@ -20,6 +20,18 @@ import {Colors, Fonts, spacing} from '../../theme';
 import {type Post} from '../../types';
 import {PostCard} from './PostCard';
 
+const getActiveMediaUrl = (post?: Post) => {
+  if (!post) {
+    return null;
+  }
+
+  if (post.media?.resourceType === 'video') {
+    return post.media.secureUrl || post.mediaUrl || post.imageUrl || null;
+  }
+
+  return post.imageUrl || post.media?.secureUrl || post.mediaUrl || null;
+};
+
 type PostFeedListProps = {
   emptyText: string;
   emptyTitle: string;
@@ -86,7 +98,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
         viewableItems.find(item => item.isViewable)?.item || viewableItems[0]?.item;
       const activePost = activeItem as Post | undefined;
 
-      setActivePostUrl(activePost?.imageUrl || null);
+      setActivePostUrl(getActiveMediaUrl(activePost));
     },
     [setActivePostUrl],
   );
