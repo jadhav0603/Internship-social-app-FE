@@ -951,6 +951,7 @@ const ChatMessagingScreen = () => {
     handleDeleteMessages,
     handleSendMessage,
     handleTypingChange,
+    handleOpenParticipantProfile,
     messages,
     navigation,
     openConversation,

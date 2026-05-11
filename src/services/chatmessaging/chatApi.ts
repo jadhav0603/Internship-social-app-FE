@@ -205,19 +205,21 @@ export const fetchChatUsers = () =>
   callChatApi<{
     items: Array<{
       id: string;
+      firebaseUid?: string;
       displayName: string;
       email: string;
       photoURL: string;
+      lastLoginAt?: string;
     }>;
-  }>('/friends/list-friends').then(data =>
+  }>('/friends/directory?limit=50').then(data =>
     data.items.map(item => ({
       id: item.id,
-      firebaseUid: '',
+      firebaseUid: item.firebaseUid || '',
       email: item.email,
       displayName: item.displayName,
       photoURL: item.photoURL,
       existingConversationId: null,
-      lastLoginAt: '',
+      lastLoginAt: item.lastLoginAt || '',
     })),
   );
 

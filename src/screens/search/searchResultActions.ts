@@ -7,6 +7,7 @@ type SearchNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 const buildProfileParams = (account: AccountResult) => ({
   source: 'search' as const,
   userId: account.id,
+  firebaseUid: account.firebaseUid,
   displayName: account.name,
   username: account.handle?.replace(/^@/, '') || account.name,
 });

@@ -3,7 +3,9 @@ import auth from '@react-native-firebase/auth';
 import {API_BASE_URL} from '../config/api';
 
 export type UserSearchItem = {
+  id?: string;
   _id: string;
+  firebaseUid?: string;
   displayName: string;
   bio: string;
   photoURL: string;
@@ -222,31 +224,12 @@ export const getSearchResults = async ({
     persistRecent: shouldTrackSearch ? 'true' : 'false',
   });
 
-  console.log(
-    shouldTrackSearch
-      ? '[search][frontend] Confirmed search request.'
-      : '[search][frontend] Live search request.',
-    {
-    query,
-    page,
-    limit,
-    trackSearch: shouldTrackSearch,
-    },
-  );
-
   const response = await fetch(`${API_BASE_URL}/search?${searchParams.toString()}`, {
     method: 'GET',
     headers: getJsonHeaders(token),
   });
 
   const responseText = await response.text();
-  console.log('[search][frontend] Search API raw response text.', {
-    query,
-    status: response.status,
-    ok: response.ok,
-    responseText,
-  });
-
   const payload = parseJsonPayload<SearchResponsePayload>(responseText);
   assertSuccessfulResponse(response, payload, 'Unable to load search results right now.');
 
@@ -254,20 +237,7 @@ export const getSearchResults = async ({
     throw new Error('Search response was empty.');
   }
 
-  const normalizedPayload = normalizeSearchResponse(payload, query, page, limit);
-
-  console.log('[search][frontend] Search API parsed response.', payload);
-  console.log('[search][frontend] Search API response received.', {
-    query: normalizedPayload.query,
-    usersCount: normalizedPayload.data.users.length,
-    postsCount: normalizedPayload.data.posts.length,
-    hashtagsCount: normalizedPayload.data.hashtags.length,
-    placesCount: normalizedPayload.data.places.length,
-    pagination: normalizedPayload.pagination,
-    normalizedPayload,
-  });
-
-  return normalizedPayload;
+  return normalizeSearchResponse(payload, query, page, limit);
 };
 
 export const getRecentSearches = async () => {
@@ -279,10 +249,6 @@ export const getRecentSearches = async () => {
 
   const payload = parseJsonPayload<RecentSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to load recent searches right now.');
-
-  console.log('[search][frontend] Recent searches response received.', {
-    count: Array.isArray(payload?.recentSearches) ? payload.recentSearches.length : 0,
-  });
 
   return Array.isArray(payload?.recentSearches) ? payload.recentSearches : [];
 };
@@ -296,10 +262,6 @@ export const clearRecentSearches = async () => {
 
   const payload = parseJsonPayload<ClearRecentSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to clear recent searches right now.');
-
-  console.log('[search][frontend] Recent searches cleared.', {
-    deletedCount: payload?.deletedCount || 0,
-  });
 
   return {
     deletedCount: payload?.deletedCount || 0,
@@ -318,10 +280,6 @@ export const getTrendingSearches = async (limit = 10) => {
 
   const payload = parseJsonPayload<TrendingSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to load trending searches right now.');
-
-  console.log('[search][frontend] Trending searches response received.', {
-    count: Array.isArray(payload?.trendingSearches) ? payload.trendingSearches.length : 0,
-  });
 
   return Array.isArray(payload?.trendingSearches) ? payload.trendingSearches : [];
 };

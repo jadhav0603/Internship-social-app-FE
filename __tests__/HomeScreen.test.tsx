@@ -47,6 +47,15 @@ jest.mock('../src/components/feed/PostCard', () => {
   };
 });
 
+jest.mock('../src/components/feed/UserDiscoverRow', () => {
+  const ReactModule = require('react');
+  const {View} = require('react-native');
+
+  return {
+    UserDiscoverRow: () => ReactModule.createElement(View, null),
+  };
+});
+
 jest.mock('../src/components/navigation/BottomNavBar', () => {
   const ReactModule = require('react');
   const {View} = require('react-native');
@@ -134,7 +143,7 @@ describe('HomeScreen', () => {
     });
 
     const root = renderer!.root;
-    expect(root.findByProps({accessibilityLabel: 'Open messenger'})).toBeTruthy();
+    expect(root.findAllByProps({accessibilityLabel: 'Open messenger'}).length).toBeGreaterThan(0);
     ReactTestRenderer.act(() => {
       renderer!.unmount();
     });

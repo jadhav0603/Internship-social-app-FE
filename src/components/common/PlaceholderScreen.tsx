@@ -2,7 +2,6 @@ import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
-import {BottomNavBar} from '../navigation/BottomNavBar';
 
 interface PlaceholderProps {
   title: string;

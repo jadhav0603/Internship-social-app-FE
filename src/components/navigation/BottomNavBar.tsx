@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useEffect, useRef} from 'react';
+import React, {memo, useCallback, useRef} from 'react';
 import {
   Animated,
   Dimensions,
@@ -12,8 +12,6 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
-import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore } from '../../store/reelsStore';
-import { reelsApi } from '../../api/reelsApi';
 import {AppTabParamList, RootStackParamList} from '../../navigation/RootNavigator';
 import {NAV} from '../../global/constants';
 import {Colors} from '../../theme/colors';
@@ -142,9 +140,7 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
   const {setActiveTab} = useFeedStore();
-  const {reels, setReels} = useReelsStore();
-  const prefetchingReelsRef = useRef(false);
-  const prefetchedReelsRef = useRef(false);
+  const isKeyboardVisible = useKeyboardVisibility();
 
   const handlePress = useCallback(
     (name: keyof AppTabParamList) => {

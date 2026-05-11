@@ -300,16 +300,6 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
         }
 
         const mappedResults = mapSearchResponseToResults(response);
-        console.log('[search][frontend] Search results ready for screen.', {
-          query: normalizedValue,
-          page,
-          response,
-          accountsCount: mappedResults.accounts.length,
-          postsCount: mappedResults.posts.length,
-          placesCount: mappedResults.places.length,
-          tagsCount: mappedResults.tags.length,
-          mappedResults,
-        });
 
         setResults(currentResults =>
           page === 1
@@ -324,11 +314,6 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
         });
 
         if (persistRecent && page === 1) {
-          console.log('[search][frontend] Confirmed search save.', {
-            query: normalizedValue,
-            page,
-            tab,
-          });
           await persistRecentSearchLocally(normalizedValue);
         }
       } catch (searchError) {
@@ -569,38 +554,6 @@ export const useSearchController = (options: UseSearchControllerOptions = {}) =>
       }),
     [normalizedDeferredQuery, recentSearches, results, trendingSearches],
   );
-
-  useEffect(() => {
-    console.log('[search][frontend] Search controller state updated.', {
-      query,
-      activeTab,
-      loading,
-      refreshing,
-      loadingMore,
-      error,
-      pagination,
-      results,
-      resultsCount: {
-        accounts: results.accounts.length,
-        posts: results.posts.length,
-        places: results.places.length,
-        tags: results.tags.length,
-      },
-      recentSearchesCount: recentSearches.length,
-      suggestionsCount: suggestions.length,
-    });
-  }, [
-    activeTab,
-    error,
-    loading,
-    loadingMore,
-    pagination,
-    query,
-    recentSearches.length,
-    refreshing,
-    results,
-    suggestions.length,
-  ]);
 
   return {
     activeTab,

@@ -4,9 +4,7 @@ import {
   StyleSheet,
   View,
   ListRenderItem,
-  Text,
   ActivityIndicator,
-  Pressable,
 } from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -14,7 +12,6 @@ import {socialApi} from '../../api/socialApi';
 import {type User} from '../../types';
 import {Spacing} from '../../theme/spacing';
 import {Colors} from '../../theme/colors';
-import {Fonts} from '../../theme/fonts';
 import {StoryCircle} from '../stories/StoryCircle';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 
@@ -29,10 +26,9 @@ export const UserDiscoverRow: React.FC = () => {
     try {
       setLoading(true);
       const data = await socialApi.getProfiles();
-      console.log('[UserDiscoverRow] Fetched users:', data);
       setUsers(data);
-    } catch (error) {
-      console.error('[UserDiscoverRow] Failed to fetch users:', error);
+    } catch {
+      setUsers([]);
     } finally {
       setLoading(false);
     }
@@ -43,9 +39,11 @@ export const UserDiscoverRow: React.FC = () => {
   }, [fetchUsers]);
 
   const handleUserPress = useCallback((user: User) => {
-    // Navigate to profile screen
-    // @ts-ignore - Assuming Profile screen takes userId or username
-    navigation.navigate('Profile', {userId: user.id});
+    navigation.navigate('UserProfile', {
+      userId: user.id,
+      firebaseUid: user.firebaseUid,
+      displayName: user.displayName || user.username,
+    });
   }, [navigation]);
 
   const renderItem: ListRenderItem<User> = useCallback(
@@ -74,11 +72,7 @@ export const UserDiscoverRow: React.FC = () => {
   }
 
   if (!loading && users.length === 0) {
-    return (
-      <View style={styles.centerWrapper}>
-        <Text style={styles.emptyText}>No users found</Text>
-      </View>
-    );
+    return null;
   }
 
   return (
@@ -114,10 +108,5 @@ const styles = StyleSheet.create({
   },
   separator: {
     width: 10,
-  },
-  emptyText: {
-    color: Colors.text.tertiary,
-    fontSize: Fonts.size.sm,
-    fontWeight: Fonts.weight.medium,
   },
 });

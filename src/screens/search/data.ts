@@ -3,6 +3,7 @@ export type SearchApiType = '' | 'users' | 'posts' | 'places' | 'tags';
 
 export type AccountResult = {
   id: string;
+  firebaseUid?: string;
   name: string;
   handle?: string;
   followers: string;
