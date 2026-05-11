@@ -1,7 +1,7 @@
 import auth from '@react-native-firebase/auth';
-import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
-import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -13,18 +13,18 @@ import {
   View,
   ViewToken,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Path} from 'react-native-svg';
-import {postsApi} from '../../api/postsApi';
-import {socialApi} from '../../api/socialApi';
-import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
-import {PostCard} from '../../components/feed/PostCard';
-import {PostLikesModal} from '../../components/feed/PostLikesModal';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
-import {useFeedStore} from '../../store/feedStore';
-import {Colors, Fonts, spacing} from '../../theme';
-import {type Post} from '../../types';
+import Animated, { useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+import { postsApi } from '../../api/postsApi';
+import { socialApi } from '../../api/socialApi';
+import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
+import { PostCard } from '../../components/feed/PostCard';
+import { PostLikesModal } from '../../components/feed/PostLikesModal';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
+import { useFeedStore } from '../../store/feedStore';
+import { Colors, Fonts, spacing } from '../../theme';
+import { type Post } from '../../types';
 
 type PostsScreenNavigationProp = NativeStackNavigationProp<RootStackParamList, 'Posts'>;
 
@@ -53,7 +53,7 @@ export const PostsScreen: React.FC = () => {
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const scrollY = useSharedValue(0);
-  const {setActivePostUrl} = useFeedStore();
+  const { setActivePostUrl } = useFeedStore();
 
   const loadPosts = useCallback(
     async (isRefresh: boolean = false) => {
@@ -155,7 +155,7 @@ export const PostsScreen: React.FC = () => {
     if (!currentPost) return;
     setPosts(currentPosts =>
       currentPosts.map(post =>
-        post.id === id ? {...post, isBookmarked: !post.isBookmarked} : post,
+        post.id === id ? { ...post, isBookmarked: !post.isBookmarked } : post,
       ),
     );
     try {
@@ -163,21 +163,21 @@ export const PostsScreen: React.FC = () => {
       if (result.isBookmarked !== !currentPost.isBookmarked) {
         setPosts(currentPosts =>
           currentPosts.map(post =>
-            post.id === id ? {...post, isBookmarked: result.isBookmarked} : post,
+            post.id === id ? { ...post, isBookmarked: result.isBookmarked } : post,
           ),
         );
       }
     } catch {
       setPosts(currentPosts =>
         currentPosts.map(post =>
-          post.id === id ? {...post, isBookmarked: currentPost.isBookmarked} : post,
+          post.id === id ? { ...post, isBookmarked: currentPost.isBookmarked } : post,
         ),
       );
     }
   }, [posts]);
 
   const onViewableItemsChanged = useRef(
-    ({viewableItems}: {viewableItems: ViewToken[]}) => {
+    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       if (!viewableItems.length) {
         return;
       }
@@ -199,7 +199,7 @@ export const PostsScreen: React.FC = () => {
     return (
       <View style={styles.root}>
         <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        <View style={[styles.header, {paddingTop: insets.top}]}>
+        <View style={[styles.header, { paddingTop: insets.top }]}>
           <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
             <BackIcon />
           </Pressable>
@@ -218,7 +218,7 @@ export const PostsScreen: React.FC = () => {
     <View style={styles.root}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
-      <View style={[styles.header, {paddingTop: insets.top}]}>
+      <View style={[styles.header, { paddingTop: insets.top }]}>
         <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
           <BackIcon />
         </Pressable>
@@ -235,7 +235,7 @@ export const PostsScreen: React.FC = () => {
         <Animated.FlatList
           data={orderedPosts}
           keyExtractor={item => item.id}
-          renderItem={({item}) => (
+          renderItem={({ item }) => (
             <PostCard
               post={item}
               onLike={handleLike}

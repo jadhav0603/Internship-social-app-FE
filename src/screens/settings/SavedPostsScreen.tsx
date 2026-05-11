@@ -2,6 +2,7 @@ import React, {useCallback, useMemo} from 'react';
 import {FlatList, StatusBar, StyleSheet, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
+import {socialApi} from '../../api/socialApi';
 import {PostCard} from '../../components/feed/PostCard';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
