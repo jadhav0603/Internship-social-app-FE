@@ -6,6 +6,9 @@ import Animated, {
   interpolate,
   useAnimatedStyle,
 } from 'react-native-reanimated';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../../navigation/RootNavigator';
 import { SCREEN_HEIGHT } from '../../global/constants';
 import { useFeedStore } from '../../store/feedStore';
 import { Colors } from '../../theme/colors';
@@ -40,6 +43,7 @@ interface PostCardProps {
 
 export const PostCard: React.FC<PostCardProps> = memo(
   ({ post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress }) => {
+    const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
     const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
@@ -86,6 +90,11 @@ export const PostCard: React.FC<PostCardProps> = memo(
       onLikesPress?.(post);
     }, [onLikesPress, post]);
 
+    const handleProfilePress = useCallback(() => {
+      // @ts-ignore
+      navigation.navigate('Profile', { userId: post.user.id });
+    }, [navigation, post.user.id]);
+
     const animatedStyle = useAnimatedStyle(() => {
       if (!scrollY) {
         return {};
@@ -104,7 +113,11 @@ export const PostCard: React.FC<PostCardProps> = memo(
     return (
       <Animated.View style={[styles.wrapper, animatedStyle]}>
         <GlassCard style={styles.card}>
-          <PostHeader post={post} onMenuPress={() => {}} />
+          <PostHeader 
+            post={post} 
+            onMenuPress={() => {}} 
+            onProfilePress={handleProfilePress}
+          />
 
           {hasMedia ? (
             <PostImage

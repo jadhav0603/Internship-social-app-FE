@@ -11,6 +11,7 @@ import { Fonts } from '../../theme/fonts';
 interface PostHeaderProps {
   post: Post;
   onMenuPress: () => void;
+  onProfilePress: () => void;
 }
 
 const VerifiedBadge = () => (
@@ -44,26 +45,32 @@ const LocationPinIcon = () => (
 );
 
 export const PostHeader: React.FC<PostHeaderProps> = React.memo(
-  ({ post, onMenuPress }) => (
+  ({ post, onMenuPress, onProfilePress }) => (
     <View style={styles.container}>
-      {/* Avatar */}
-      <View style={styles.avatarRing}>
-        <Image source={{ uri: post.user.avatarUrl }} style={styles.avatar} />
-      </View>
-
-      {/* Name + location */}
-      <View style={styles.info}>
-        <View style={styles.nameRow}>
-          <Text style={styles.username}>{post.user.username}</Text>
-          {post.user.isVerified && <VerifiedBadge />}
+      {/* Profile Area (Avatar + Name) */}
+      <TouchableOpacity 
+        style={styles.profileArea} 
+        onPress={onProfilePress}
+        activeOpacity={0.7}
+        hitSlop={8}
+      >
+        <View style={styles.avatarRing}>
+          <Image source={{ uri: post.user.avatarUrl }} style={styles.avatar} />
         </View>
-        {post.location ? (
-          <View style={styles.locationRow}>
-            <LocationPinIcon />
-            <Text style={styles.location}>{post.location}</Text>
+
+        <View style={styles.info}>
+          <View style={styles.nameRow}>
+            <Text style={styles.username}>{post.user.username}</Text>
+            {post.user.isVerified && <VerifiedBadge />}
           </View>
-        ) : null}
-      </View>
+          {post.location ? (
+            <View style={styles.locationRow}>
+              <LocationPinIcon />
+              <Text style={styles.location}>{post.location}</Text>
+            </View>
+          ) : null}
+        </View>
+      </TouchableOpacity>
 
       {/* Three-dot menu */}
       <TouchableOpacity
@@ -83,6 +90,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
+  },
+
+  profileArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    // @ts-ignore
+    cursor: 'pointer',
   },
 
   avatarRing: {
@@ -135,5 +150,7 @@ const styles = StyleSheet.create({
     height: 34,
     alignItems: 'center',
     justifyContent: 'center',
+    // @ts-ignore
+    cursor: 'pointer',
   },
 });
