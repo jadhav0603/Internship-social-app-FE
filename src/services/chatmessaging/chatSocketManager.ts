@@ -52,6 +52,15 @@ export type ConversationUpdatePayload = {
   conversation: ChatConversationSummary;
 };
 
+export type MessageUpdatePayload = {
+  conversationId: string;
+  action: 'edit' | 'delete:self' | 'delete:everyone';
+  messageIds: string[];
+  actorUserId?: string | null;
+  message?: ChatMessage;
+  messages?: ChatMessage[];
+};
+
 type SocketLifecycleEvent =
   | {type: 'connecting'; attempt?: number}
   | {type: 'connected'; socketId: string; recovered: boolean}
@@ -63,6 +72,7 @@ type ChatSocketEventPayloadMap = {
   'chat:message:new': RealtimeMessagePayload;
   'chat:message:sent': RealtimeMessagePayload;
   'chat:message:status': MessageStatusPayload;
+  'chat:message:update': MessageUpdatePayload;
   'chat:conversation:update': ConversationUpdatePayload;
   'chat:typing': TypingPayload;
 };
@@ -211,6 +221,9 @@ const bindSocketEvents = (target: Socket) => {
   });
   target.on(CHAT_SOCKET_EVENTS.messageStatus, payload => {
     fanOut(CHAT_SOCKET_EVENTS.messageStatus, payload);
+  });
+  target.on(CHAT_SOCKET_EVENTS.messageUpdate, payload => {
+    fanOut(CHAT_SOCKET_EVENTS.messageUpdate, payload);
   });
   target.on(CHAT_SOCKET_EVENTS.conversationUpdate, payload => {
     fanOut(CHAT_SOCKET_EVENTS.conversationUpdate, payload);

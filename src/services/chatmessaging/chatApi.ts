@@ -32,6 +32,7 @@ export type ChatMessage = {
   type: 'text' | 'media' | 'image' | 'emoji' | 'system';
   text: string;
   attachments: ChatAttachment[];
+  isActive?: boolean;
   editedAt: string | null;
   deletedForEveryoneAt: string | null;
   deletedForEveryoneBy: string | null;
@@ -201,7 +202,24 @@ export const uploadChatImages = async (
 };
 
 export const fetchChatUsers = () =>
-  callChatApi<ChatDirectoryUser[]>('/chat/users');
+  callChatApi<{
+    items: Array<{
+      id: string;
+      displayName: string;
+      email: string;
+      photoURL: string;
+    }>;
+  }>('/friends/list-friends').then(data =>
+    data.items.map(item => ({
+      id: item.id,
+      firebaseUid: '',
+      email: item.email,
+      displayName: item.displayName,
+      photoURL: item.photoURL,
+      existingConversationId: null,
+      lastLoginAt: '',
+    })),
+  );
 
 export const fetchConversations = () =>
   callChatApi<{items: ChatConversationSummary[]; nextCursor: string | null}>(
@@ -238,7 +256,7 @@ export const pinConversation = (conversationId: string) =>
     method: 'POST',
   });
 
-export const muteConversation = (conversationId: string, type: 'messages' | 'calls') =>
+export const muteConversation = (conversationId: string, type: 'messages') =>
   callChatApi<void>(`/chat/conversations/${conversationId}/mute`, {
     method: 'POST',
     body: {type},
@@ -247,4 +265,26 @@ export const muteConversation = (conversationId: string, type: 'messages' | 'cal
 export const clearConversation = (conversationId: string) =>
   callChatApi<void>(`/chat/conversations/${conversationId}/clear`, {
     method: 'DELETE',
+  });
+
+export const deleteConversation = (conversationId: string) =>
+  callChatApi<void>(`/chat/conversations/${conversationId}/delete`, {
+    method: 'DELETE',
+  });
+
+export const deleteConversationMessages = (
+  conversationId: string,
+  body: {
+    messageIds: string[];
+    scope: 'self' | 'everyone';
+  },
+) =>
+  callChatApi<{
+    conversationId: string;
+    scope: 'self' | 'everyone';
+    messageIds: string[];
+    messages: ChatMessage[];
+  }>(`/chat/conversations/${conversationId}/messages/delete`, {
+    method: 'POST',
+    body,
   });
