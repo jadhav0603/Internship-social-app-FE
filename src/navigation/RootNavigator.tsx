@@ -19,6 +19,7 @@ import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
 import {SettingsNavigator} from './SettingsNavigator';
+import {NotificationScreen} from '../screens/notifications/NotificationScreen';
 import {
   type PostsRouteParams,
   type ProfileRouteParams,
@@ -122,6 +123,12 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
       <Stack.Screen
         name="Messenger"
         component={ChatMessagingScreen}
+        options={{animation: 'slide_from_right'}}
+      />
+
+      <Stack.Screen
+        name="Notifications"
+        component={NotificationScreen}
         options={{animation: 'slide_from_right'}}
       />
 
