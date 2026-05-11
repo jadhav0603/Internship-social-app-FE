@@ -6,9 +6,14 @@ import Search from './Search';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
+import {createSearchResultActionMapper} from './searchResultActions';
 
 export const SearchScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const resultActions = React.useMemo(
+    () => createSearchResultActionMapper(navigation),
+    [navigation],
+  );
 
   const handleGoBack = useCallback(() => {
     navigation.goBack();
@@ -23,6 +28,10 @@ export const SearchScreen = () => {
       <Search
         onGoBack={handleGoBack}
         onOpenRecentSearches={handleOpenRecentSearches}
+        onPressAccount={resultActions.onPressAccount}
+        onPressPlace={resultActions.onPressPlace}
+        onPressPost={resultActions.onPressPost}
+        onPressTag={resultActions.onPressTag}
       />
     </View>
   );

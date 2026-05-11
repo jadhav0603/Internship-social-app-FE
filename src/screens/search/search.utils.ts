@@ -59,13 +59,6 @@ const ensureEntityId = (value: string | undefined, fallback: string) => {
   return normalizedValue || fallback;
 };
 
-const ensureHandle = (displayName: string) => {
-  const normalizedValue =
-    normalizeSearchQuery(displayName).replace(/\s+/g, '').toLowerCase() || 'user';
-
-  return `@${normalizedValue}`;
-};
-
 const getPostTitle = (post: PostSearchItem, index: number) => {
   const caption = normalizeSearchQuery(post.caption);
 
@@ -87,7 +80,6 @@ const extractHashtagsFromText = (value: string) =>
 const mapUserToAccountResult = (user: UserSearchItem, index: number): AccountResult => ({
   id: ensureEntityId(user._id, `account-${index}`),
   name: normalizeSearchQuery(user.displayName) || 'Unknown account',
-  handle: ensureHandle(user.displayName),
   followers: 'Creator',
   posts: 'Active profile',
   bio: normalizeSearchQuery(user.bio) || 'No bio available yet.',
@@ -342,7 +334,7 @@ export const buildSearchSuggestions = ({
       createSuggestion(item.keyword, 'trending', `${formatCompactNumber(item.count)} searches`),
     ),
     ...results.accounts.map(account =>
-      createSuggestion(account.handle || account.name, 'account', account.name),
+      createSuggestion(account.name, 'account', account.bio || 'Account result'),
     ),
     ...results.posts.map(post =>
       createSuggestion(post.title, 'post', post.subtitle || 'Post result'),

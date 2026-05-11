@@ -3,13 +3,12 @@ import { colors, spacing } from '../../../theme';
 
 const styles = StyleSheet.create({
   wrapper: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.background,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
-    backgroundColor: colors.background,
+  },
+  contentContainer: {
+    paddingHorizontal: spacing.md,
   },
   tab: {
     paddingHorizontal: 16,
@@ -18,6 +17,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
+    marginRight: spacing.sm,
   },
   tabActive: {
     backgroundColor: 'rgba(47, 126, 255, 0.18)',

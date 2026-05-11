@@ -68,6 +68,9 @@ export const updateMyProfile = (
 
 export const getMyProfile = (token: string) => profileApi.getMyProfile(token);
 
+export const getProfileById = (token: string, userId: string) =>
+  profileApi.getProfileById(token, userId);
+
 export const getCachedProfile = () => cachedProfile;
 
 export const setCachedProfile = (profile: BackendUser | null) => {

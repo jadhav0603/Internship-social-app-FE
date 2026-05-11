@@ -11,6 +11,7 @@ import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
+import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
@@ -18,11 +19,17 @@ import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
 import {SettingsNavigator} from './SettingsNavigator';
+import {
+  type PostsRouteParams,
+  type ProfileRouteParams,
+  type SearchResultsRouteParams,
+} from './routeParams';
 
 export type RootStackParamList = {
   MainTabs: undefined;
-  Profile: undefined;
-  Posts: {initialPostId?: string; filter?: 'all' | 'videos'} | undefined;
+  Profile: ProfileRouteParams;
+  Posts: PostsRouteParams;
+  SearchResults: SearchResultsRouteParams;
   Settings: undefined;
   Messenger: undefined;
   CreatePost: undefined;
@@ -93,6 +100,11 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
         name="Posts"
         component={PostsScreen}
       />
+
+        <Stack.Screen
+          name="SearchResults"
+          component={SearchResultsListingScreen}
+        />
 
       <Stack.Screen
         name="Settings"
