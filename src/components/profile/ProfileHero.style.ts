@@ -7,10 +7,30 @@ export const profileHeroStyles = StyleSheet.create({
     paddingBottom: spacing.sm,
     alignItems: 'center',
   },
+  heroCardShell: {
+    width: '100%',
+    borderRadius: 28,
+    overflow: 'hidden',
+  },
+  coverImage: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  coverTint: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(10,10,16,0.44)',
+  },
   heroCard: {
     borderRadius: 28,
     paddingHorizontal: spacing.lg,
-    paddingTop: 52,
+    paddingTop: spacing.xxl + spacing.base,
     paddingBottom: spacing.md,
     overflow: 'hidden',
     borderWidth: 1,
@@ -32,6 +52,23 @@ export const profileHeroStyles = StyleSheet.create({
   heroHeader: {
     alignItems: 'center',
     marginBottom: spacing.xs,
+  },
+  coverHintRow: {
+    alignItems: 'flex-end',
+    marginBottom: spacing.sm,
+  },
+  coverHintBadge: {
+    backgroundColor: 'rgba(0,0,0,0.36)',
+    borderRadius: 999,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderSubtle,
+  },
+  coverHintText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.xs,
+    fontWeight: Fonts.weight.medium,
   },
   avatarShell: {
     position: 'absolute',
@@ -181,5 +218,12 @@ export const profileHeroStyles = StyleSheet.create({
     backgroundColor: Colors.glass.surfaceLight,
     borderWidth: 1,
     borderColor: Colors.glass.borderBright,
+  },
+  coverTapZone: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 120,
   },
 });

@@ -4,9 +4,11 @@ export type BackendUser = {
   id: string;
   firebaseUid: string;
   email: string;
+  username?: string;
   displayName: string;
   photoURL: string;
   profileImage?: string;
+  coverImg?: string;
   googlePhotoURL?: string;
   fcmToken: string;
   provider: string;

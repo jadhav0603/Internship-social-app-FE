@@ -1,14 +1,14 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
-import {GridTabIcon, TaggedTabIcon, VideoTabIcon} from './ProfileIcons';
+import {GridTabIcon, ImageTabIcon, VideoTabIcon} from './ProfileIcons';
 import {profileTabsStyles as styles} from './ProfileTabs.style';
 
-export type ProfileTabKey = 'grid' | 'videos' | 'tagged';
+export type ProfileTabKey = 'posts' | 'images' | 'videos';
 
 export const PROFILE_TABS: Array<{key: ProfileTabKey; label: string}> = [
-  {key: 'grid', label: 'Posts'},
+  {key: 'posts', label: 'Posts'},
+  {key: 'images', label: 'Images'},
   {key: 'videos', label: 'Videos'},
-  {key: 'tagged', label: 'Tagged'},
 ];
 
 type ProfileTabsProps = {
@@ -17,15 +17,19 @@ type ProfileTabsProps = {
 };
 
 const renderIcon = (tab: ProfileTabKey, active: boolean) => {
-  if (tab === 'grid') {
+  if (tab === 'posts') {
     return <GridTabIcon active={active} />;
+  }
+
+  if (tab === 'images') {
+    return <ImageTabIcon active={active} />;
   }
 
   if (tab === 'videos') {
     return <VideoTabIcon active={active} />;
   }
 
-  return <TaggedTabIcon active={active} />;
+  return <GridTabIcon active={active} />;
 };
 
 export const ProfileTabs: React.FC<ProfileTabsProps> = ({activeTab, onChangeTab}) => {

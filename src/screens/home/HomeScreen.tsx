@@ -6,12 +6,12 @@ import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   ListRenderItem,
+  Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
-  View,
   ViewToken,
-  Platform,
+  View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -206,18 +206,39 @@ export const HomeScreen: React.FC = () => {
     minimumViewTime: 150,
   }).current;
 
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (targetFirebaseUid && currentFirebaseUid && targetFirebaseUid === currentFirebaseUid) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user.displayName || post.user.username,
+      });
+    },
+    [navigation],
+  );
+
   const renderItem: ListRenderItem<Post> = useCallback(
     ({ item }) => (
-      <PostCard
-        post={item}
-        scrollY={scrollY}
-        onLike={handleLike}
-        onBookmark={handleBookmark}
-        onCommentPress={post => setCommentsPost(post)}
-        onLikesPress={post => setLikesPost(post)}
-      />
+        <PostCard
+          post={item}
+          scrollY={scrollY}
+          onLike={handleLike}
+          onBookmark={handleBookmark}
+          onCommentPress={post => setCommentsPost(post)}
+          onLikesPress={post => setLikesPost(post)}
+          onPressProfile={handleOpenProfileFromPost}
+
+        />
     ),
-    [handleBookmark, handleLike],
+    [handleBookmark, handleLike, handleOpenProfileFromPost, scrollY],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
