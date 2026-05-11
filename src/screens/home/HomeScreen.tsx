@@ -1,51 +1,40 @@
-// ─────────────────────────────────────────────
-//  HomeScreen — Main feed screen
-// ─────────────────────────────────────────────
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
-  ListRenderItem,
   Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
-  ViewToken,
   View,
+  type ListRenderItem,
+  type ViewToken,
 } from 'react-native';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { Post } from '../../types';
-import { useFeed } from '../../hooks/useFeed';
-import { useFeedStore } from '../../store/feedStore';
-import { MOCK_STORIES } from '../../data/mockData';
-import { NAV } from '../../global/constants';
-import { RootStackParamList } from '../../navigation/RootNavigator';
-
-import { FeedHeader } from '../../components/feed/FeedHeader';
-import { StoriesRow } from '../../components/stories/StoriesRow';
-import { PostCard } from '../../components/feed/PostCard';
-import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
-import { PostLikesModal } from '../../components/feed/PostLikesModal';
-import { FeedSkeleton } from '../../components/loaders/SkeletonLoader';
-// import { DynamicBackground } from '../../components/feed/DynamicBackground';
-
-import {
-  ensureChatSocketConnected,
-  subscribeToChatSocketEvent,
-  subscribeToChatSocketLifecycle,
-  syncUnreadConversations,
-  type ConversationUpdatePayload,
-  type RealtimeMessagePayload,
-} from '../../services/chatmessaging/chatSocketManager';
-import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
-import { Colors } from '../../theme/colors';
-import {useChatStore} from '../../store/chatStore';
-import {useNotificationStore} from '../../store/notificationStore';
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {FeedHeader} from '../../components/feed/FeedHeader';
+import {PostCard} from '../../components/feed/PostCard';
+import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
+import {PostLikesModal} from '../../components/feed/PostLikesModal';
+import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
+import {StoriesRow} from '../../components/stories/StoriesRow';
+import {MOCK_STORIES} from '../../data/mockData';
+import {NAV} from '../../global/constants';
+import {useFeed} from '../../hooks/useFeed';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {ensureChatSocketConnected, subscribeToChatSocketEvent, subscribeToChatSocketLifecycle, syncUnreadConversations, type ConversationUpdatePayload, type RealtimeMessagePayload} from '../../services/chatmessaging/chatSocketManager';
+import {CHAT_SOCKET_EVENTS} from '../../services/chatmessaging/socketEvents';
 import {fetchIncomingFriendRequestCount} from '../../services/friends';
+import {useChatStore} from '../../store/chatStore';
+import {useFeedStore} from '../../store/feedStore';
+import {useNotificationStore} from '../../store/notificationStore';
+import {Colors} from '../../theme/colors';
+import {type Post} from '../../types';
 
 const getActiveMediaUrl = (post?: Post) => {
   if (!post) {
@@ -59,7 +48,6 @@ const getActiveMediaUrl = (post?: Post) => {
   return post.imageUrl || post.media?.secureUrl || post.mediaUrl || null;
 };
 
-// ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
   onMessengerPress: () => void;
   onHeartPress: () => void;
@@ -86,7 +74,7 @@ const ListHeaderComponent = React.memo(
   ),
 );
 
-const ListFooterComponent = React.memo(({ loading }: { loading: boolean }) =>
+const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
   loading ? (
     <View style={styles.footer}>
       <ActivityIndicator color={Colors.accent.purple} size="small" />
@@ -225,6 +213,7 @@ export const HomeScreen: React.FC = () => {
       unsubscribeLifecycle();
     };
   }, [hydrateUnread, resetUnread, upsertConversationUnread]);
+
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
       scrollY.value = event.contentOffset.y;
@@ -232,15 +221,12 @@ export const HomeScreen: React.FC = () => {
   });
 
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({viewableItems}: {viewableItems: ViewToken[]}) => {
       if (!viewableItems.length) {
         return;
       }
 
-      // Pick the first item that is highly visible (>= 80% based on viewabilityConfig)
       const focusedItem = viewableItems.find(item => item.isViewable);
-
-      // Fallback to the first viewable item if none meet the high threshold
       const nextVisible = (focusedItem || viewableItems[0])?.item as
         | Post
         | undefined;
@@ -258,7 +244,11 @@ export const HomeScreen: React.FC = () => {
       const targetFirebaseUid = post.user.firebaseUid;
       const currentFirebaseUid = auth().currentUser?.uid;
 
-      if (targetFirebaseUid && currentFirebaseUid && targetFirebaseUid === currentFirebaseUid) {
+      if (
+        targetFirebaseUid &&
+        currentFirebaseUid &&
+        targetFirebaseUid === currentFirebaseUid
+      ) {
         navigation.navigate('Profile');
         return;
       }
@@ -273,22 +263,22 @@ export const HomeScreen: React.FC = () => {
   );
 
   const renderItem: ListRenderItem<Post> = useCallback(
-    ({ item }) => (
-        <PostCard
-          post={item}
-          scrollY={scrollY}
-          onLike={handleLike}
-          onBookmark={handleBookmark}
-          onCommentPress={post => setCommentsPost(post)}
-          onLikesPress={post => setLikesPost(post)}
-          onPressProfile={handleOpenProfileFromPost}
-
-        />
+    ({item}) => (
+      <PostCard
+        post={item}
+        scrollY={scrollY}
+        onLike={handleLike}
+        onBookmark={handleBookmark}
+        onCommentPress={post => setCommentsPost(post)}
+        onLikesPress={post => setLikesPost(post)}
+        onPressProfile={handleOpenProfileFromPost}
+      />
     ),
     [handleBookmark, handleLike, handleOpenProfileFromPost, scrollY],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
+
   const onEndReached = useCallback(() => {
     loadMore();
   }, [loadMore]);
@@ -315,6 +305,7 @@ export const HomeScreen: React.FC = () => {
   );
 
   const bottomPad = NAV.height + NAV.bottomOffset + 12 + insets.bottom;
+
   const listHeader = useMemo(
     () => (
       <ListHeaderComponent
@@ -324,8 +315,14 @@ export const HomeScreen: React.FC = () => {
         topInset={insets.top}
       />
     ),
-    [handleHeartPress, handleMessengerPress, insets.top, pendingFriendRequestCount],
+    [
+      handleHeartPress,
+      handleMessengerPress,
+      insets.top,
+      pendingFriendRequestCount,
+    ],
   );
+
   const listFooter = useMemo(
     () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
     [isLoading, posts.length],
@@ -365,7 +362,7 @@ export const HomeScreen: React.FC = () => {
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[
             styles.listContent,
-            { paddingBottom: bottomPad },
+            {paddingBottom: bottomPad},
           ]}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={Platform.OS === 'android'}
@@ -414,7 +411,6 @@ const styles = StyleSheet.create({
   listHeader: {
     marginBottom: 6,
   },
-
   separator: {
     marginHorizontal: 16,
     height: 0.5,

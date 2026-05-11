@@ -13,126 +13,69 @@ import {
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Circle, Line, Path, Polyline} from 'react-native-svg';
+import Svg, {Circle, Line, Path} from 'react-native-svg';
 import {
   type ChatConversationSummary,
   type ChatDirectoryUser,
-  clearConversation,
   muteConversation,
   pinConversation,
 } from '../../services/chatmessaging/chatApi';
 import {colors, spacing} from '../../theme';
-
-type FilterType = 'unread' | 'recent' | 'friends' | 'all';
-
-type ChatListItem =
-  | {kind: 'conversation'; id: string; conversation: ChatConversationSummary}
-  | {kind: 'user'; id: string; user: ChatDirectoryUser};
 
 type ChatListScreenProps = {
   conversations: ChatConversationSummary[];
   users: ChatDirectoryUser[];
   loading: boolean;
   onBack: () => void;
-  onRefresh: () => void;
+  onRefresh: (options?: {silent?: boolean}) => void | Promise<void>;
   onOpenConversation: (params: {
     conversationId?: string;
     participantUserId?: string;
   }) => void;
   onConversationUpdate?: () => void;
+  onDeleteConversation: (conversationId: string) => Promise<void>;
 };
 
+type RowItem =
+  | {kind: 'section'; id: string; title: string}
+  | {kind: 'conversation'; id: string; conversation: ChatConversationSummary}
+  | {kind: 'friend'; id: string; user: ChatDirectoryUser};
+
+type FilterType = 'all' | 'unread' | 'recent' | 'friends';
+
 const getSearchableName = (value?: string | null) => value?.toLowerCase().trim() || '';
+
+const getDisplayName = (value?: string | null) => value?.trim() || 'Unknown user';
 
 const formatMessageTime = (value?: string | null) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffDays = Math.floor(diffMs / 86400000);
+  if (diffDays === 0) {
+    return date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+  }
+  if (diffDays === 1) return 'Yesterday';
+  if (diffDays < 7) return date.toLocaleDateString([], {weekday: 'short'});
+  return date.toLocaleDateString([], {month: 'short', day: 'numeric'});
 };
 
-const getDisplayName = (displayName?: string | null) => {
-  const trimmed = displayName?.trim();
-  return trimmed && trimmed.length > 0 ? trimmed : 'Unknown User';
-};
-
-const SearchIcon = ({color = '#8F8F95'}: {color?: string}) => (
+// ── SVG Icons ────────────────────────────────────────────
+const SearchIcon = ({color = 'rgba(255,255,255,0.4)'}: {color?: string}) => (
   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
     <Circle cx="11" cy="11" r="8" stroke={color} strokeWidth={1.8} />
-    <Line
-      x1="21"
-      y1="21"
-      x2="16.65"
-      y2="16.65"
-      stroke={color}
-      strokeWidth={1.8}
-      strokeLinecap="round"
-    />
+    <Line x1="21" y1="21" x2="16.65" y2="16.65" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
   </Svg>
 );
 
 const ChevronRightIcon = () => (
   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
     <Path
-      d="M9 6l6 6-6 6"
-      stroke="#C5C7CE"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const PinIcon = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
-      stroke="#FFFFFF"
-      strokeWidth={1.8}
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const MuteIcon = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M11 5L6 9H2v6h4l5 4V5z"
-      stroke="#FFFFFF"
-      strokeWidth={1.8}
-      strokeLinejoin="round"
-    />
-    <Line x1="23" y1="9" x2="17" y2="15" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
-    <Line x1="17" y1="9" x2="23" y2="15" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
-  </Svg>
-);
-
-const PhoneMuteIcon = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.11a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .5h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 8.28A16 16 0 0015.71 17.9l1.16-1.16a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"
-      stroke="#FFFFFF"
-      strokeWidth={1.8}
-      strokeLinejoin="round"
-    />
-    <Line x1="17" y1="7" x2="23" y2="1" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
-    <Line x1="23" y1="7" x2="17" y2="1" stroke="#FFFFFF" strokeWidth={1.8} strokeLinecap="round" />
-  </Svg>
-);
-
-const TrashIcon = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Polyline
-      points="3 6 5 6 21 6"
-      stroke="#FF5C5C"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <Path
-      d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"
-      stroke="#FF5C5C"
-      strokeWidth={1.8}
+      d="M9 18l6-6-6-6"
+      stroke="rgba(255,255,255,0.45)"
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
@@ -151,26 +94,56 @@ const FilterTab = ({
   badge?: number;
   activeFilter: FilterType;
   onPress: (type: FilterType) => void;
-}) => (
-  <Pressable
-    style={[styles.filterTab, activeFilter === type && styles.filterTabActive]}
-    onPress={() => onPress(type)}>
-    <View style={styles.filterTabInner}>
-      <Text
-        style={[
-          styles.filterTabText,
-          activeFilter === type && styles.filterTabTextActive,
-        ]}>
+}) => {
+  const active = activeFilter === type;
+
+  return (
+    <Pressable
+      style={[styles.filterTab, active && styles.filterTabActive]}
+      onPress={() => onPress(type)}>
+      <Text style={[styles.filterText, active && styles.filterTextActive]}>
         {label}
       </Text>
-      {badge != null && badge > 0 ? (
+      {badge ? (
         <View style={styles.filterBadge}>
           <Text style={styles.filterBadgeText}>{badge > 99 ? '99+' : badge}</Text>
         </View>
       ) : null}
-    </View>
-    {activeFilter === type && <View style={styles.filterUnderline} />}
-  </Pressable>
+    </Pressable>
+  );
+};
+
+const PinIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
+      stroke={colors.textPrimary} strokeWidth={1.8} strokeLinejoin="round" />
+  </Svg>
+);
+
+const MuteIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path d="M11 5L6 9H2v6h4l5 4V5z" stroke={colors.textPrimary} strokeWidth={1.8} strokeLinejoin="round" />
+    <Line x1="23" y1="9" x2="17" y2="15" stroke={colors.textPrimary} strokeWidth={1.8} strokeLinecap="round" />
+    <Line x1="17" y1="9" x2="23" y2="15" stroke={colors.textPrimary} strokeWidth={1.8} strokeLinecap="round" />
+  </Svg>
+);
+
+const TrashIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M3 6h18"
+      stroke="#FF5C5C"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
+    <Path
+      d="M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2M6 6l1 14a2 2 0 002 2h6a2 2 0 002-2l1-14M10 11v6M14 11v6"
+      stroke="#FF5C5C"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
 );
 
 const ChatListScreen = ({
@@ -180,104 +153,73 @@ const ChatListScreen = ({
   onOpenConversation,
   onRefresh,
   onConversationUpdate,
+  onDeleteConversation,
 }: ChatListScreenProps) => {
   const insets = useSafeAreaInsets();
   const searchInputRef = useRef<TextInput | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<FilterType>('recent');
+  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const [optionsVisible, setOptionsVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<{
-    id: string;
-    name: string;
-    type: 'conversation' | 'user';
-  } | null>(null);
-
-  const unreadCount = useMemo(
-    () => conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
-    [conversations],
+  const [selectedConversation, setSelectedConversation] =
+    useState<ChatConversationSummary | null>(null);
+  const unreadCount = conversations.reduce(
+    (total, conversation) => total + conversation.unreadCount,
+    0,
   );
 
-  const filteredItems = useMemo(() => {
+  const rows = useMemo(() => {
     const query = getSearchableName(searchQuery);
-    const items: ChatListItem[] = [];
+    const matchedConversations = conversations.filter(conversation => {
+      const name = getDisplayName(conversation.otherParticipant.displayName).toLowerCase();
+      const email = getSearchableName(conversation.otherParticipant.email);
+      const matchesQuery = !query || name.includes(query) || email.includes(query);
 
-    if (activeFilter === 'unread') {
-      conversations
-        .filter(conv => {
-          const name = getDisplayName(conv.otherParticipant.displayName).toLowerCase();
-          return conv.unreadCount > 0 && (!query || name.includes(query));
-        })
-        .sort((a, b) => {
-          const at = a.lastMessage?.createdAt || a.updatedAt;
-          const bt = b.lastMessage?.createdAt || b.updatedAt;
-          return new Date(bt).getTime() - new Date(at).getTime();
-        })
-        .forEach(conversation =>
-          items.push({
-            kind: 'conversation',
-            id: `conversation-${conversation.id}`,
-            conversation,
-          }),
-        );
-      return items;
+      if (!matchesQuery) {
+        return false;
+      }
+
+      if (activeFilter === 'unread') {
+        return conversation.unreadCount > 0;
+      }
+
+      return activeFilter !== 'friends';
+    });
+    const matchedFriends = users.filter(user => {
+      const name = getDisplayName(user.displayName).toLowerCase();
+      const email = getSearchableName(user.email);
+      const matchesQuery = !query || name.includes(query) || email.includes(query);
+
+      return matchesQuery && activeFilter !== 'unread' && activeFilter !== 'recent';
+    });
+
+    const items: RowItem[] = [];
+
+    if (matchedConversations.length > 0) {
+      items.push({kind: 'section', id: 'section-conversations', title: 'Chats'});
+      matchedConversations.forEach(conversation => {
+        items.push({
+          kind: 'conversation',
+          id: `conversation-${conversation.id}`,
+          conversation,
+        });
+      });
     }
 
-    if (activeFilter === 'recent') {
-      conversations
-        .filter(conv => {
-          const name = getDisplayName(conv.otherParticipant.displayName).toLowerCase();
-          return conv.lastMessage !== null && (!query || name.includes(query));
-        })
-        .sort((a, b) => {
-          const at = a.lastMessage?.createdAt || a.updatedAt;
-          const bt = b.lastMessage?.createdAt || b.updatedAt;
-          return new Date(bt).getTime() - new Date(at).getTime();
-        })
-        .forEach(conversation =>
-          items.push({
-            kind: 'conversation',
-            id: `conversation-${conversation.id}`,
-            conversation,
-          }),
-        );
-      return items;
-    }
-
-    if (activeFilter === 'friends' || activeFilter === 'all') {
-      users
-        .filter(user => {
-          const name = getDisplayName(user.displayName).toLowerCase();
-          return !query || name.includes(query);
-        })
-        .forEach(user => items.push({kind: 'user', id: `user-${user.id}`, user}));
+    if (matchedFriends.length > 0) {
+      items.push({kind: 'section', id: 'section-friends', title: 'Friends'});
+      matchedFriends.forEach(user => {
+        items.push({
+          kind: 'friend',
+          id: `friend-${user.id}`,
+          user,
+        });
+      });
     }
 
     return items;
-  }, [activeFilter, conversations, users, searchQuery]);
-
-  const handleLongPress = (item: ChatListItem) => {
-    if (item.kind === 'conversation') {
-      const {conversation} = item;
-      setSelectedItem({
-        id: conversation.id,
-        name: getDisplayName(conversation.otherParticipant.displayName),
-        type: 'conversation',
-      });
-    } else {
-      const {user} = item;
-      if (!user.existingConversationId) {
-        return;
-      }
-      setSelectedItem({
-        id: user.existingConversationId,
-        name: getDisplayName(user.displayName),
-        type: 'conversation',
-      });
-    }
-    setOptionsVisible(true);
-  };
+  }, [activeFilter, conversations, searchQuery, users]);
 
   const toggleSearch = () => {
     setShowSearch(current => {
@@ -291,25 +233,37 @@ const ChatListScreen = ({
     });
   };
 
+  const handleLongPressConversation = (conversation: ChatConversationSummary) => {
+    setSelectedConversation(conversation);
+    setOptionsVisible(true);
+  };
+
   const handleAction = useCallback(
-    async (action: 'pin' | 'muteMessages' | 'muteCalls' | 'delete') => {
-      if (!selectedItem) return;
+    async (action: 'pin' | 'muteMessages' | 'delete') => {
+      if (!selectedConversation) return;
+
       setOptionsVisible(false);
       setActionLoading(true);
+
       try {
         if (action === 'pin') {
-          await pinConversation(selectedItem.id);
-          Alert.alert('Pinned', `${selectedItem.name} has been pinned.`);
-        } else if (action === 'muteMessages') {
-          await muteConversation(selectedItem.id, 'messages');
-          Alert.alert('Muted', `Messages from ${selectedItem.name} are muted.`);
-        } else if (action === 'muteCalls') {
-          await muteConversation(selectedItem.id, 'calls');
-          Alert.alert('Muted', `Calls from ${selectedItem.name} are muted.`);
-        } else if (action === 'delete') {
+          await pinConversation(selectedConversation.id);
           Alert.alert(
-            'Delete Chat',
-            `This will clear your chat history with ${selectedItem.name}. This cannot be undone.`,
+            'Pinned',
+            `${getDisplayName(selectedConversation.otherParticipant.displayName)} has been pinned.`,
+          );
+        } else if (action === 'muteMessages') {
+          await muteConversation(selectedConversation.id, 'messages');
+          Alert.alert(
+            'Muted',
+            `Notifications from ${getDisplayName(
+              selectedConversation.otherParticipant.displayName,
+            )} are muted.`,
+          );
+        } else {
+          Alert.alert(
+            'Delete chat',
+            'This removes the chat from your list and hides all current messages for you only.',
             [
               {text: 'Cancel', style: 'cancel'},
               {
@@ -318,13 +272,13 @@ const ChatListScreen = ({
                 onPress: async () => {
                   setActionLoading(true);
                   try {
-                    await clearConversation(selectedItem.id);
+                    await onDeleteConversation(selectedConversation.id);
                     onConversationUpdate?.();
-                    onRefresh?.();
-                  } catch (err) {
+                    await onRefresh({silent: true});
+                  } catch (error) {
                     Alert.alert(
                       'Error',
-                      err instanceof Error ? err.message : 'Could not delete chat.',
+                      error instanceof Error ? error.message : 'Could not delete chat.',
                     );
                   } finally {
                     setActionLoading(false);
@@ -336,14 +290,16 @@ const ChatListScreen = ({
           setActionLoading(false);
           return;
         }
-        onRefresh?.();
-      } catch (err) {
-        Alert.alert('Error', err instanceof Error ? err.message : 'Action failed.');
+
+        onConversationUpdate?.();
+        await onRefresh({silent: true});
+      } catch (error) {
+        Alert.alert('Error', error instanceof Error ? error.message : 'Action failed.');
       } finally {
         setActionLoading(false);
       }
     },
-    [selectedItem, onConversationUpdate, onRefresh],
+    [onConversationUpdate, onDeleteConversation, onRefresh, selectedConversation],
   );
 
   return (
@@ -354,35 +310,6 @@ const ChatListScreen = ({
         <View style={[styles.safeArea, {paddingTop: insets.top + 8}]}>
           <View style={styles.header}>
             <Text style={styles.title}>Chats</Text>
-          </View>
-
-          <View style={styles.filterRow}>
-            <FilterTab
-              type="unread"
-              label="Unread"
-              badge={unreadCount}
-              activeFilter={activeFilter}
-              onPress={setActiveFilter}
-            />
-            <FilterTab
-              type="recent"
-              label="Recent"
-              badge={unreadCount}
-              activeFilter={activeFilter}
-              onPress={setActiveFilter}
-            />
-            <FilterTab
-              type="friends"
-              label="Friends"
-              activeFilter={activeFilter}
-              onPress={setActiveFilter}
-            />
-            <FilterTab
-              type="all"
-              label="All"
-              activeFilter={activeFilter}
-              onPress={setActiveFilter}
-            />
             <Pressable
               style={[styles.searchToggleButton, showSearch && styles.searchToggleButtonActive]}
               onPress={toggleSearch}
@@ -398,12 +325,19 @@ const ChatListScreen = ({
                 <TextInput
                   ref={searchInputRef}
                   style={styles.searchInput}
-                  placeholder="Search conversations"
+                  placeholder="Search chats and friends"
                   placeholderTextColor="rgba(255,255,255,0.4)"
                   value={searchQuery}
                   onChangeText={setSearchQuery}
                   autoFocus
                 />
+              </View>
+
+              <View style={styles.filterRow}>
+                <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="recent" label="Recent" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
+                <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
               </View>
             </View>
           ) : null}
@@ -414,19 +348,24 @@ const ChatListScreen = ({
             </View>
           ) : (
             <FlatList
-              data={filteredItems}
+              data={rows}
               keyExtractor={item => item.id}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.listContent}
               renderItem={({item}) => {
+                if (item.kind === 'section') {
+                  return <Text style={styles.sectionTitle}>{item.title}</Text>;
+                }
+
                 if (item.kind === 'conversation') {
                   const {conversation} = item;
                   const other = conversation.otherParticipant;
                   const isUnread = conversation.unreadCount > 0;
+
                   return (
                     <Pressable
                       style={styles.rowCard}
-                      onLongPress={() => handleLongPress(item)}
+                      onLongPress={() => handleLongPressConversation(conversation)}
                       onPress={() => onOpenConversation({conversationId: conversation.id})}>
                       <View style={styles.avatarWrap}>
                         <View style={styles.avatar}>
@@ -467,7 +406,6 @@ const ChatListScreen = ({
                 return (
                   <Pressable
                     style={styles.rowCard}
-                    onLongPress={() => handleLongPress(item)}
                     onPress={() =>
                       onOpenConversation({
                         participantUserId: user.id,
@@ -492,7 +430,7 @@ const ChatListScreen = ({
                       </View>
                       <View style={styles.previewRow}>
                         <Text style={styles.preview} numberOfLines={1}>
-                          Start a conversation
+                          {user.existingConversationId ? 'Open conversation' : 'Start a conversation'}
                         </Text>
                         <ChevronRightIcon />
                       </View>
@@ -503,16 +441,12 @@ const ChatListScreen = ({
               ListEmptyComponent={
                 <View style={styles.emptyState}>
                   <Text style={styles.emptyTitle}>
-                    {searchQuery ? 'No matches found.' : 'Nothing here yet.'}
+                    {searchQuery ? 'No matches found.' : 'No chats or friends yet.'}
                   </Text>
                   <Text style={styles.emptySubtitle}>
                     {searchQuery
-                      ? 'Try searching for something else.'
-                      : activeFilter === 'unread'
-                      ? 'You have no unread messages.'
-                      : activeFilter === 'recent'
-                      ? 'Start a conversation to see it here.'
-                      : 'No users found.'}
+                      ? 'Try searching for another name.'
+                      : 'Once you have chats or friends, they will show here.'}
                   </Text>
                 </View>
               }
@@ -530,7 +464,9 @@ const ChatListScreen = ({
           <View style={[styles.sheetContainer, {paddingBottom: insets.bottom + 16}]}>
             <View style={styles.sheetHandle} />
             <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>{selectedItem?.name}</Text>
+              <Text style={styles.sheetTitle}>
+                {getDisplayName(selectedConversation?.otherParticipant.displayName)}
+              </Text>
               <Text style={styles.sheetSubtitle}>Manage conversation</Text>
             </View>
 
@@ -544,13 +480,7 @@ const ChatListScreen = ({
               <Pressable style={styles.optionButton} onPress={() => handleAction('muteMessages')}>
                 <View style={styles.optionRow}>
                   <MuteIcon />
-                  <Text style={styles.optionText}>Mute messages</Text>
-                </View>
-              </Pressable>
-              <Pressable style={styles.optionButton} onPress={() => handleAction('muteCalls')}>
-                <View style={styles.optionRow}>
-                  <PhoneMuteIcon />
-                  <Text style={styles.optionText}>Mute calls</Text>
+                  <Text style={styles.optionText}>Mute notifications</Text>
                 </View>
               </Pressable>
               <View style={styles.optionDivider} />
@@ -558,7 +488,7 @@ const ChatListScreen = ({
                 <View style={styles.optionRow}>
                   <TrashIcon />
                   <Text style={[styles.optionText, styles.optionTextDanger]}>
-                    Delete chat history
+                    Delete chat
                   </Text>
                 </View>
               </Pressable>
@@ -579,7 +509,9 @@ const styles = StyleSheet.create({
   background: {flex: 1, backgroundColor: colors.background},
   safeArea: {flex: 1, paddingBottom: spacing.md, paddingHorizontal: spacing.md},
   header: {
-    alignItems: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: spacing.md,
     paddingHorizontal: 4,
   },
@@ -589,15 +521,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.4,
   },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.lg,
-    paddingHorizontal: 4,
-    gap: spacing.lg,
-  },
   searchContainer: {
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
     paddingHorizontal: 4,
   },
   searchInner: {
@@ -616,15 +541,49 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontSize: 15,
   },
-  filterTab: {paddingVertical: 4, position: 'relative'},
-  filterTabActive: {},
-  filterTabInner: {flexDirection: 'row', alignItems: 'center', gap: 6},
-  filterTabText: {
-    color: 'rgba(255,255,255,0.5)',
-    fontSize: 15,
-    fontWeight: '600',
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.md,
   },
-  filterTabTextActive: {color: colors.textPrimary},
+  filterTab: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  filterTabActive: {
+    backgroundColor: 'rgba(111, 169, 255, 0.16)',
+    borderColor: 'rgba(111, 169, 255, 0.32)',
+  },
+  filterText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  filterTextActive: {
+    color: colors.textPrimary,
+  },
+  filterBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    backgroundColor: colors.accent,
+  },
+  filterBadgeText: {
+    color: '#000',
+    fontSize: 10,
+    fontWeight: '800',
+  },
   searchToggleButton: {
     width: 34,
     height: 34,
@@ -634,29 +593,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-    marginLeft: 'auto',
   },
   searchToggleButtonActive: {
     backgroundColor: 'rgba(255,255,255,0.1)',
-  },
-  filterBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.accent,
-    paddingHorizontal: 4,
-  },
-  filterBadgeText: {color: '#000', fontSize: 10, fontWeight: '800'},
-  filterUnderline: {
-    position: 'absolute',
-    bottom: -8,
-    left: 0,
-    right: 0,
-    height: 3,
-    backgroundColor: colors.accent,
-    borderRadius: 2,
   },
   loadingWrap: {
     flex: 1,
@@ -666,6 +605,16 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 110,
     gap: spacing.md,
+  },
+  sectionTitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+    paddingHorizontal: 6,
   },
   rowCard: {
     flexDirection: 'row',
@@ -695,59 +644,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(45, 212, 255, 0.15)',
   },
+  avatarText: {color: colors.textPrimary, fontSize: 20, fontWeight: '700'},
   avatarImage: {
     width: '100%',
     height: '100%',
-    borderRadius: 24,
+    borderRadius: 26,
   },
-  avatarText: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  body: {
-    flex: 1,
-    gap: 3,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  name: {
-    flex: 1,
-    color: colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  nameUnread: {
-    color: colors.textPrimary,
-    fontWeight: '700',
-  },
-  time: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  timeUnread: {
-    color: colors.accent,
-    fontWeight: '700',
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  preview: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  previewUnread: {
-    color: colors.textPrimary,
-    fontWeight: '700',
+  body: {flex: 1, gap: 3},
+  topRow: {flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm},
+  name: {flex: 1, color: colors.textPrimary, fontSize: 16, fontWeight: '600'},
+  nameUnread: {fontWeight: '700'},
+  time: {color: colors.textMuted, fontSize: 11},
+  timeUnread: {color: colors.accent, fontWeight: '600'},
+  previewRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
+  preview: {flex: 1, color: colors.textSecondary, fontSize: 13, lineHeight: 18},
+  previewUnread: {color: colors.textPrimary, fontWeight: '500'},
+  metaText: {color: 'rgba(111, 169, 255, 0.8)', fontSize: 12, fontWeight: '500'},
+  unreadBadge: {
+    minWidth: 22, height: 22, borderRadius: 11,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.accent, paddingHorizontal: 4,
   },
   emptyState: {
     alignItems: 'center',

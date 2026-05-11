@@ -6,6 +6,9 @@ import {Alert} from 'react-native';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {getBackendUserProfile} from '../../services/backendAuth';
 import {
+  clearConversation,
+  deleteConversationMessages,
+  deleteConversation,
   ensureConversation,
   fetchChatUsers,
   fetchConversations,
@@ -26,6 +29,7 @@ import {
   subscribeToChatSocketEvent,
   subscribeToChatSocketLifecycle,
   type ConversationUpdatePayload,
+  type MessageUpdatePayload,
   type MessageStatusPayload,
   type RealtimeMessagePayload,
   type TypingPayload,
@@ -175,6 +179,34 @@ const replaceMessage = (
   );
 };
 
+const applyMessageUpdate = (
+  items: ChatMessage[],
+  payload: MessageUpdatePayload,
+  currentUserId: string,
+) => {
+  if (payload.action === 'edit' && payload.message) {
+    return replaceMessage(items, payload.message.id, payload.message);
+  }
+
+  if (payload.action === 'delete:self') {
+    if (payload.actorUserId && payload.actorUserId !== currentUserId) {
+      return items;
+    }
+
+    const deletedIds = new Set(payload.messageIds);
+    return items.filter(item => !deletedIds.has(item.id));
+  }
+
+  if (payload.action === 'delete:everyone') {
+    const replacements = new Map(
+      (payload.messages || []).map(message => [message.id, message]),
+    );
+    return items.map(item => replacements.get(item.id) || item);
+  }
+
+  return items;
+};
+
 const createTempMessage = (
   conversationId: string,
   currentUserId: string,
@@ -234,7 +266,6 @@ const ChatMessagingScreen = () => {
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'Messenger'>>();
   const routeParticipantUserId = route.params?.participantUserId?.trim() || '';
-  const messengerParams = (route.params ?? undefined) as RootStackParamList['Messenger'];
   const {hydrateUnread, upsertConversationUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
@@ -253,7 +284,6 @@ const ChatMessagingScreen = () => {
   const optimisticMessageIdByClientIdRef = useRef<Record<string, string>>({});
   const lastReconnectSyncAtRef = useRef<string | null>(null);
   const openedParticipantUserIdRef = useRef('');
-  const initialOpenHandledRef = useRef(false);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -285,7 +315,18 @@ const ChatMessagingScreen = () => {
 
       const sorted = sortConversations(conversationResponse.items);
       setConversations(sorted);
-      setUsers(directoryUsers);
+      setUsers(
+        directoryUsers.map(user => {
+          const existingConversation = sorted.find(
+            conversation => conversation.otherParticipant.id === user.id,
+          );
+
+          return {
+            ...user,
+            existingConversationId: existingConversation?.id || null,
+          };
+        }),
+      );
       hydrateUnread(sorted);
     } catch (error) {
       if (!options?.silent) {
@@ -474,6 +515,18 @@ const ChatMessagingScreen = () => {
         );
       },
     );
+    const unsubscribeMessageUpdate = subscribeToChatSocketEvent(
+      CHAT_SOCKET_EVENTS.messageUpdate,
+      (payload: MessageUpdatePayload) => {
+        if (payload.conversationId !== selectedConversationRef.current?.id) {
+          return;
+        }
+
+        setMessages(current =>
+          applyMessageUpdate(current, payload, currentUserIdRef.current),
+        );
+      },
+    );
     const unsubscribeTyping = subscribeToChatSocketEvent(
       CHAT_SOCKET_EVENTS.typing,
       (payload: TypingPayload) => {
@@ -527,6 +580,7 @@ const ChatMessagingScreen = () => {
       unsubscribeMessageNew();
       unsubscribeMessageStatus();
       unsubscribeConversationUpdate();
+      unsubscribeMessageUpdate();
       unsubscribeTyping();
       unsubscribeLifecycle();
     };
@@ -660,19 +714,6 @@ const ChatMessagingScreen = () => {
       displayName: participant.displayName || participant.email,
     });
   }, [navigation, selectedConversation]);
-
-  useEffect(() => {
-    if (initialOpenHandledRef.current) {
-      return;
-    }
-
-    if (!messengerParams?.participantUserId || directoryLoading || !currentUserId) {
-      return;
-    }
-
-    initialOpenHandledRef.current = true;
-    openConversation({participantUserId: messengerParams.participantUserId}).catch(() => {});
-  }, [currentUserId, directoryLoading, messengerParams?.participantUserId, openConversation]);
 
   const handleTypingChange = useCallback((isTyping: boolean) => {
     if (!selectedConversationRef.current) {
@@ -812,6 +853,61 @@ const ChatMessagingScreen = () => {
     [upsertConversationUnread],
   );
 
+  const handleDeleteMessages = useCallback(
+    async (params: {messageIds: string[]; scope: 'self' | 'everyone'}) => {
+      if (!selectedConversationRef.current) {
+        return;
+      }
+
+      const result = await deleteConversationMessages(
+        selectedConversationRef.current.id,
+        params,
+      );
+      const replacementMap = new Map(
+        result.messages.map(message => [message.id, message]),
+      );
+
+      setMessages(current => {
+        if (params.scope === 'self') {
+          const deletedIds = new Set(result.messageIds);
+          return current.filter(item => !deletedIds.has(item.id));
+        }
+
+        return current.map(item => replacementMap.get(item.id) || item);
+      });
+
+      await syncSelectedConversationState(selectedConversationRef.current.id, {
+        silent: true,
+      });
+    },
+    [syncSelectedConversationState],
+  );
+
+  const handleClearConversation = useCallback(async () => {
+    if (!selectedConversationRef.current) {
+      return;
+    }
+
+    await clearConversation(selectedConversationRef.current.id);
+    await syncSelectedConversationState(selectedConversationRef.current.id, {
+      silent: true,
+    });
+  }, [syncSelectedConversationState]);
+
+  const handleDeleteConversation = useCallback(
+    async (conversationId: string) => {
+      await deleteConversation(conversationId);
+
+      if (selectedConversationRef.current?.id === conversationId) {
+        setMessages([]);
+        setSelectedConversation(null);
+      }
+
+      await refreshChatDirectory({silent: true});
+    },
+    [refreshChatDirectory],
+  );
+
   const screen = useMemo(() => {
     if (!selectedConversation) {
       return (
@@ -823,6 +919,7 @@ const ChatMessagingScreen = () => {
           onRefresh={refreshChatDirectory}
           onOpenConversation={openConversation}
           onConversationUpdate={refreshChatDirectory}
+          onDeleteConversation={handleDeleteConversation}
         />
       );
     }
@@ -839,6 +936,8 @@ const ChatMessagingScreen = () => {
         onPressProfile={handleOpenParticipantProfile}
         onTypingChange={handleTypingChange}
         onSendMessage={handleSendMessage}
+        onDeleteMessages={handleDeleteMessages}
+        onClearConversation={handleClearConversation}
       />
     );
   }, [
@@ -847,7 +946,9 @@ const ChatMessagingScreen = () => {
     currentUserId,
     directoryLoading,
     handleBackFromConversation,
-    handleOpenParticipantProfile,
+    handleClearConversation,
+    handleDeleteConversation,
+    handleDeleteMessages,
     handleSendMessage,
     handleTypingChange,
     messages,

@@ -159,7 +159,7 @@ const ProfileRouteScreen: React.FC = () => {
 };
 
 const renderBottomNavBar = (props: BottomTabBarProps) => (
-  <BottomNavBar {...props} />
+  props.state.routes[props.state.index]?.name === 'Reels' ? null : <BottomNavBar {...props} />
 );
 
 const MainTabs: React.FC = () => (
