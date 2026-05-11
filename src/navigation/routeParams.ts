@@ -8,6 +8,7 @@ export type PostsRouteParams = {
   source?: 'profile' | 'post';
   userId?: string;
   initialPostId?: string;
+  initialCommentId?: string;
   filter?: 'all' | 'videos';
   title?: string;
 } | undefined;
