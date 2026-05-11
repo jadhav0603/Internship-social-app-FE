@@ -54,7 +54,6 @@ type CommentRowProps = {
   comment: CommentItem;
   isReply?: boolean;
   replyState?: ReplyThreadState;
-  isHiddenExpanded: (commentId: string) => boolean;
   isBusy: (commentId: string) => boolean;
   onReply: (comment: CommentItem) => void;
   onToggleLike: (comment: CommentItem) => void;
