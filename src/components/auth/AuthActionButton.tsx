@@ -64,9 +64,9 @@ const AuthActionButton = ({
         <LinearGradient
           pointerEvents="none"
           colors={[
-            'rgba(255, 248, 255, 0.98)',
-            'rgba(241, 220, 255, 0.82)',
-            'rgba(215, 185, 244, 0.5)',
+            'rgba(222, 198, 255, 0.42)',
+            'rgba(145, 96, 209, 0.24)',
+            'rgba(82, 45, 136, 0.12)',
             'transparent',
           ]}
           locations={[0, 0.22, 0.48, 0.72]}
@@ -124,12 +124,12 @@ const styles = StyleSheet.create({
     bottom: -3,
     left: -3,
     borderRadius: 30,
-    backgroundColor: 'rgba(108, 78, 144, 0.38)',
+    backgroundColor: 'rgba(58, 24, 96, 0.7)',
     borderWidth: 1,
-    borderColor: 'rgba(245, 228, 255, 0.24)',
-    shadowColor: '#14091f',
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
+    borderColor: 'rgba(195, 151, 255, 0.28)',
+    shadowColor: '#12051f',
+    shadowOpacity: 0.42,
+    shadowRadius: 14,
     shadowOffset: {
       width: 0,
       height: 8,
@@ -140,13 +140,13 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 26,
     borderWidth: 1,
-    borderColor: 'rgba(250, 239, 255, 0.38)',
+    borderColor: 'rgba(217, 185, 255, 0.34)',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
-    shadowColor: '#2a103d',
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
+    shadowColor: '#220733',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
     shadowOffset: {
       width: 0,
       height: 3,
@@ -154,15 +154,15 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   shellPressed: {
-    borderColor: 'rgba(245, 214, 255, 0.5)',
+    borderColor: 'rgba(230, 198, 255, 0.48)',
   },
   innerShadow: {
     ...StyleSheet.absoluteFill,
     borderRadius: 26,
-    backgroundColor: 'rgba(186, 154, 220, 0.92)',
-    shadowColor: '#f7e7ff',
-    shadowOpacity: 0.08,
-    shadowRadius: 5,
+    backgroundColor: 'rgba(72, 32, 118, 0.96)',
+    shadowColor: '#f1dcff',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
     shadowOffset: {
       width: 0,
       height: -1,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
     left: 1,
     right: 1,
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.46)',
+    backgroundColor: 'rgba(232,219,255,0.28)',
   },
   labelRow: {
     flexDirection: 'row',

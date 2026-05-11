@@ -6,17 +6,15 @@ import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
-  ActivityIndicator,
   SafeAreaView,
   ScrollView,
   StatusBar,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {BackIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -32,7 +30,7 @@ import {
   setCachedProfile,
   uploadProfilePhoto,
 } from '../../services/profile';
-import {Colors, spacing} from '../../theme';
+import {spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
@@ -93,7 +91,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      setLoadingProfile(!hasInitialOwnProfile);
+      if (!hasInitialProfile) {
+        setLoadingProfile(true);
+      }
 
       try {
         const token = await user.getIdToken();
@@ -187,15 +187,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         : profile?.profilePosts || [],
     [isOwnProfile, profile?.profilePosts, profilePosts],
   );
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await onSignOut();
-    } finally {
-      setSigningOut(false);
-    }
-  };
 
   const handlePickPhoto = async () => {
     if (!isOwnProfile) {
@@ -305,21 +296,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           </TouchableOpacity>
         )}
         <View style={styles.headerActions}>
-          {isOwnProfile ? (
-            <TouchableOpacity
-              style={[styles.headerIconButton, signingOut ? styles.buttonDisabled : null]}
-              activeOpacity={0.7}
-              onPress={handleSignOut}
-              disabled={signingOut}>
-              {signingOut ? (
-                <ActivityIndicator color={Colors.text.primary} size="small" />
-              ) : (
-                <SignOutIcon />
-              )}
-            </TouchableOpacity>
-          ) : (
-            <View style={{width: 44, height: 44}} />
-          )}
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            activeOpacity={0.7}
+            accessibilityLabel="Open settings"
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('Settings')}>
+            <SettingsIcon />
+          </TouchableOpacity>
         </View>
       </View>
 

@@ -1,6 +1,6 @@
 import {StyleSheet} from 'react-native';
 import {HEADER, POST} from '../../global/constants';
-import {Colors, Fonts, Glass, spacing} from '../../theme';
+import {Colors, Glass, spacing} from '../../theme';
 
 export const profileScreenStyles = StyleSheet.create({
   screen: {
@@ -37,9 +37,6 @@ export const profileScreenStyles = StyleSheet.create({
   },
   headerIconButton: {
     ...Glass.iconButton,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
   },
   sectionBlock: {
     paddingTop: spacing.xl,

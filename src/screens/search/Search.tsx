@@ -1,9 +1,7 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
   Pressable,
   RefreshControl,
   Text,
@@ -105,43 +103,6 @@ const Search = ({
     return items;
   }, [canSearch, hasInputQuery, showResultsOnly, suggestions.length]);
 
-  useEffect(() => {
-    console.log('[search][frontend] Search screen render snapshot.', {
-      query,
-      activeTab,
-      canSearch,
-      hasInputQuery,
-      loading,
-      loadingMore,
-      refreshing,
-      error,
-      pagination,
-      listDataLength: listData.length,
-      listData,
-      suggestionsCount: suggestions.length,
-      resultsCount: {
-        accounts: results.accounts.length,
-        posts: results.posts.length,
-        places: results.places.length,
-        tags: results.tags.length,
-      },
-      results,
-    });
-  }, [
-    activeTab,
-    canSearch,
-    error,
-    hasInputQuery,
-    listData,
-    loading,
-    loadingMore,
-    pagination,
-    query,
-    refreshing,
-    results,
-    suggestions.length,
-  ]);
-
   const headerBackdropOpacity = scrollY.interpolate({
     inputRange: [0, 56, 140],
     outputRange: [0, 0.35, 1],
@@ -154,10 +115,11 @@ const Search = ({
     extrapolate: 'clamp',
   });
 
-  const onScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollY.setValue(event.nativeEvent.contentOffset.y);
-    },
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{nativeEvent: {contentOffset: {y: scrollY}}}], {
+        useNativeDriver: true,
+      }),
     [scrollY],
   );
 
@@ -261,14 +223,6 @@ const Search = ({
 
   const renderItem = useCallback(
     ({item}: {item: SearchListItem}) => {
-      console.log('[search][frontend] FlashList renderItem payload.', {
-        item,
-        query,
-        activeTab,
-        loading,
-        canSearch,
-      });
-
       if (item.type === 'suggestions') {
         return (
           <SearchSuggestionsContent
@@ -367,6 +321,7 @@ const Search = ({
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.35}
         onScroll={onScroll}
+        estimatedItemSize={560}
         refreshControl={
           <RefreshControl
             colors={[colors.accentStrong]}
