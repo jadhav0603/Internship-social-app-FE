@@ -1,5 +1,8 @@
 import React from 'react';
-import {NavigationContainer} from '@react-navigation/native';
+import {
+  NavigationContainer,
+  createNavigationContainerRef,
+} from '@react-navigation/native';
 import {
   createBottomTabNavigator,
   type BottomTabBarProps,
@@ -51,6 +54,80 @@ export type AppTabParamList = {
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+let pendingPostNavigation: PostsRouteParams | null = null;
+
+const flushPendingPostNavigation = () => {
+  if (!pendingPostNavigation || !navigationRef.isReady()) {
+    return;
+  }
+
+  navigationRef.navigate('Posts', pendingPostNavigation);
+  pendingPostNavigation = null;
+};
+
+export const navigateToPostComment = ({
+  postId,
+  commentId,
+  title = 'Post',
+}: {
+  postId?: string;
+  commentId?: string;
+  title?: string;
+}) => {
+  if (!postId) {
+    return;
+  }
+
+  const params: PostsRouteParams = {
+    source: 'post',
+    initialPostId: postId,
+    initialCommentId: commentId,
+    title,
+  };
+
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('Posts', params);
+    return;
+  }
+
+  pendingPostNavigation = params;
+};
+
+export const navigateFromNotificationPayload = (
+  data?: Record<string, string | object> | null,
+) => {
+  if (!data) {
+    return;
+  }
+
+  const type = typeof data.type === 'string' ? data.type : undefined;
+
+  if (type === 'comment_mention' || type === 'comment_reply' || type === 'comment_like') {
+    navigateToPostComment({
+      postId: typeof data.postId === 'string' ? data.postId : undefined,
+      commentId:
+        typeof data.replyId === 'string'
+          ? data.replyId
+          : typeof data.commentId === 'string'
+            ? data.commentId
+            : typeof data.targetId === 'string'
+              ? data.targetId
+              : typeof data.topLevelCommentId === 'string'
+                ? data.topLevelCommentId
+                : undefined,
+    });
+    return;
+  }
+
+  if (type === 'post_like') {
+    navigateToPostComment({
+      postId: typeof data.postId === 'string' ? data.postId : undefined,
+    });
+  }
+};
+
 type RootNavigatorProps = {
   onSignOut: () => Promise<void>;
 };
@@ -81,7 +158,9 @@ const MainTabs: React.FC = () => (
 export const RootNavigator: React.FC<RootNavigatorProps> = ({
   onSignOut,
 }) => (
-  <NavigationContainer>
+  <NavigationContainer
+    ref={navigationRef}
+    onReady={flushPendingPostNavigation}>
     <Stack.Navigator
       initialRouteName="MainTabs"
       screenOptions={{

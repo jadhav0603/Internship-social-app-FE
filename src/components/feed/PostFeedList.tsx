@@ -28,8 +28,10 @@ type PostFeedListProps = {
   loadingMore: boolean;
   message: string | null;
   onBookmark: (id: string) => void;
+  onCommentPress?: (post: Post) => void;
   onLike: (id: string) => void;
   onLoadMore: () => void;
+  onLikesPress?: (post: Post) => void;
   onRefresh: () => void;
   posts: Post[];
   refreshing: boolean;
@@ -58,8 +60,10 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
   loadingMore,
   message,
   onBookmark,
+  onCommentPress,
   onLike,
   onLoadMore,
+  onLikesPress,
   onRefresh,
   posts,
   refreshing,
@@ -137,6 +141,8 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
               scrollY={scrollY}
               onLike={onLike}
               onBookmark={onBookmark}
+              onCommentPress={onCommentPress}
+              onLikesPress={onLikesPress}
             />
           )}
           onScroll={scrollHandler}

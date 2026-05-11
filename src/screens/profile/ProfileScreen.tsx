@@ -34,14 +34,11 @@ import {spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
-type ProfileScreenProps = {
-  onSignOut: () => Promise<void>;
-};
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
 type ProfileRouteProp = RouteProp<RootStackParamList, 'Profile'>;
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
