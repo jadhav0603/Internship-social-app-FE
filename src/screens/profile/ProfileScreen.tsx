@@ -5,13 +5,7 @@ import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {
-  SafeAreaView,
-  ScrollView,
-  StatusBar,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import {SafeAreaView, ScrollView, StatusBar, TouchableOpacity, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon} from '../../components/profile/ProfileIcons';
@@ -22,6 +16,12 @@ import {HEADER, NAV} from '../../global/constants';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {postsApi} from '../../api/postsApi';
 import {type BackendUser} from '../../services/backendAuth';
+import {
+  resolveFriendshipState,
+  respondToFriendRequest,
+  sendFriendRequest,
+  type FriendshipState,
+} from '../../services/friends';
 import {launchImageLibrary} from '../../services/mediaPicker';
 import {
   getCachedProfile,
@@ -34,14 +34,35 @@ import {spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
-type ProfileScreenProps = {
-  onSignOut: () => Promise<void>;
-};
-
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
 type ProfileRouteProp = RouteProp<RootStackParamList, 'Profile'>;
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+const inferStateFromError = (
+  errorMessage: string,
+  currentState: FriendshipState,
+): FriendshipState => {
+  const normalized = errorMessage.toLowerCase();
+
+  if (normalized.includes('already friends')) {
+    return {state: 'friends'};
+  }
+
+  if (normalized.includes('already pending')) {
+    if (currentState.state === 'outgoing_pending') {
+      return currentState;
+    }
+
+    return {state: 'outgoing_pending', requestId: ''};
+  }
+
+  if (normalized.includes('friend request auto-accepted')) {
+    return {state: 'friends'};
+  }
+
+  return currentState;
+};
+
+export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
@@ -51,11 +72,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const isOwnProfile = !requestedUserId || requestedUserId === initialProfile?.id;
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('grid');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile && isOwnProfile ? false : true);
-  const [signingOut, setSigningOut] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile && isOwnProfile ? initialProfile : null);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [friendshipState, setFriendshipState] = useState<FriendshipState>({state: 'not_friends'});
+  const [resolvingFriendship, setResolvingFriendship] = useState(false);
+  const [processingFriendAction, setProcessingFriendAction] = useState(false);
 
   useEffect(() => {
     if (!initialProfile || !isOwnProfile) {
@@ -65,6 +88,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     setProfile(currentProfile => currentProfile ?? initialProfile);
     setLoadingProfile(false);
   }, [initialProfile, isOwnProfile]);
+
+  useEffect(() => {
+    if (isOwnProfile) {
+      setFriendshipState({state: 'not_friends'});
+      setResolvingFriendship(false);
+      setProcessingFriendAction(false);
+    }
+  }, [isOwnProfile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -78,6 +109,33 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         setProfile(cachedProfile);
       }
     }, [isOwnProfile]),
+  );
+
+  const syncFriendshipState = useCallback(async () => {
+    if (isOwnProfile || !requestedUserId) {
+      return;
+    }
+
+    setResolvingFriendship(true);
+
+    try {
+      const nextState = await resolveFriendshipState(requestedUserId);
+      setFriendshipState(nextState);
+    } catch {
+      // We keep last known UI state if this refresh fails.
+    } finally {
+      setResolvingFriendship(false);
+    }
+  }, [isOwnProfile, requestedUserId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isOwnProfile || !requestedUserId) {
+        return;
+      }
+
+      syncFriendshipState().catch(() => {});
+    }, [isOwnProfile, requestedUserId, syncFriendshipState]),
   );
 
   useEffect(() => {
@@ -99,10 +157,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         const token = await user.getIdToken();
 
         if (isOwnProfile) {
-          const [nextProfile, nextPosts] = await Promise.all([
-            getMyProfile(token),
-            postsApi.getMyPosts(token),
-          ]);
+          const [nextProfile, nextPosts] = await Promise.all([getMyProfile(token), postsApi.getMyPosts(token)]);
 
           if (cancelled) {
             return;
@@ -135,7 +190,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       }
     };
 
-    void loadProfile();
+    loadProfile().catch(() => {});
 
     return () => {
       cancelled = true;
@@ -151,14 +206,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       route.params?.username ||
       'Friend'
     );
-  }, [
-    isOwnProfile,
-    profile?.displayName,
-    profile?.email,
-    route.params?.username,
-    user?.displayName,
-    user?.email,
-  ]);
+  }, [isOwnProfile, profile?.displayName, profile?.email, route.params?.username, user?.displayName, user?.email]);
 
   const avatarLetter = firstName.charAt(0).toUpperCase();
   const profileImage = isOwnProfile
@@ -166,9 +214,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     : profile?.profileImage || profile?.googlePhotoURL || profile?.photoURL || '';
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
   const stats = {
-    posts: isOwnProfile
-      ? profilePosts.length
-      : profile?.profileStats?.posts || profile?.profilePosts?.length || 0,
+    posts: isOwnProfile ? profilePosts.length : profile?.profileStats?.posts || profile?.profilePosts?.length || 0,
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = profile?.profileHighlights?.length || 0;
@@ -269,6 +315,90 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     [isOwnProfile, navigation, profile?.displayName, requestedUserId],
   );
 
+  const primaryActionLabel = useMemo(() => {
+    if (isOwnProfile) {
+      return 'Edit profile';
+    }
+
+    if (resolvingFriendship) {
+      return 'Loading...';
+    }
+
+    if (friendshipState.state === 'outgoing_pending') {
+      return 'Requested';
+    }
+
+    if (friendshipState.state === 'incoming_pending') {
+      return 'Accept Request';
+    }
+
+    if (friendshipState.state === 'friends') {
+      return 'Message';
+    }
+
+    return 'Add Friend';
+  }, [friendshipState.state, isOwnProfile, resolvingFriendship]);
+
+  const isPrimaryActionDisabled =
+    (!isOwnProfile && resolvingFriendship) ||
+    processingFriendAction ||
+    (!isOwnProfile && friendshipState.state === 'outgoing_pending');
+
+  const handlePrimaryAction = useCallback(async () => {
+    if (isOwnProfile) {
+      navigation.navigate('EditProfile');
+      return;
+    }
+
+    if (!requestedUserId) {
+      return;
+    }
+
+    if (friendshipState.state === 'friends') {
+      navigation.navigate('Messenger', {participantUserId: requestedUserId});
+      return;
+    }
+
+    if (friendshipState.state === 'outgoing_pending') {
+      return;
+    }
+
+    setProcessingFriendAction(true);
+
+    try {
+      if (friendshipState.state === 'incoming_pending') {
+        if (!friendshipState.requestId) {
+          await syncFriendshipState();
+          return;
+        }
+
+        await respondToFriendRequest(friendshipState.requestId, 'accept');
+        setFriendshipState({state: 'friends'});
+        setMessage('Friend request accepted. You can message now.');
+        return;
+      }
+
+      const request = await sendFriendRequest(requestedUserId);
+
+      if (request.status === 'accepted') {
+        setFriendshipState({state: 'friends'});
+        setMessage('You are now friends.');
+        return;
+      }
+
+      setFriendshipState({state: 'outgoing_pending', requestId: request.id});
+      setMessage('Friend request sent.');
+    } catch (error) {
+      const fallbackMessage =
+        error instanceof Error ? error.message : 'Unable to complete friend request action.';
+      setFriendshipState(current => inferStateFromError(fallbackMessage, current));
+      setMessage(fallbackMessage);
+      await syncFriendshipState();
+    } finally {
+      setProcessingFriendAction(false);
+    }
+  }, [friendshipState, isOwnProfile, navigation, requestedUserId, syncFriendshipState]);
+
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
@@ -286,12 +416,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           reducedTransparencyFallbackColor="#0D0D0F"
         />
         {isOwnProfile ? (
-          <View style={{width: 44, height: 44}} />
+          <View style={styles.headerSpacer} />
         ) : (
-          <TouchableOpacity
-            style={styles.headerIconButton}
-            activeOpacity={0.7}
-            onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.headerIconButton} activeOpacity={0.7} onPress={() => navigation.goBack()}>
             <BackIcon />
           </TouchableOpacity>
         )}
@@ -329,19 +456,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           savedCount={savedCount}
           isAvatarInteractive={isOwnProfile}
           isUploadingPhoto={uploadingPhoto}
-          primaryActionLabel={isOwnProfile ? 'Edit profile' : 'View posts'}
+          primaryActionLabel={primaryActionLabel}
           secondaryActionLabel="Share profile"
-          onToggleEditor={() =>
-            isOwnProfile ? navigation.navigate('EditProfile') : handleOpenPosts(undefined, activeTab)
-          }
-          onShareProfile={() => setMessage('Share profile can be connected next.')}
-          onAddFriend={() => setMessage('Friend requests can be connected next.')}
+          isPrimaryActionDisabled={isPrimaryActionDisabled}
+          isPrimaryActionLoading={processingFriendAction}
+          onPressPrimaryAction={handlePrimaryAction}
+          onPressSecondaryAction={() => setMessage('Share profile can be connected next.')}
           onPressAvatar={handlePickPhoto}
         />
 
-        {message ? (
-          <ProfileMessageBanner message={message} onDismiss={() => setMessage(null)} />
-        ) : null}
+        {message ? <ProfileMessageBanner message={message} onDismiss={() => setMessage(null)} /> : null}
 
         <View style={styles.sectionBlock}>
           <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />

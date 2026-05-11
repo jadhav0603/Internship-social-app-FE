@@ -32,7 +32,7 @@ export type RootStackParamList = {
   Posts: PostsRouteParams;
   SearchResults: SearchResultsRouteParams;
   Settings: undefined;
-  Messenger: undefined;
+  Messenger: {participantUserId?: string} | undefined;
   CreatePost: undefined;
   EditProfile: undefined;
   Notifications: undefined;

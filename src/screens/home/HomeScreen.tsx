@@ -13,7 +13,7 @@ import {
   ViewToken,
   Platform,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -43,12 +43,15 @@ import {
 } from '../../services/chatmessaging/chatSocketManager';
 import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
 import { Colors } from '../../theme/colors';
-import { useChatStore } from '../../store/chatStore';
+import {useChatStore} from '../../store/chatStore';
+import {useNotificationStore} from '../../store/notificationStore';
+import {fetchIncomingFriendRequestCount} from '../../services/friends';
 
 // ── List header: Header + Stories ───────────────
 type ListHeaderComponentProps = {
   onMessengerPress: () => void;
   onHeartPress: () => void;
+  heartUnreadCount: number;
   topInset: number;
 };
 
@@ -56,10 +59,15 @@ const ListHeaderComponent = React.memo(
   ({
     onMessengerPress,
     onHeartPress,
+    heartUnreadCount,
     topInset,
   }: ListHeaderComponentProps) => (
     <View style={[styles.listHeader, {paddingTop: topInset}]}>
-      <FeedHeader onSendPress={onMessengerPress} onHeartPress={onHeartPress} />
+      <FeedHeader
+        onSendPress={onMessengerPress}
+        onHeartPress={onHeartPress}
+        heartUnreadCount={heartUnreadCount}
+      />
       <StoriesRow stories={MOCK_STORIES} />
       <View style={styles.separator} />
     </View>
@@ -81,8 +89,13 @@ export const HomeScreen: React.FC = () => {
   const scrollY = useSharedValue(0);
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
-  const { hydrateUnread, upsertConversationUnread, resetUnread } =
-    useChatStore();
+  const {hydrateUnread, upsertConversationUnread, resetUnread} = useChatStore();
+  const pendingFriendRequestCount = useNotificationStore(
+    state => state.pendingFriendRequestCount,
+  );
+  const setPendingFriendRequestCount = useNotificationStore(
+    state => state.setPendingFriendRequestCount,
+  );
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const {
@@ -100,6 +113,40 @@ export const HomeScreen: React.FC = () => {
     loadFeed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadFriendRequestCount = async () => {
+        const currentUser = auth().currentUser;
+
+        if (!currentUser) {
+          if (active) {
+            setPendingFriendRequestCount(0);
+          }
+          return;
+        }
+
+        try {
+          const nextCount = await fetchIncomingFriendRequestCount();
+          if (active) {
+            setPendingFriendRequestCount(nextCount);
+          }
+        } catch {
+          if (active) {
+            setPendingFriendRequestCount(0);
+          }
+        }
+      };
+
+      loadFriendRequestCount().catch(() => {});
+
+      return () => {
+        active = false;
+      };
+    }, [setPendingFriendRequestCount]),
+  );
 
   useEffect(() => {
     let active = true;
@@ -205,7 +252,7 @@ export const HomeScreen: React.FC = () => {
         onLikesPress={post => setLikesPost(post)}
       />
     ),
-    [handleBookmark, handleLike],
+    [handleBookmark, handleLike, scrollY],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
@@ -214,7 +261,7 @@ export const HomeScreen: React.FC = () => {
   }, [loadMore]);
 
   const handleMessengerPress = useCallback(() => {
-    navigation.navigate('Messenger');
+    navigation.navigate('Messenger', {participantUserId: undefined});
   }, [navigation]);
 
   const handleHeartPress = useCallback(() => {
@@ -240,10 +287,11 @@ export const HomeScreen: React.FC = () => {
       <ListHeaderComponent
         onMessengerPress={handleMessengerPress}
         onHeartPress={handleHeartPress}
+        heartUnreadCount={pendingFriendRequestCount}
         topInset={insets.top}
       />
     ),
-    [handleHeartPress, handleMessengerPress, insets.top],
+    [handleHeartPress, handleMessengerPress, insets.top, pendingFriendRequestCount],
   );
   const listFooter = useMemo(
     () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
@@ -261,7 +309,11 @@ export const HomeScreen: React.FC = () => {
 
       {isLoading && posts.length === 0 ? (
         <View style={[styles.skeletonWrapper, {paddingTop: insets.top}]}>
-          <FeedHeader onSendPress={handleMessengerPress} onHeartPress={handleHeartPress} />
+          <FeedHeader
+            onSendPress={handleMessengerPress}
+            onHeartPress={handleHeartPress}
+            heartUnreadCount={pendingFriendRequestCount}
+          />
           <FeedSkeleton />
         </View>
       ) : (

@@ -2,7 +2,6 @@ import LinearGradient from 'react-native-linear-gradient';
 import {BlurView} from '@react-native-community/blur';
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
-import {AddFriendIcon} from './ProfileIcons';
 import {profileHeroStyles as styles} from './ProfileHero.style';
 import {Colors} from '../../theme';
 
@@ -18,9 +17,10 @@ type ProfileHeroProps = {
   isAvatarInteractive?: boolean;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
-  onToggleEditor: () => void;
-  onShareProfile: () => void;
-  onAddFriend: () => void;
+  isPrimaryActionDisabled?: boolean;
+  isPrimaryActionLoading?: boolean;
+  onPressPrimaryAction: () => void;
+  onPressSecondaryAction: () => void;
   onPressAvatar: () => void;
 };
 
@@ -36,9 +36,10 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   isAvatarInteractive = true,
   primaryActionLabel = 'Edit profile',
   secondaryActionLabel = 'Share profile',
-  onToggleEditor,
-  onShareProfile,
-  onAddFriend,
+  isPrimaryActionDisabled = false,
+  isPrimaryActionLoading = false,
+  onPressPrimaryAction,
+  onPressSecondaryAction,
   onPressAvatar,
 }) => {
   return (
@@ -106,14 +107,21 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
         </View>
 
         <View style={styles.actionRow}>
-          <Pressable style={styles.primaryActionSolid} onPress={onToggleEditor}>
-            <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+          <Pressable
+            style={[
+              styles.primaryActionSolid,
+              isPrimaryActionDisabled || isPrimaryActionLoading ? styles.primaryActionDisabled : null,
+            ]}
+            disabled={isPrimaryActionDisabled || isPrimaryActionLoading}
+            onPress={onPressPrimaryAction}>
+            {isPrimaryActionLoading ? (
+              <ActivityIndicator color={Colors.bg.primary} size="small" />
+            ) : (
+              <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+            )}
           </Pressable>
-          <Pressable style={styles.primaryActionGhost} onPress={onShareProfile}>
+          <Pressable style={styles.primaryActionGhost} onPress={onPressSecondaryAction}>
             <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
-          </Pressable>
-          <Pressable style={styles.secondaryAction} onPress={onAddFriend}>
-            <AddFriendIcon />
           </Pressable>
         </View>
       </LinearGradient>

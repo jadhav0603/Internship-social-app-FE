@@ -172,14 +172,7 @@ export const profileHeroStyles = StyleSheet.create({
     fontWeight: Fonts.weight.bold,
     textAlign: 'center',
   },
-  secondaryAction: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.glass.surfaceLight,
-    borderWidth: 1,
-    borderColor: Colors.glass.borderBright,
+  primaryActionDisabled: {
+    opacity: 0.6,
   },
 });

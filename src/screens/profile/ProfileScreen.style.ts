@@ -38,6 +38,10 @@ export const profileScreenStyles = StyleSheet.create({
   headerIconButton: {
     ...Glass.iconButton,
   },
+  headerSpacer: {
+    width: 44,
+    height: 44,
+  },
   sectionBlock: {
     paddingTop: spacing.xl,
   },

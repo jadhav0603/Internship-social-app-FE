@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
-import {useNavigation} from '@react-navigation/native';
+import {type RouteProp, useNavigation, useRoute} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {Alert} from 'react-native';
 import {RootStackParamList} from '../../navigation/RootNavigator';
@@ -232,6 +232,8 @@ const buildOptimisticConversation = (
 const ChatMessagingScreen = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Messenger'>>();
+  const routeParticipantUserId = route.params?.participantUserId?.trim() || '';
   const {hydrateUnread, upsertConversationUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
@@ -249,6 +251,7 @@ const ChatMessagingScreen = () => {
   const lastReadAtRef = useRef<string | null>(null);
   const optimisticMessageIdByClientIdRef = useRef<Record<string, string>>({});
   const lastReconnectSyncAtRef = useRef<string | null>(null);
+  const openedParticipantUserIdRef = useRef('');
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -257,6 +260,17 @@ const ChatMessagingScreen = () => {
   useEffect(() => {
     currentUserIdRef.current = currentUserId;
   }, [currentUserId]);
+
+  useEffect(() => {
+    if (!routeParticipantUserId) {
+      openedParticipantUserIdRef.current = '';
+      return;
+    }
+
+    if (openedParticipantUserIdRef.current && openedParticipantUserIdRef.current !== routeParticipantUserId) {
+      openedParticipantUserIdRef.current = '';
+    }
+  }, [routeParticipantUserId]);
 
   const refreshChatDirectory = useCallback(async (options?: {silent?: boolean}) => {
     setDirectoryLoading(true);
@@ -602,6 +616,23 @@ const ChatMessagingScreen = () => {
     },
     [conversations, upsertConversationUnread],
   );
+
+  useEffect(() => {
+    if (!routeParticipantUserId || !currentUserId || conversationLoading) {
+      return;
+    }
+
+    if (selectedConversationRef.current) {
+      return;
+    }
+
+    if (openedParticipantUserIdRef.current === routeParticipantUserId) {
+      return;
+    }
+
+    openedParticipantUserIdRef.current = routeParticipantUserId;
+    openConversation({participantUserId: routeParticipantUserId}).catch(() => {});
+  }, [conversationLoading, currentUserId, openConversation, routeParticipantUserId]);
 
   const handleBackFromConversation = useCallback(() => {
     if (selectedConversationRef.current) {
