@@ -6,6 +6,13 @@ import { useFeedStore } from '../store/feedStore';
 import { feedApi }      from '../api/feedApi';
 import { socialApi } from '../api/socialApi';
 
+const toErrorMessage = (error: unknown): string => {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+};
+
 export function useFeed() {
   const {
     posts, isLoading, isRefreshing, hasMore, nextCursor,
@@ -21,7 +28,7 @@ export function useFeed() {
       const data = await feedApi.getPosts(null);
       setPosts(data.posts, data.nextCursor);
     } catch (error) {
-      console.error('Failed to load feed:', error);
+      console.error('Failed to load feed:', toErrorMessage(error));
       setHasMore(false);
     } finally {
       setLoading(false);
@@ -35,7 +42,7 @@ export function useFeed() {
       const data = await feedApi.getPosts(null);
       setPosts(data.posts, data.nextCursor);
     } catch (error) {
-      console.error('Failed to refresh feed:', error);
+      console.error('Failed to refresh feed:', toErrorMessage(error));
     } finally {
       setRefreshing(false);
     }
@@ -53,7 +60,7 @@ export function useFeed() {
         appendPosts(data.posts, data.nextCursor);
       }
     } catch (error) {
-      console.error('Failed to load more posts:', error);
+      console.error('Failed to load more posts:', toErrorMessage(error));
       setHasMore(false);
     } finally {
       setLoading(false);
