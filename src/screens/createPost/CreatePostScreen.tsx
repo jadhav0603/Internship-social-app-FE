@@ -275,7 +275,8 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    const nextMedia = mapAssetToDraft(asset, resourceType);
+    const nextResourceType = resourceType === 'text' ? 'image' : resourceType;
+    const nextMedia = mapAssetToDraft(asset, nextResourceType);
     setMedia(nextMedia);
     setSelectedFilter('original');
     setIsImageLoaded(nextResourceType === 'image' ? false : true);
