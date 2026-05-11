@@ -21,6 +21,8 @@ import {PostImage} from './PostImage';
 const DEFAULT_TEXT_POST_STYLE = {
   backgroundColor: 'rgba(255,255,255,0.03)',
   textColor: Colors.text.primary,
+  fontStyle: 'normal' as const,
+  fontWeight: Fonts.weight.regular,
 };
 
 interface PostCardProps {
@@ -48,6 +50,8 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const textPostBackgroundColor =
       post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
     const textPostColor = post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
+    const textPostFontStyle = post.textStyle?.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle;
+    const textPostFontWeight = post.textStyle?.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight;
 
     const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
     const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
@@ -84,7 +88,17 @@ export const PostCard: React.FC<PostCardProps> = memo(
           ) : null}
           {isTextOnlyPost ? (
             <View style={[styles.textPostBody, {backgroundColor: textPostBackgroundColor}]}>
-              <Text style={[styles.textPostContent, {color: textPostColor}]}>{post.caption}</Text>
+              <Text
+                style={[
+                  styles.textPostContent,
+                  {
+                    color: textPostColor,
+                    fontStyle: textPostFontStyle,
+                    fontWeight: textPostFontWeight,
+                  },
+                ]}>
+                {post.caption}
+              </Text>
             </View>
           ) : null}
           <PostActions
@@ -127,6 +141,8 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
     prevProps.post.caption === nextProps.post.caption &&
     prevProps.post.textStyle?.backgroundColor === nextProps.post.textStyle?.backgroundColor &&
     prevProps.post.textStyle?.textColor === nextProps.post.textStyle?.textColor &&
+    prevProps.post.textStyle?.fontStyle === nextProps.post.textStyle?.fontStyle &&
+    prevProps.post.textStyle?.fontWeight === nextProps.post.textStyle?.fontWeight &&
     prevProps.post.mediaUrl === nextProps.post.mediaUrl &&
     prevProps.post.imageUrl === nextProps.post.imageUrl
   );
