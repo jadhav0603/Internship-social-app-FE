@@ -8,7 +8,6 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {settingsStyles} from '../../styles/settingsStyles';
 import {changePassword} from '../../services/settingsService';
@@ -46,7 +45,6 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Change Password"

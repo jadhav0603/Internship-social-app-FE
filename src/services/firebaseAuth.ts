@@ -28,6 +28,18 @@ const ensurePassword = (password: string, requireStrongPassword = false) => {
   }
 };
 
+const getCurrentUser = () => auth().currentUser;
+
+const getCurrentUserOrThrow = () => {
+  const user = getCurrentUser();
+
+  if (!user) {
+    throw new Error('Authentication failed.');
+  }
+
+  return user;
+};
+
 const mapAuthError = (error: unknown) => {
   const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : '';
 
@@ -44,6 +56,8 @@ const mapAuthError = (error: unknown) => {
       return 'No account was found for that email.';
     case 'auth/wrong-password':
       return 'Incorrect password.';
+    case 'auth/user-disabled':
+      return 'This account has been disabled.';
     case 'auth/weak-password':
       return 'Choose a stronger password with at least 8 characters, uppercase, lowercase, number, and special character.';
     case 'auth/too-many-requests':
@@ -57,16 +71,6 @@ const mapAuthError = (error: unknown) => {
   }
 };
 
-export const signInWithEmail = async (email: string, password: string) => {
-  try {
-    const normalizedEmail = ensureEmail(email);
-    ensurePassword(password);
-    await auth().signInWithEmailAndPassword(normalizedEmail, password);
-  } catch (error) {
-    throw new Error(mapAuthError(error));
-  }
-};
-
 const ensureDisplayName = (displayName: string) => {
   const normalizedDisplayName = displayName.trim();
 
@@ -77,13 +81,65 @@ const ensureDisplayName = (displayName: string) => {
   return normalizedDisplayName;
 };
 
+export const signInWithEmail = async (email: string, password: string) => {
+  try {
+    const normalizedEmail = ensureEmail(email);
+    ensurePassword(password);
+    await auth().signInWithEmailAndPassword(normalizedEmail, password);
+    const user = getCurrentUserOrThrow();
+    await user.reload();
+
+    if (!user.emailVerified) {
+      await auth().signOut();
+      throw new Error(
+        'Verify your email before signing in. You can resend the verification link from the sign-in screen.',
+      );
+    }
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
+};
+
 export const signUpWithEmail = async (email: string, password: string, displayName: string) => {
   try {
     const normalizedEmail = ensureEmail(email);
     const normalizedDisplayName = ensureDisplayName(displayName);
     ensurePassword(password, true);
     await auth().createUserWithEmailAndPassword(normalizedEmail, password);
-    await auth().currentUser?.updateProfile({displayName: normalizedDisplayName});
+    const user = getCurrentUserOrThrow();
+    await user.updateProfile({displayName: normalizedDisplayName});
+    await user.sendEmailVerification();
+
+    return {
+      email: normalizedEmail,
+    };
+  } catch (error) {
+    throw new Error(mapAuthError(error));
+  }
+};
+
+export const resendEmailVerification = async (email: string, password: string) => {
+  try {
+    const normalizedEmail = ensureEmail(email);
+    ensurePassword(password);
+    await auth().signInWithEmailAndPassword(normalizedEmail, password);
+    const user = getCurrentUserOrThrow();
+    await user.reload();
+
+    if (user.emailVerified) {
+      await auth().signOut();
+
+      return {
+        alreadyVerified: true,
+      };
+    }
+
+    await user.sendEmailVerification();
+    await auth().signOut();
+
+    return {
+      alreadyVerified: false,
+    };
   } catch (error) {
     throw new Error(mapAuthError(error));
   }
@@ -126,5 +182,15 @@ export const signInWithGoogle = async () => {
 };
 
 export const signOutUser = async () => {
-  await Promise.allSettled([GoogleSignin.signOut(), auth().signOut()]);
+  const currentUser = auth().currentUser;
+  const usesGoogleProvider = currentUser?.providerData?.some(
+    provider => provider.providerId === 'google.com',
+  );
+
+  if (usesGoogleProvider) {
+    await Promise.allSettled([GoogleSignin.signOut(), auth().signOut()]);
+    return;
+  }
+
+  await auth().signOut();
 };

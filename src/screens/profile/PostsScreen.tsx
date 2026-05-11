@@ -1,17 +1,19 @@
 import auth from '@react-native-firebase/auth';
 import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   StatusBar,
   StyleSheet,
   Text,
   View,
+  ViewToken,
 } from 'react-native';
-import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {postsApi} from '../../api/postsApi';
@@ -174,25 +176,24 @@ export const PostsScreen: React.FC = () => {
     }
   }, [posts]);
 
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: event => {
-      scrollY.value = event.contentOffset.y;
-    },
-  });
-
-  const onViewableItemsChanged = useCallback(
-    ({viewableItems}: any) => {
-      if (viewableItems.length > 0) {
-        const activeItem = viewableItems.find((v: any) => v.isViewable)?.item || viewableItems[0].item;
-        setActivePostUrl(activeItem?.imageUrl || null);
+  const onViewableItemsChanged = useRef(
+    ({viewableItems}: {viewableItems: ViewToken[]}) => {
+      if (!viewableItems.length) {
+        return;
       }
-    },
-    [setActivePostUrl],
-  );
 
-  const viewabilityConfig = {
+      const activeItem =
+        (viewableItems.find(item => item.isViewable)?.item as Post | undefined) ??
+        (viewableItems[0]?.item as Post | undefined);
+
+      setActivePostUrl(activeItem?.imageUrl || null);
+    },
+  ).current;
+
+  const viewabilityConfig = useRef({
     itemVisiblePercentThreshold: 50,
-  };
+    minimumViewTime: 120,
+  }).current;
 
   if (loading && orderedPosts.length === 0) {
     return (
@@ -234,19 +235,15 @@ export const PostsScreen: React.FC = () => {
         <Animated.FlatList
           data={orderedPosts}
           keyExtractor={item => item.id}
-          renderItem={({item, index}) => (
+          renderItem={({item}) => (
             <PostCard
               post={item}
-              index={index}
-              scrollY={scrollY}
               onLike={handleLike}
               onBookmark={handleBookmark}
               onCommentPress={post => setCommentsPost(post)}
               onLikesPress={post => setLikesPost(post)}
             />
           )}
-          onScroll={scrollHandler}
-          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           refreshControl={
@@ -275,6 +272,11 @@ export const PostsScreen: React.FC = () => {
             </View>
           }
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews={Platform.OS === 'android'}
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          updateCellsBatchingPeriod={16}
         />
       )}
 

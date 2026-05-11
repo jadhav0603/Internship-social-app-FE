@@ -2,7 +2,6 @@ import React, {useCallback, useMemo} from 'react';
 import {FlatList, StatusBar, StyleSheet, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {PostCard} from '../../components/feed/PostCard';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
@@ -63,7 +62,6 @@ export const SavedPostsScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <StatusBar translucent barStyle="light-content" backgroundColor="transparent" />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
@@ -110,8 +108,8 @@ const styles = StyleSheet.create({
   emptyCard: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: Colors.bg.elevated,
+    backgroundColor: Colors.bg.tertiary,
     paddingHorizontal: 18,
     paddingVertical: 20,
     alignItems: 'center',

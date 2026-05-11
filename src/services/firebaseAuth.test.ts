@@ -18,6 +18,8 @@ describe('firebaseAuth', () => {
     expect(auth().currentUser?.updateProfile).toHaveBeenCalledWith({
       displayName: 'Test User',
     });
+    expect(auth().currentUser?.sendEmailVerification).toHaveBeenCalled();
+    expect(auth().signOut).toHaveBeenCalled();
   });
 
   it('maps disabled email/password provider errors to a clear message', async () => {

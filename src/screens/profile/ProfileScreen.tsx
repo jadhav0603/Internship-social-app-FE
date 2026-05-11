@@ -5,18 +5,16 @@ import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
-  ActivityIndicator,
   SafeAreaView,
   ScrollView,
   StatusBar,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {SettingsIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -30,23 +28,17 @@ import {
   setCachedProfile,
   uploadProfilePhoto,
 } from '../../services/profile';
-import {Colors, spacing} from '../../theme';
+import {spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
-type ProfileScreenProps = {
-  onSignOut: () => Promise<void>;
-};
-
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+export const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Profile'>>();
   const insets = useSafeAreaInsets();
   const user = auth().currentUser;
   const initialProfile = getCachedProfile();
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('grid');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
-  const [signingOut, setSigningOut] = useState(false);
-  const [refreshingProfile, setRefreshingProfile] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
@@ -82,9 +74,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      if (hasInitialProfile) {
-        setRefreshingProfile(true);
-      } else {
+      if (!hasInitialProfile) {
         setLoadingProfile(true);
       }
 
@@ -109,7 +99,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       } finally {
         if (!cancelled) {
           setLoadingProfile(false);
-          setRefreshingProfile(false);
         }
       }
     };
@@ -153,15 +142,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         })),
     [profilePosts],
   );
-
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await onSignOut();
-    } finally {
-      setSigningOut(false);
-    }
-  };
 
   const handlePickPhoto = async () => {
     if (!user) {
@@ -250,25 +230,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
             activeOpacity={0.7}
             accessibilityLabel="Open settings"
             accessibilityRole="button"
-            onPress={() => navigation.navigate('Settings')}>
-            <SettingsIcon />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.headerIconButton, signingOut ? styles.buttonDisabled : null]}
-            activeOpacity={0.7}
-            onPress={handleSignOut}
-            disabled={signingOut}>
-            {signingOut ? (
-              <ActivityIndicator color={Colors.text.primary} size="small" />
-            ) : (
-              <SignOutIcon />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.headerIconButton}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Open settings"
             onPress={() => navigation.navigate('Settings')}>
             <SettingsIcon />
           </TouchableOpacity>

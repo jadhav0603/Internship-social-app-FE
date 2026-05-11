@@ -76,10 +76,8 @@ export const PostCard: React.FC<PostCardProps> = memo(
         Extrapolation.CLAMP,
       );
 
-      return {
-        transform: [{scale}],
-      };
-    }, [scrollY]);
+  const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
+  const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
 
     return (
       <Animated.View style={[styles.wrapper, animStyle]}>
@@ -139,12 +137,34 @@ export const PostCard: React.FC<PostCardProps> = memo(
             ) : null}
             <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
           </View>
-        </GlassCard>
-      </Animated.View>
-    );
-  },
-  areEqual,
-);
+        ) : null}
+        <PostActions
+          isLiked={post.isLiked}
+          isBookmarked={post.isBookmarked}
+          likesCount={post.likesCount}
+          commentsCount={post.commentsCount}
+          onLike={handleLike}
+          onComment={() => {}}
+          onShare={() => {}}
+          onBookmark={handleBookmark}
+        />
+        <View style={styles.captionArea}>
+          <Text style={styles.likes}>{formatLikesCount(post.likesCount)} likes</Text>
+          {!isTextOnlyPost ? (
+            <Text style={styles.caption} numberOfLines={3}>
+              <Text style={styles.captionUser}>{post.user.username} </Text>
+              {post.caption}
+            </Text>
+          ) : null}
+          {post.commentsCount > 0 ? (
+            <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
+          ) : null}
+          <Text style={styles.timestamp}>{post.createdAt}</Text>
+        </View>
+      </GlassCard>
+    </View>
+  );
+}, areEqual);
 
 function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
   return (
