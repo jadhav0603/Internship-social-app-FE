@@ -91,7 +91,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      if (!hasInitialProfile) {
+      if (!hasInitialOwnProfile) {
         setLoadingProfile(true);
       }
 

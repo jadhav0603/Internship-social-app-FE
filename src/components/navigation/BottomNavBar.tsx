@@ -137,19 +137,16 @@ export const BottomNavBar: React.FC<Partial<BottomTabBarProps>> = props => {
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const setActiveTab = useFeedStore(store => store.setActiveTab);
   const isKeyboardVisible = useKeyboardVisibility();
-
-  if (!navigation || !state?.routes?.length) {
-    return null;
-  }
-
-  const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
-
-  if (isKeyboardVisible) {
-    return null;
-  }
+  const activeRouteName = state?.routes?.[state.index]?.name as
+    | keyof AppTabParamList
+    | undefined;
 
   const handlePress = useCallback(
     (name: keyof AppTabParamList) => {
+      if (!navigation) {
+        return;
+      }
+
       setActiveTab(name);
 
       if (activeRouteName !== name) {
@@ -158,6 +155,10 @@ export const BottomNavBar: React.FC<Partial<BottomTabBarProps>> = props => {
     },
     [activeRouteName, navigation, setActiveTab],
   );
+
+  if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {
+    return null;
+  }
 
   return (
     <View style={styles.container} pointerEvents="box-none">
