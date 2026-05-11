@@ -13,8 +13,21 @@ export type PrivacySettings = {
 
 export type BlockedAccount = {
   id: string;
+  accountId?: string;
+  firebaseUid?: string;
   username: string;
+  displayName?: string;
+  email?: string;
   blockedAt: string;
+};
+
+export type BlockAccountSuggestion = {
+  id: string;
+  username: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+  isFriend: boolean;
 };
 
 export type TimeManagementSettings = {
@@ -55,6 +68,7 @@ type BackendSettingsData = {
     displayName?: string;
     email?: string;
     photoURL?: string;
+    bio?: string;
     createdAt?: string;
     updatedAt?: string;
   };
@@ -80,8 +94,21 @@ type BackendSettingsData = {
 
 type BackendBlockedAccount = {
   id?: string;
+  accountId?: string;
+  firebaseUid?: string;
   username?: string;
+  displayName?: string;
+  email?: string;
   blockedAt?: string;
+};
+
+type BackendBlockAccountSuggestion = {
+  id?: string;
+  username?: string;
+  displayName?: string;
+  email?: string;
+  photoURL?: string;
+  isFriend?: boolean;
 };
 
 type TimeManagementData = {
@@ -255,8 +282,31 @@ const mapBlockedAccounts = (
     .filter(account => account?.id && account?.username)
     .map(account => ({
       id: account.id as string,
+      accountId: account.accountId,
+      firebaseUid: account.firebaseUid,
       username: account.username as string,
+      displayName: account.displayName || account.username,
+      email: account.email || '',
       blockedAt: account.blockedAt || new Date().toISOString(),
+    }));
+};
+
+const mapBlockSuggestions = (
+  suggestions?: BackendBlockAccountSuggestion[],
+): BlockAccountSuggestion[] => {
+  if (!Array.isArray(suggestions)) {
+    return [];
+  }
+
+  return suggestions
+    .filter(item => item?.id && (item?.displayName || item?.username || item?.email))
+    .map(item => ({
+      id: item.id as string,
+      username: (item.username || item.displayName || item.email || 'user') as string,
+      displayName: (item.displayName || item.username || item.email || 'User') as string,
+      email: (item.email || '') as string,
+      photoURL: (item.photoURL || '') as string,
+      isFriend: Boolean(item.isFriend),
     }));
 };
 
@@ -287,7 +337,7 @@ const mapSettingsState = (data: BackendSettingsData): SettingsState => {
   return {
     displayName: data.user?.displayName || '',
     email: data.user?.email || '',
-    bio: data.settings?.profile?.bio || '',
+    bio: data.settings?.profile?.bio || data.user?.bio || '',
     themeMode: data.settings?.preferences?.darkMode ? 'dark' : 'light',
     privacy: {
       privateAccount: backendPrivacy?.accountVisibility === 'private',
@@ -324,32 +374,29 @@ export const loadAboutProfile = async (): Promise<AboutProfile> => {
   return mapAboutProfile(data);
 };
 
-export const saveProfile = async (profile: Pick<SettingsState, 'displayName' | 'email' | 'bio'>): Promise<void> => {
+export const saveProfile = async (profile: Pick<SettingsState, 'displayName' | 'bio'>): Promise<void> => {
   const displayName = profile.displayName.trim();
-  const email = profile.email.trim().toLowerCase();
   const bio = profile.bio.trim();
 
   if (!displayName) {
     throw new Error('Display name is required.');
   }
 
-  if (!email) {
-    throw new Error('Email is required.');
-  }
-
   await callSettingsApi('/settings/profile', 'PUT', {
     displayName,
-    email,
     bio,
   });
+
+  // Keep Firebase Auth profile aligned so any local fallback never shows stale name.
+  try {
+    await auth().currentUser?.updateProfile({displayName});
+  } catch {
+    // Backend is source of truth; Firebase profile sync here is best effort.
+  }
 };
 
-export const changePassword = async (
-  currentPassword: string,
-  nextPassword: string,
-  confirmPassword: string,
-): Promise<void> => {
-  if (!currentPassword || !nextPassword || !confirmPassword) {
+const validateNewPasswordPayload = (nextPassword: string, confirmPassword: string): void => {
+  if (!nextPassword || !confirmPassword) {
     throw new Error('Please fill all password fields.');
   }
 
@@ -360,11 +407,37 @@ export const changePassword = async (
   if (nextPassword !== confirmPassword) {
     throw new Error('New password and confirm password do not match.');
   }
+};
+
+export const changePassword = async (
+  currentPassword: string,
+  nextPassword: string,
+  confirmPassword: string,
+): Promise<void> => {
+  if (!currentPassword) {
+    throw new Error('Please fill all password fields.');
+  }
+
+  validateNewPasswordPayload(nextPassword, confirmPassword);
 
   await callSettingsApi('/settings/password', 'PUT', {
     currentPassword,
     newPassword: nextPassword,
     confirmPassword,
+    mode: 'change',
+  });
+};
+
+export const createPasswordForGoogle = async (
+  nextPassword: string,
+  confirmPassword: string,
+): Promise<void> => {
+  validateNewPasswordPayload(nextPassword, confirmPassword);
+
+  await callSettingsApi('/settings/password', 'PUT', {
+    newPassword: nextPassword,
+    confirmPassword,
+    mode: 'create',
   });
 };
 
@@ -395,9 +468,32 @@ export const loadBlockedAccounts = async (): Promise<BlockedAccount[]> => {
     .filter(account => account?.id && account?.username)
     .map(account => ({
       id: account.id,
+      accountId: account.accountId,
+      firebaseUid: account.firebaseUid,
       username: account.username,
+      displayName: account.displayName || account.username,
+      email: account.email || '',
       blockedAt: account.blockedAt || new Date().toISOString(),
     }));
+};
+
+export const loadBlockAccountSuggestions = async (
+  query: string,
+  limit: number = 12,
+): Promise<BlockAccountSuggestion[]> => {
+  const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 25) : 12;
+  const q = query.trim();
+  const params = new URLSearchParams({
+    q,
+    limit: String(safeLimit),
+  });
+
+  const payload = await callSettingsApi<BackendBlockAccountSuggestion[]>(
+    `/settings/blocked/suggestions?${params.toString()}`,
+    'GET',
+  );
+  const data = expectData(payload, 'Could not load account suggestions.');
+  return mapBlockSuggestions(data);
 };
 
 export const blockAccount = async (username: string): Promise<void> => {
@@ -413,6 +509,17 @@ export const blockAccount = async (username: string): Promise<void> => {
 
   await callSettingsApi('/settings/blocked', 'POST', {
     name: cleaned,
+  });
+};
+
+export const blockAccountById = async (accountId: string): Promise<void> => {
+  const cleanedId = accountId.trim();
+  if (!cleanedId) {
+    throw new Error('Account id is required.');
+  }
+
+  await callSettingsApi('/settings/blocked', 'POST', {
+    accountId: cleanedId,
   });
 };
 

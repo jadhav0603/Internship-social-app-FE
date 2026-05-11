@@ -24,7 +24,7 @@ const PRIVACY_ROWS: PrivacyRowConfig[] = [
   {
     key: 'privateAccount',
     title: 'Private Account',
-    subtitle: 'Only approved followers can see your posts.',
+    subtitle: 'Only your friends can see your posts when this is enabled.',
   },
   {
     key: 'showActivityStatus',

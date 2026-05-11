@@ -260,7 +260,7 @@ const App = () => {
       }
 
       try {
-        await syncCurrentUserToBackend(user, user.displayName || undefined);
+        await syncCurrentUserToBackend(user);
       } catch {
         // Keep the user in the app even if backend sync is temporarily unavailable.
       } finally {
@@ -286,7 +286,7 @@ const App = () => {
       // be created when the user verifies their email and signs in, because the
       // syncAuthenticatedUser effect also calls syncCurrentUserToBackend.
       try {
-        await syncCurrentUserToBackend(auth().currentUser, name);
+        await syncCurrentUserToBackend(auth().currentUser);
       } catch {
         // Non-blocking: the user is already created in Firebase and will be
         // synced to MongoDB on first successful sign-in.
@@ -310,13 +310,13 @@ const App = () => {
   const handleEmailSignIn = async (email: string, password: string) => {
     await signInWithEmail(email, password);
     const currentUser = auth().currentUser;
-    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
+    await syncCurrentUserToBackend(currentUser);
   };
 
   const handleGoogleAuth = async () => {
     await signInWithGoogle();
     const currentUser = auth().currentUser;
-    await syncCurrentUserToBackend(currentUser, currentUser?.displayName || undefined);
+    await syncCurrentUserToBackend(currentUser);
   };
 
   const handleSignOut = async () => {

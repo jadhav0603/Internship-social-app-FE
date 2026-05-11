@@ -32,7 +32,7 @@ export const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
       {
         id: 'edit-profile',
         title: 'Edit Profile',
-        subtitle: 'Update your name, email, and bio',
+        subtitle: 'Update your name and bio',
         type: 'link',
         routeName: 'EditProfile',
         iconKey: 'user',

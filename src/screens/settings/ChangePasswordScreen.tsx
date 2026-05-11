@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   Pressable,
   ScrollView,
@@ -6,17 +6,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import auth from '@react-native-firebase/auth';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {settingsStyles} from '../../styles/settingsStyles';
-import {changePassword} from '../../services/settingsService';
+import {changePassword, createPasswordForGoogle} from '../../services/settingsService';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'ChangePassword'>;
 
 export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const [isGooglePasswordFlow, setIsGooglePasswordFlow] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,15 +26,63 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    let mounted = true;
+
+    const detectPasswordMode = async () => {
+      const currentUser = auth().currentUser;
+      if (!currentUser) {
+        if (mounted) {
+          setIsGooglePasswordFlow(false);
+        }
+        return;
+      }
+
+      const providers = currentUser.providerData?.map(provider => provider.providerId) || [];
+      const hasGoogleProvider = providers.includes('google.com');
+      const hasPasswordProvider = providers.includes('password');
+
+      try {
+        const idTokenResult = await currentUser.getIdTokenResult();
+        const tokenProvider = (idTokenResult.claims as {firebase?: {sign_in_provider?: string}}).firebase
+          ?.sign_in_provider;
+        const isGoogleSession = tokenProvider === 'google.com' || tokenProvider === 'google';
+        const isGoogleWithoutPassword = !hasPasswordProvider && (hasGoogleProvider || isGoogleSession);
+
+        if (mounted) {
+          setIsGooglePasswordFlow(isGoogleWithoutPassword);
+        }
+      } catch {
+        if (mounted) {
+          setIsGooglePasswordFlow(hasGoogleProvider && !hasPasswordProvider);
+        }
+      }
+    };
+
+    void detectPasswordMode();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const handleUpdatePassword = async () => {
     setSaving(true);
     setStatus('');
     setError('');
 
     try {
-      await changePassword(currentPassword, newPassword, confirmPassword);
-      setStatus('Password updated successfully.');
-      setCurrentPassword('');
+      if (isGooglePasswordFlow) {
+        await createPasswordForGoogle(newPassword, confirmPassword);
+        setStatus('Password created successfully. You can now login with Google or password.');
+        setIsGooglePasswordFlow(false);
+      } else {
+        await changePassword(currentPassword, newPassword, confirmPassword);
+        setStatus('Password updated successfully.');
+      }
+
+      if (!isGooglePasswordFlow) {
+        setCurrentPassword('');
+      }
       setNewPassword('');
       setConfirmPassword('');
     } catch (passwordError: unknown) {
@@ -47,8 +97,12 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
     <View style={settingsStyles.root}>
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
-          title="Change Password"
-          subtitle="Use a strong password with at least 8 characters"
+          title={isGooglePasswordFlow ? 'Create Password' : 'Change Password'}
+          subtitle={
+            isGooglePasswordFlow
+              ? 'Set a password so you can sign in with Google or email/password'
+              : 'Use a strong password with at least 8 characters'
+          }
           showBackButton
           onBackPress={navigation.goBack}
         />
@@ -57,32 +111,42 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={settingsStyles.formWrap}>
-        <View>
-          <Text style={settingsStyles.inputLabel}>Current Password</Text>
-          <TextInput
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            style={settingsStyles.textInput}
-            secureTextEntry
-            placeholder="Current password"
-            placeholderTextColor="rgba(255,255,255,0.35)"
-          />
-        </View>
+        {isGooglePasswordFlow ? (
+          <Text style={settingsStyles.statusText}>
+            You are logged in using Google account. Create a password to login with email and password too.
+          </Text>
+        ) : null}
+
+        {!isGooglePasswordFlow ? (
+          <View>
+            <Text style={settingsStyles.inputLabel}>Current Password</Text>
+            <TextInput
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              style={settingsStyles.textInput}
+              secureTextEntry
+              placeholder="Current password"
+              placeholderTextColor="rgba(255,255,255,0.35)"
+            />
+          </View>
+        ) : null}
 
         <View>
-          <Text style={settingsStyles.inputLabel}>New Password</Text>
+          <Text style={settingsStyles.inputLabel}>{isGooglePasswordFlow ? 'Create Password' : 'New Password'}</Text>
           <TextInput
             value={newPassword}
             onChangeText={setNewPassword}
             style={settingsStyles.textInput}
             secureTextEntry
-            placeholder="New password"
+            placeholder={isGooglePasswordFlow ? 'Create password' : 'New password'}
             placeholderTextColor="rgba(255,255,255,0.35)"
           />
         </View>
 
         <View>
-          <Text style={settingsStyles.inputLabel}>Confirm Password</Text>
+          <Text style={settingsStyles.inputLabel}>
+            {isGooglePasswordFlow ? 'Confirm Password' : 'Confirm New Password'}
+          </Text>
           <TextInput
             value={confirmPassword}
             onChangeText={setConfirmPassword}
@@ -98,7 +162,7 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
           disabled={saving}
           style={settingsStyles.actionButton}>
           <Text style={settingsStyles.actionButtonText}>
-            {saving ? 'Updating...' : 'Update Password'}
+            {saving ? 'Saving...' : isGooglePasswordFlow ? 'Create Password' : 'Update Password'}
           </Text>
         </Pressable>
 
