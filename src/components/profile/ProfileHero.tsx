@@ -15,6 +15,9 @@ type ProfileHeroProps = {
   friendsCount: number;
   savedCount: number;
   isUploadingPhoto?: boolean;
+  isAvatarInteractive?: boolean;
+  primaryActionLabel?: string;
+  secondaryActionLabel?: string;
   onToggleEditor: () => void;
   onShareProfile: () => void;
   onAddFriend: () => void;
@@ -30,6 +33,9 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   friendsCount,
   savedCount,
   isUploadingPhoto = false,
+  isAvatarInteractive = true,
+  primaryActionLabel = 'Edit profile',
+  secondaryActionLabel = 'Share profile',
   onToggleEditor,
   onShareProfile,
   onAddFriend,
@@ -37,7 +43,10 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
 }) => {
   return (
     <View style={styles.heroSection}>
-      <Pressable style={styles.avatarShell} onPress={onPressAvatar} disabled={isUploadingPhoto}>
+      <Pressable
+        style={styles.avatarShell}
+        onPress={onPressAvatar}
+        disabled={isUploadingPhoto || !isAvatarInteractive}>
         <LinearGradient
           colors={[Colors.accent.pink, Colors.accent.purple, Colors.accent.orange]}
           start={{x: 0, y: 0}}
@@ -98,10 +107,10 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
 
         <View style={styles.actionRow}>
           <Pressable style={styles.primaryActionSolid} onPress={onToggleEditor}>
-            <Text style={styles.primaryActionSolidText}>Edit profile</Text>
+            <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
           </Pressable>
           <Pressable style={styles.primaryActionGhost} onPress={onShareProfile}>
-            <Text style={styles.primaryActionGhostText}>Share profile</Text>
+            <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
           </Pressable>
           <Pressable style={styles.secondaryAction} onPress={onAddFriend}>
             <AddFriendIcon />

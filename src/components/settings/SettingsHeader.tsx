@@ -1,7 +1,5 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
-import {BlurView} from '@react-native-community/blur';
-import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Path} from 'react-native-svg';
 import {settingsStyles} from '../../styles/settingsStyles';
 import {Colors} from '../../theme';
@@ -25,18 +23,6 @@ export const SettingsHeader: React.FC<SettingsHeaderProps> = ({
 }) => (
   <View style={settingsStyles.headerWrap}>
     <View style={settingsStyles.headerShell}>
-      <BlurView
-        style={settingsStyles.headerGradient}
-        blurType="dark"
-        blurAmount={20}
-        overlayColor="rgba(15,15,22,0.40)"
-      />
-      <LinearGradient
-        colors={['rgba(255,255,255,0.14)', 'rgba(255,255,255,0.02)']}
-        start={{x: 0, y: 0}}
-        end={{x: 1, y: 1}}
-        style={settingsStyles.headerGradient}
-      />
       <View style={settingsStyles.headerContent}>
         <View style={settingsStyles.headerTopRow}>
           <View style={settingsStyles.headerLeftGroup}>

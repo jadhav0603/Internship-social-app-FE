@@ -1,36 +1,36 @@
 import auth from '@react-native-firebase/auth';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
+import {type RouteProp} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
-  ActivityIndicator,
   SafeAreaView,
   ScrollView,
   StatusBar,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {HEADER, NAV} from '../../global/constants';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {postsApi} from '../../api/postsApi';
 import {type BackendUser} from '../../services/backendAuth';
 import {launchImageLibrary} from '../../services/mediaPicker';
 import {
   getCachedProfile,
   getMyProfile,
+  getProfileById,
   setCachedProfile,
   uploadProfilePhoto,
 } from '../../services/profile';
-import {Colors, spacing} from '../../theme';
+import {spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
@@ -38,42 +38,51 @@ type ProfileScreenProps = {
   onSignOut: () => Promise<void>;
 };
 
+type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
+type ProfileRouteProp = RouteProp<RootStackParamList, 'Profile'>;
+
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Profile'>>();
+  const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
   const user = auth().currentUser;
   const initialProfile = getCachedProfile();
+  const requestedUserId = route.params?.userId?.trim() || '';
+  const isOwnProfile = !requestedUserId || requestedUserId === initialProfile?.id;
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('grid');
-  const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
+  const [loadingProfile, setLoadingProfile] = useState(initialProfile && isOwnProfile ? false : true);
   const [signingOut, setSigningOut] = useState(false);
-  const [refreshingProfile, setRefreshingProfile] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
+  const [profile, setProfile] = useState<BackendUser | null>(initialProfile && isOwnProfile ? initialProfile : null);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!initialProfile) {
+    if (!initialProfile || !isOwnProfile) {
       return;
     }
 
     setProfile(currentProfile => currentProfile ?? initialProfile);
     setLoadingProfile(false);
-  }, [initialProfile]);
+  }, [initialProfile, isOwnProfile]);
 
   useFocusEffect(
     useCallback(() => {
+      if (!isOwnProfile) {
+        return;
+      }
+
       const cachedProfile = getCachedProfile();
 
       if (cachedProfile) {
         setProfile(cachedProfile);
       }
-    }, []),
+    }, [isOwnProfile]),
   );
 
   useEffect(() => {
     let cancelled = false;
-    const hasInitialProfile = Boolean(initialProfile);
+    const hasInitialOwnProfile = isOwnProfile && Boolean(initialProfile);
 
     const loadProfile = async () => {
       if (!user) {
@@ -82,88 +91,108 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      if (hasInitialProfile) {
-        setRefreshingProfile(true);
-      } else {
+      if (!hasInitialOwnProfile) {
         setLoadingProfile(true);
       }
 
       try {
         const token = await user.getIdToken();
-        const [nextProfile, nextPosts] = await Promise.all([
-          getMyProfile(token),
-          postsApi.getMyPosts(token),
-        ]);
+
+        if (isOwnProfile) {
+          const [nextProfile, nextPosts] = await Promise.all([
+            getMyProfile(token),
+            postsApi.getMyPosts(token),
+          ]);
+
+          if (cancelled) {
+            return;
+          }
+
+          setProfile(nextProfile);
+          setProfilePosts(nextPosts);
+          setCachedProfile(nextProfile);
+          setMessage(null);
+          return;
+        }
+
+        const nextProfile = await getProfileById(token, requestedUserId);
 
         if (cancelled) {
           return;
         }
 
         setProfile(nextProfile);
-        setProfilePosts(nextPosts);
-        setCachedProfile(nextProfile);
+        setProfilePosts([]);
+        setMessage(null);
       } catch (error) {
-        if (!cancelled && !hasInitialProfile) {
-          setMessage(error instanceof Error ? error.message : 'Unable to load your profile.');
+        if (!cancelled) {
+          setMessage(error instanceof Error ? error.message : 'Unable to load profile.');
         }
       } finally {
         if (!cancelled) {
           setLoadingProfile(false);
-          setRefreshingProfile(false);
         }
       }
     };
 
-    loadProfile();
+    void loadProfile();
 
     return () => {
       cancelled = true;
     };
-  }, [initialProfile, user]);
+  }, [initialProfile, isOwnProfile, requestedUserId, user]);
 
   const firstName = useMemo(() => {
     return (
       profile?.displayName?.split(' ').filter(Boolean)[0] ||
-      user?.displayName?.split(' ').filter(Boolean)[0] ||
       profile?.email?.split('@')[0] ||
-      user?.email?.split('@')[0] ||
+      (isOwnProfile ? user?.displayName?.split(' ').filter(Boolean)[0] : '') ||
+      (isOwnProfile ? user?.email?.split('@')[0] : '') ||
+      route.params?.username ||
       'Friend'
     );
-  }, [profile?.displayName, profile?.email, user?.displayName, user?.email]);
+  }, [
+    isOwnProfile,
+    profile?.displayName,
+    profile?.email,
+    route.params?.username,
+    user?.displayName,
+    user?.email,
+  ]);
 
   const avatarLetter = firstName.charAt(0).toUpperCase();
-  const profileImage =
-    profile?.profileImage || profile?.googlePhotoURL || profile?.photoURL || user?.photoURL || '';
+  const profileImage = isOwnProfile
+    ? profile?.profileImage || profile?.googlePhotoURL || profile?.photoURL || user?.photoURL || ''
+    : profile?.profileImage || profile?.googlePhotoURL || profile?.photoURL || '';
+  const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
   const stats = {
-    posts: profilePosts.length,
+    posts: isOwnProfile
+      ? profilePosts.length
+      : profile?.profileStats?.posts || profile?.profilePosts?.length || 0,
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = profile?.profileHighlights?.length || 0;
-  const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
   const gridPosts = useMemo(
     () =>
-      profilePosts
-        .filter(post => post.mediaType === 'image' || post.mediaType === 'video')
-        .map(post => ({
-          id: post.id,
-          image: post.thumbnailUrl || post.imageUrl || post.mediaUrl || '',
-          mediaUrl: post.mediaUrl,
-          mediaType: post.mediaType,
-          thumbnailUrl: post.thumbnailUrl,
-        })),
-    [profilePosts],
+      isOwnProfile
+        ? profilePosts
+            .filter(post => post.mediaType === 'image' || post.mediaType === 'video')
+            .map(post => ({
+              id: post.id,
+              image: post.thumbnailUrl || post.imageUrl || post.mediaUrl || '',
+              mediaUrl: post.mediaUrl,
+              mediaType: post.mediaType,
+              thumbnailUrl: post.thumbnailUrl,
+            }))
+        : profile?.profilePosts || [],
+    [isOwnProfile, profile?.profilePosts, profilePosts],
   );
 
-  const handleSignOut = async () => {
-    setSigningOut(true);
-    try {
-      await onSignOut();
-    } finally {
-      setSigningOut(false);
-    }
-  };
-
   const handlePickPhoto = async () => {
+    if (!isOwnProfile) {
+      return;
+    }
+
     if (!user) {
       setMessage('No authenticated user found.');
       return;
@@ -227,6 +256,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
   };
 
+  const handleOpenPosts = useCallback(
+    (postId?: string, tab: ProfileTabKey = 'grid') => {
+      navigation.navigate('Posts', {
+        filter: tab === 'videos' ? 'videos' : 'all',
+        initialPostId: postId,
+        source: 'profile',
+        title: isOwnProfile ? 'Posts' : profile?.displayName || 'Posts',
+        userId: isOwnProfile ? undefined : requestedUserId,
+      });
+    },
+    [isOwnProfile, navigation, profile?.displayName, requestedUserId],
+  );
+
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
@@ -243,32 +285,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           blurAmount={15}
           reducedTransparencyFallbackColor="#0D0D0F"
         />
-        <View />
+        {isOwnProfile ? (
+          <View style={{width: 44, height: 44}} />
+        ) : (
+          <TouchableOpacity
+            style={styles.headerIconButton}
+            activeOpacity={0.7}
+            onPress={() => navigation.goBack()}>
+            <BackIcon />
+          </TouchableOpacity>
+        )}
         <View style={styles.headerActions}>
           <TouchableOpacity
             style={styles.headerIconButton}
             activeOpacity={0.7}
             accessibilityLabel="Open settings"
             accessibilityRole="button"
-            onPress={() => navigation.navigate('Settings')}>
-            <SettingsIcon />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.headerIconButton, signingOut ? styles.buttonDisabled : null]}
-            activeOpacity={0.7}
-            onPress={handleSignOut}
-            disabled={signingOut}>
-            {signingOut ? (
-              <ActivityIndicator color={Colors.text.primary} size="small" />
-            ) : (
-              <SignOutIcon />
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.headerIconButton}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Open settings"
             onPress={() => navigation.navigate('Settings')}>
             <SettingsIcon />
           </TouchableOpacity>
@@ -285,15 +317,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         ]}
         showsVerticalScrollIndicator={false}>
         <ProfileHero
-          displayName={profile?.displayName || user?.displayName || 'Authenticated User'}
-          bio={profile?.bio || 'Beginner Guitarist'}
+          displayName={
+            profile?.displayName ||
+            (isOwnProfile ? user?.displayName || 'Authenticated User' : route.params?.username || 'Profile')
+          }
+          bio={profile?.bio || (isOwnProfile ? 'Beginner Guitarist' : '')}
           profileImage={profileImage}
           avatarLetter={avatarLetter}
           postsCount={stats.posts}
           friendsCount={stats.friends}
           savedCount={savedCount}
+          isAvatarInteractive={isOwnProfile}
           isUploadingPhoto={uploadingPhoto}
-          onToggleEditor={() => navigation.navigate('EditProfile')}
+          primaryActionLabel={isOwnProfile ? 'Edit profile' : 'View posts'}
+          secondaryActionLabel="Share profile"
+          onToggleEditor={() =>
+            isOwnProfile ? navigation.navigate('EditProfile') : handleOpenPosts(undefined, activeTab)
+          }
           onShareProfile={() => setMessage('Share profile can be connected next.')}
           onAddFriend={() => setMessage('Friend requests can be connected next.')}
           onPressAvatar={handlePickPhoto}
@@ -309,12 +349,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
             loading={loadingProfile}
             activeTab={activeTab}
             posts={gridPosts}
-            onPressPost={(postId, tab) =>
-              navigation.navigate('Posts', {
-                initialPostId: postId,
-                filter: tab === 'videos' ? 'videos' : 'all',
-              })
-            }
+            onPressPost={(postId, tab) => handleOpenPosts(postId, tab)}
           />
         </View>
       </ScrollView>

@@ -2,8 +2,6 @@ import React, {useEffect, useMemo, useState} from 'react';
 import {Image, ScrollView, StatusBar, StyleSheet, Text, View} from 'react-native';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import LinearGradient from 'react-native-linear-gradient';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {AboutProfile, loadAboutProfile} from '../../services/settingsService';
@@ -72,7 +70,6 @@ export const AboutScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <StatusBar translucent barStyle="light-content" backgroundColor="transparent" />
 
       <View style={{paddingTop: insets.top}}>
@@ -86,12 +83,6 @@ export const AboutScreen: React.FC<Props> = ({navigation}) => {
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={settingsStyles.formWrap}>
         <View style={settingsStyles.cardShell}>
-          <LinearGradient
-            colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={settingsStyles.cardGradient}
-          />
           <View style={styles.cardContent}>
             <View style={styles.profileTopRow}>
               {profile?.photoURL ? (
@@ -131,7 +122,7 @@ const styles = StyleSheet.create({
   cardContent: {
     paddingHorizontal: 16,
     paddingVertical: 16,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: Colors.bg.tertiary,
   },
   profileTopRow: {
     flexDirection: 'row',
@@ -144,7 +135,7 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: Colors.bg.elevated,
   },
   avatarFallback: {
     width: 64,
@@ -153,8 +144,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderColor: Colors.bg.elevated,
+    backgroundColor: Colors.bg.elevated,
   },
   avatarInitial: {
     color: Colors.text.primary,
@@ -196,7 +187,7 @@ const styles = StyleSheet.create({
   },
   infoDivider: {
     height: 1,
-    backgroundColor: Colors.glass.borderSubtle,
+    backgroundColor: Colors.bg.elevated,
   },
   errorText: {
     marginTop: 12,

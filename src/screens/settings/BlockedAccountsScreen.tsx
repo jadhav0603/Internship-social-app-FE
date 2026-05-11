@@ -2,13 +2,14 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import LinearGradient from 'react-native-linear-gradient';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {
   blockAccount,
+  blockAccountById,
+  BlockAccountSuggestion,
   BlockedAccount,
+  loadBlockAccountSuggestions,
   loadBlockedAccounts,
   unblockAccount,
 } from '../../services/settingsService';
@@ -28,10 +29,47 @@ const formatBlockedDate = (isoDate: string): string => {
 export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
   const [accountNameInput, setAccountNameInput] = useState('');
+  const [suggestions, setSuggestions] = useState<BlockAccountSuggestion[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [selectedSuggestion, setSelectedSuggestion] = useState<BlockAccountSuggestion | null>(null);
   const [blockedAccounts, setBlockedAccounts] = useState<BlockedAccount[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!accountNameInput.trim() && selectedSuggestion) {
+      setSelectedSuggestion(null);
+    }
+  }, [accountNameInput, selectedSuggestion]);
+
+  useEffect(() => {
+    let mounted = true;
+    const timer = setTimeout(async () => {
+      setLoadingSuggestions(true);
+      try {
+        const nextSuggestions = await loadBlockAccountSuggestions(accountNameInput, 12);
+        if (!mounted) {
+          return;
+        }
+
+        setSuggestions(nextSuggestions);
+      } catch {
+        if (mounted) {
+          setSuggestions([]);
+        }
+      } finally {
+        if (mounted) {
+          setLoadingSuggestions(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+    };
+  }, [accountNameInput]);
 
   useEffect(() => {
     let mounted = true;
@@ -55,16 +93,43 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
     };
   }, []);
 
+  const matchesSuggestionInput = (suggestion: BlockAccountSuggestion, input: string) => {
+    const normalizedInput = input.trim().toLowerCase();
+    if (!normalizedInput) {
+      return false;
+    }
+
+    return (
+      suggestion.displayName.toLowerCase() === normalizedInput ||
+      suggestion.username.toLowerCase() === normalizedInput ||
+      suggestion.email.toLowerCase() === normalizedInput ||
+      `@${suggestion.username.toLowerCase()}` === normalizedInput
+    );
+  };
+
   const handleBlock = async () => {
     setBusy(true);
     setStatus('');
     setError('');
 
     try {
-      await blockAccount(accountNameInput);
+      const suggestionFromInput =
+        (selectedSuggestion && matchesSuggestionInput(selectedSuggestion, accountNameInput)
+          ? selectedSuggestion
+          : null) ||
+        suggestions.find(entry => matchesSuggestionInput(entry, accountNameInput));
+
+      if (suggestionFromInput) {
+        await blockAccountById(suggestionFromInput.id);
+      } else {
+        await blockAccount(accountNameInput);
+      }
+
       const accounts = await loadBlockedAccounts();
       setBlockedAccounts(accounts);
       setAccountNameInput('');
+      setSuggestions([]);
+      setSelectedSuggestion(null);
       setStatus('Account blocked.');
     } catch (blockError: unknown) {
       const message = blockError instanceof Error ? blockError.message : 'Could not block account.';
@@ -93,7 +158,6 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Blocked"
@@ -110,25 +174,68 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
           <Text style={settingsStyles.inputLabel}>Block Account Name</Text>
           <TextInput
             value={accountNameInput}
-            onChangeText={setAccountNameInput}
+            onChangeText={(nextValue) => {
+              setAccountNameInput(nextValue);
+              setSelectedSuggestion(null);
+            }}
             style={settingsStyles.textInput}
-            autoCapitalize="words"
+            autoCapitalize="none"
             placeholder="Enter account name"
             placeholderTextColor="rgba(255,255,255,0.35)"
           />
         </View>
+
+        {loadingSuggestions ? (
+          <Text style={styles.suggestionStatus}>Looking up accounts...</Text>
+        ) : suggestions.length > 0 ? (
+          <View style={settingsStyles.cardShell}>
+            <View style={settingsStyles.cardContent}>
+              {suggestions.map((suggestion, index) => {
+                const active = selectedSuggestion?.id === suggestion.id;
+
+                return (
+                  <View key={suggestion.id}>
+                    <Pressable
+                      onPress={() => {
+                        setSelectedSuggestion(suggestion);
+                        setAccountNameInput(suggestion.displayName);
+                      }}
+                      style={[settingsStyles.optionRow, active && styles.suggestionRowActive]}>
+                      <View style={styles.suggestionAvatar}>
+                        <Text style={styles.suggestionAvatarText}>
+                          {(suggestion.displayName || suggestion.username).charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={settingsStyles.optionContent}>
+                        <Text style={settingsStyles.optionTitle}>{suggestion.displayName}</Text>
+                        <Text style={settingsStyles.optionSubtitle}>
+                          @{suggestion.username}
+                          {suggestion.email ? ` - ${suggestion.email}` : ''}
+                        </Text>
+                      </View>
+                      {suggestion.isFriend ? (
+                        <View style={styles.friendPill}>
+                          <Text style={styles.friendPillText}>Friend</Text>
+                        </View>
+                      ) : null}
+                    </Pressable>
+                    {index < suggestions.length - 1 ? <View style={settingsStyles.rowDivider} /> : null}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : accountNameInput.trim().length > 0 ? (
+          <Text style={styles.suggestionStatus}>No matching users found.</Text>
+        ) : (
+          <Text style={styles.suggestionStatus}>Start typing to search friends and other users.</Text>
+        )}
 
         <Pressable onPress={handleBlock} disabled={busy} style={settingsStyles.actionButton}>
           <Text style={settingsStyles.actionButtonText}>{busy ? 'Updating...' : 'Block'}</Text>
         </Pressable>
 
         <View style={settingsStyles.cardShell}>
-          <LinearGradient
-            colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={settingsStyles.cardGradient}
-          />
           <View style={settingsStyles.cardContent}>
             {blockedAccounts.length === 0 ? (
               <View style={styles.emptyState}>
@@ -176,6 +283,44 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     alignItems: 'center',
   },
+  suggestionStatus: {
+    marginTop: -2,
+    marginBottom: 2,
+    color: Colors.text.tertiary,
+    fontSize: Fonts.size.sm,
+  },
+  suggestionRowActive: {
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  suggestionAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.bg.elevated,
+    borderWidth: 1,
+    borderColor: Colors.bg.elevated,
+  },
+  suggestionAvatarText: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.bold,
+  },
+  friendPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#29634B',
+    backgroundColor: 'rgba(41,99,75,0.22)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  friendPillText: {
+    color: '#8EE6BD',
+    fontSize: 11,
+    fontWeight: Fonts.weight.semibold,
+    letterSpacing: 0.2,
+  },
   emptyTitle: {
     color: Colors.text.primary,
     fontSize: Fonts.size.md,
@@ -190,8 +335,8 @@ const styles = StyleSheet.create({
   unblockButton: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,77,106,0.45)',
-    backgroundColor: 'rgba(255,77,106,0.18)',
+    borderColor: '#5A2833',
+    backgroundColor: '#2A171D',
     paddingHorizontal: 12,
     paddingVertical: 8,
   },

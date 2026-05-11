@@ -3,7 +3,6 @@
 // ─────────────────────────────────────────────
 import { create } from 'zustand';
 import { Post } from '../types';
-import { MOCK_POSTS } from '../data/mockData';
 
 interface FeedStore {
   posts:        Post[];
@@ -18,6 +17,7 @@ interface FeedStore {
   setPosts:        (posts: Post[], nextCursor: string | null) => void;
   prependPost:     (post: Post) => void;
   appendPosts:     (posts: Post[], nextCursor: string | null) => void;
+  updatePost:      (postId: string, updater: (post: Post) => Post) => void;
   toggleLike:      (postId: string) => void;
   toggleBookmark:  (postId: string) => void;
   setLoading:      (v: boolean) => void;
@@ -48,6 +48,9 @@ export const useFeedStore = create<FeedStore>((set) => ({
     posts: [...s.posts, ...posts.filter((p) => !s.posts.some((sp) => sp.id === p.id))],
     nextCursor,
     hasMore: !!nextCursor,
+  })),
+  updatePost:     (postId, updater) => set((s) => ({
+    posts: s.posts.map((p) => (p.id === postId ? updater(p) : p)),
   })),
   toggleLike:     (postId) => set((s) => ({
     posts: s.posts.map((p) =>
