@@ -146,42 +146,29 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
   const prefetchingReelsRef = useRef(false);
   const prefetchedReelsRef = useRef(false);
 
-  const prefetchReels = useCallback(async () => {
-    if (prefetchedReelsRef.current || reels.length > 0 || prefetchingReelsRef.current) {
-      return;
-    }
-
-    prefetchingReelsRef.current = true;
-
-    try {
-      const response = await reelsApi.getFeed(1, REELS_PAGE_SIZE);
-      if (response && Array.isArray(response.data)) {
-        const playableReels = response.data.filter(isPlayableReel);
-        if (playableReels.length > 0) {
-          setReels(playableReels);
-          prefetchedReelsRef.current = true;
-        }
+  const handlePress = useCallback(
+    (name: keyof AppTabParamList) => {
+      if (!navigation || !state) {
+        return;
       }
-    } catch {
-      // Keep background prefetch silent; ReelsScreen handles visible errors.
-    } finally {
-      prefetchingReelsRef.current = false;
-    }
-  }, [reels.length, setReels]);
 
-  useEffect(() => {
-    prefetchReels();
-  }, [prefetchReels]);
+      // Find the route being pressed
+      const route = state.routes.find(r => r.name === name);
+      
+      const event = navigation.emit({
+        type: 'tabPress',
+        target: route?.key,
+        canPreventDefault: true,
+      });
 
-  const handlePress = (name: keyof AppTabParamList) => {
-    setActiveTab(name);
-    if (name === 'Reels') {
-      prefetchReels();
-    }
-    if (activeRouteName !== name) {
-      navigation.navigate(name);
-    }
-  };
+      if (activeRouteName !== name && !event.defaultPrevented) {
+        navigation.navigate(name);
+      }
+
+      setActiveTab(name);
+    },
+    [activeRouteName, navigation, setActiveTab, state],
+  );
 
   if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {
     return null;

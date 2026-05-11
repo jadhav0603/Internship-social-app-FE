@@ -17,6 +17,8 @@ interface StoryCircleProps {
   onPress: (story: Story) => void;
 }
 
+const DEFAULT_AVATAR = 'https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png';
+
 export const StoryCircle: React.FC<StoryCircleProps> = ({ story, onPress }) => {
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -35,6 +37,7 @@ export const StoryCircle: React.FC<StoryCircleProps> = ({ story, onPress }) => {
   }, [scale]);
 
   const isOwn = story.isOwn;
+  const avatarUri = story.user.avatarUrl || DEFAULT_AVATAR;
 
   return (
     <Animated.View style={[styles.wrapper, { transform: [{ scale }] }]}>
@@ -48,7 +51,7 @@ export const StoryCircle: React.FC<StoryCircleProps> = ({ story, onPress }) => {
         {/* ── Avatar Image directly ── */}
         <View>
           <View style={[styles.avatarContainer, isOwn && styles.avatarContainerOwn]}>
-            <Image source={{ uri: story.user.avatarUrl }} style={styles.avatar} />
+            <Image source={{ uri: avatarUri }} style={styles.avatar} />
           </View>
           
           {isOwn && (

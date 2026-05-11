@@ -13,6 +13,12 @@ const toErrorMessage = (error: unknown): string => {
   return String(error);
 };
 
+const warnFeedFailure = (message: string, error: unknown) => {
+  if (__DEV__) {
+    console.warn(message, toErrorMessage(error));
+  }
+};
+
 export function useFeed() {
   const {
     posts, isLoading, isRefreshing, hasMore, nextCursor,
@@ -28,7 +34,7 @@ export function useFeed() {
       const data = await feedApi.getPosts(null);
       setPosts(data.posts, data.nextCursor);
     } catch (error) {
-      console.error('Failed to load feed:', toErrorMessage(error));
+      warnFeedFailure('Failed to load feed:', error);
       setHasMore(false);
     } finally {
       setLoading(false);
@@ -42,7 +48,7 @@ export function useFeed() {
       const data = await feedApi.getPosts(null);
       setPosts(data.posts, data.nextCursor);
     } catch (error) {
-      console.error('Failed to refresh feed:', toErrorMessage(error));
+      warnFeedFailure('Failed to refresh feed:', error);
     } finally {
       setRefreshing(false);
     }
@@ -60,7 +66,7 @@ export function useFeed() {
         appendPosts(data.posts, data.nextCursor);
       }
     } catch (error) {
-      console.error('Failed to load more posts:', toErrorMessage(error));
+      warnFeedFailure('Failed to load more posts:', error);
       setHasMore(false);
     } finally {
       setLoading(false);
@@ -100,7 +106,7 @@ export function useFeed() {
         isLiked: currentPost.isLiked,
         likesCount: currentPost.likesCount,
       }));
-      console.error('Failed to toggle post like:', error);
+      warnFeedFailure('Failed to toggle post like:', error);
     }
   }, [posts, updatePost]);
 
@@ -124,7 +130,7 @@ export function useFeed() {
     } catch (error) {
       // Revert optimistic update on failure
       toggleBookmark(id);
-      console.error('Failed to toggle bookmark:', error);
+      warnFeedFailure('Failed to toggle bookmark:', error);
     }
   }, [posts, toggleBookmark]);
 

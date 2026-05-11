@@ -7,10 +7,20 @@ jest.mock('../src/components/feed/FeedHeader', () => {
   const {Pressable, View} = require('react-native');
 
   return {
-    FeedHeader: ({onHeartPress}: {onHeartPress?: () => void}) =>
+    FeedHeader: ({
+      onHeartPress,
+      onSendPress,
+    }: {
+      onHeartPress?: () => void;
+      onSendPress?: () => void;
+    }) =>
       ReactModule.createElement(
         View,
         null,
+        ReactModule.createElement(Pressable, {
+          accessibilityLabel: 'Open messenger',
+          onPress: onSendPress,
+        }),
         ReactModule.createElement(Pressable, {
           accessibilityLabel: 'Show sign out',
           onPress: onHeartPress,
@@ -83,10 +93,26 @@ jest.mock('../src/store/feedStore', () => ({
       activePostUrl: null,
       setActivePostUrl: jest.fn(),
       setActiveTab: jest.fn(),
+      updatePost: jest.fn(),
     };
 
     return selector ? selector(state) : state;
   },
+}));
+
+jest.mock('../src/store/chatStore', () => ({
+  useChatStore: () => ({
+    hydrateUnread: jest.fn(),
+    upsertConversationUnread: jest.fn(),
+    resetUnread: jest.fn(),
+  }),
+}));
+
+jest.mock('../src/services/chatmessaging/chatSocketManager', () => ({
+  ensureChatSocketConnected: jest.fn(() => Promise.resolve(null)),
+  subscribeToChatSocketEvent: jest.fn(() => jest.fn()),
+  subscribeToChatSocketLifecycle: jest.fn(() => jest.fn()),
+  syncUnreadConversations: jest.fn(() => Promise.resolve({items: []})),
 }));
 
 import {HomeScreen} from '../src/screens/home/HomeScreen';

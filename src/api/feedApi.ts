@@ -1,8 +1,7 @@
 import auth from '@react-native-firebase/auth';
-import {NativeModules} from 'react-native';
 import {Post} from '../types';
 import {MOCK_STORIES} from '../data/mockData';
-import {API_BASE_URL} from '../config/api';
+import {getApiBaseUrlCandidates} from '../config/api';
 import {POSTS_PER_PAGE} from '../global/constants';
 
 type BackendResponse<TData> = {
@@ -17,56 +16,10 @@ let cachedWorkingFeedApiBaseUrl: string | null = null;
 
 const toUniqueList = (values: string[]): string[] => Array.from(new Set(values.filter(Boolean)));
 
-const parseHostFromUrl = (url: string): string | null => {
-  const match = url.match(/^[a-zA-Z]+:\/\/([^/:?#]+)/);
-  if (!match?.[1]) {
-    return null;
-  }
-
-  return match[1];
-};
-
-const getMetroHostApiBaseUrl = (): string => {
-  const sourceCodeModule = (NativeModules as {
-    SourceCode?: {
-      scriptURL?: string;
-      getConstants?: () => {scriptURL?: string};
-    };
-  }).SourceCode;
-
-  if (!sourceCodeModule) {
-    return '';
-  }
-
-  const scriptUrl =
-    sourceCodeModule.scriptURL ||
-    (typeof sourceCodeModule.getConstants === 'function'
-      ? sourceCodeModule.getConstants()?.scriptURL
-      : '');
-
-  if (!scriptUrl) {
-    return '';
-  }
-
-  const host = parseHostFromUrl(scriptUrl);
-  if (!host || host === 'localhost' || host === '127.0.0.1') {
-    return '';
-  }
-
-  return `http://${host}:5000/api`;
-};
-
 const buildApiBaseUrlCandidates = (): string[] => {
-  const configured = API_BASE_URL.replace(/\/+$/, '');
-  const metroHost = getMetroHostApiBaseUrl();
-
   return toUniqueList([
     cachedWorkingFeedApiBaseUrl || '',
-    metroHost,
-    configured,
-    'http://10.0.2.2:5000/api',
-    'http://127.0.0.1:5000/api',
-    'http://localhost:5000/api',
+    ...getApiBaseUrlCandidates(),
   ]);
 };
 
@@ -112,13 +65,8 @@ const callFeedApi = async <TData>(
           payload.message || `Feed request failed (${response.status}).`,
         ) as RetryableError;
 
-        if ([400, 401, 403].includes(response.status)) {
-          requestError.nonRetryable = true;
-          throw requestError;
-        }
-
-        lastNetworkError = requestError;
-        continue;
+        requestError.nonRetryable = true;
+        throw requestError;
       }
 
       cachedWorkingFeedApiBaseUrl = baseUrl;
