@@ -2,13 +2,13 @@
 //  FeedHeader — "Community" title + icon buttons
 // ─────────────────────────────────────────────
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import { Colors }  from '../../theme/colors';
-import { Fonts }   from '../../theme/fonts';
-import { Glass }   from '../../theme/glass';
-import { HEADER }  from '../../global/constants';
-import { useChatStore } from '../../store/chatStore';
+import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
+import Svg, {Path} from 'react-native-svg';
+import {Colors} from '../../theme/colors';
+import {Fonts} from '../../theme/fonts';
+import {Glass} from '../../theme/glass';
+import {HEADER} from '../../global/constants';
+import {useChatStore} from '../../store/chatStore';
 
 const HeartOutlineIcon = () => (
   <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
@@ -44,6 +44,7 @@ const SendIcon = () => (
 type FeedHeaderProps = {
   onSendPress?: () => void;
   onHeartPress?: () => void;
+  heartUnreadCount?: number;
 };
 
 const NotificationBadge = ({count}: {count: number}) => {
@@ -55,15 +56,17 @@ const NotificationBadge = ({count}: {count: number}) => {
   );
 };
 
-export const FeedHeader: React.FC<FeedHeaderProps> = ({onSendPress, onHeartPress}) => {
-  const { totalUnread } = useChatStore();
+export const FeedHeader: React.FC<FeedHeaderProps> = ({
+  onSendPress,
+  onHeartPress,
+  heartUnreadCount = 0,
+}) => {
+  const {totalUnread} = useChatStore();
 
   return (
     <View style={styles.container}>
-      {/* Community title */}
       <Text style={styles.title}>Community</Text>
 
-      {/* Icon buttons */}
       <View style={styles.actions}>
         <TouchableOpacity
           style={styles.iconBtn}
@@ -73,6 +76,7 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({onSendPress, onHeartPress
           hitSlop={6}
           onPress={onHeartPress}>
           <HeartOutlineIcon />
+          <NotificationBadge count={heartUnreadCount} />
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.iconBtn}
@@ -91,10 +95,10 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({onSendPress, onHeartPress
 
 const styles = StyleSheet.create({
   container: {
-    height:            HEADER.height,
-    flexDirection:     'row',
-    alignItems:        'center',
-    justifyContent:    'space-between',
+    height: HEADER.height,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 18,
     borderBottomWidth: 0.5,
     borderBottomColor: 'rgba(255,255,255,0.08)',
@@ -102,15 +106,15 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color:         Colors.text.primary,
-    fontSize:      Fonts.size.xxl,
-    fontWeight:    Fonts.weight.bold,
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xxl,
+    fontWeight: Fonts.weight.bold,
     letterSpacing: -0.5,
   },
 
   actions: {
     flexDirection: 'row',
-    gap:           10,
+    gap: 10,
   },
 
   iconBtn: {
