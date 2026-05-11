@@ -143,17 +143,26 @@ export const BottomNavBar: React.FC<Partial<BottomTabBarProps>> = props => {
 
   const handlePress = useCallback(
     (name: keyof AppTabParamList) => {
-      if (!navigation) {
+      if (!navigation || !state) {
         return;
       }
 
-      setActiveTab(name);
+      // Find the route being pressed
+      const route = state.routes.find(r => r.name === name);
+      
+      const event = navigation.emit({
+        type: 'tabPress',
+        target: route?.key,
+        canPreventDefault: true,
+      });
 
-      if (activeRouteName !== name) {
+      if (activeRouteName !== name && !event.defaultPrevented) {
         navigation.navigate(name);
       }
+
+      setActiveTab(name);
     },
-    [activeRouteName, navigation, setActiveTab],
+    [activeRouteName, navigation, setActiveTab, state],
   );
 
   if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {

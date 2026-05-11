@@ -15,7 +15,11 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Post } from '../../types';
@@ -44,21 +48,15 @@ import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
 import { Colors } from '../../theme/colors';
 import { useChatStore } from '../../store/chatStore';
 
-// ── List header: Header + Stories ───────────────
+// ── List header: Stories ───────────────────────
 type ListHeaderComponentProps = {
-  onMessengerPress: () => void;
-  onHeartPress: () => void;
   topInset: number;
+  headerHeight: number;
 };
 
 const ListHeaderComponent = React.memo(
-  ({
-    onMessengerPress,
-    onHeartPress,
-    topInset,
-  }: ListHeaderComponentProps) => (
-    <View style={[styles.listHeader, {paddingTop: topInset}]}>
-      <FeedHeader onSendPress={onMessengerPress} onHeartPress={onHeartPress} />
+  ({ topInset, headerHeight }: ListHeaderComponentProps) => (
+    <View style={[styles.listHeader, { paddingTop: topInset + headerHeight }]}>
       <UserDiscoverRow />
       <View style={styles.separator} />
     </View>
@@ -73,11 +71,17 @@ const ListFooterComponent = React.memo(({ loading }: { loading: boolean }) =>
   ) : null,
 );
 
+const HEADER_HEIGHT = 56;
+
 export const HomeScreen: React.FC = () => {
+  const listRef = useRef<Animated.FlatList<Post>>(null);
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
+  const lastScrollY = useSharedValue(0);
+  const isHeaderVisible = useSharedValue(1);
+
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
   const { hydrateUnread, upsertConversationUnread, resetUnread } =
@@ -99,6 +103,25 @@ export const HomeScreen: React.FC = () => {
     loadFeed();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ── Handle Home Tab Re-tap: Scroll to Top & Refresh ──
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('tabPress' as any, () => {
+      const isFocused = navigation.isFocused();
+      
+      // If we're already on the Home screen, scroll to top and refresh
+      if (isFocused) {
+        listRef.current?.scrollToOffset({ offset: 0, animated: true });
+        
+        // Slight delay to allow scroll to start before refresh indicator appears
+        setTimeout(() => {
+          refreshFeed();
+        }, 150);
+      }
+    });
+
+    return unsubscribe;
+  }, [navigation, refreshFeed]);
 
   useEffect(() => {
     let active = true;
@@ -165,11 +188,37 @@ export const HomeScreen: React.FC = () => {
       unsubscribeLifecycle();
     };
   }, [hydrateUnread, resetUnread, upsertConversationUnread]);
+
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
-      scrollY.value = event.contentOffset.y;
+      const currentY = event.contentOffset.y;
+      const diff = currentY - lastScrollY.value;
+
+      scrollY.value = currentY;
+
+      // Instant Hide if scrolling down
+      if (diff > 5 && currentY > HEADER_HEIGHT) {
+        isHeaderVisible.value = 0;
+      } 
+      // Instant Show if scrolling up
+      else if (diff < -5) {
+        isHeaderVisible.value = 1;
+      }
+
+      lastScrollY.value = currentY;
+    },
+    onEndDrag: () => {
+      isHeaderVisible.value = 1;
+    },
+    onMomentumEnd: () => {
+      isHeaderVisible.value = 1;
     },
   });
+
+  const headerAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: isHeaderVisible.value === 1 ? 0 : -HEADER_HEIGHT - insets.top }],
+    opacity: isHeaderVisible.value,
+  }));
 
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
@@ -177,10 +226,7 @@ export const HomeScreen: React.FC = () => {
         return;
       }
 
-      // Pick the first item that is highly visible (>= 80% based on viewabilityConfig)
       const focusedItem = viewableItems.find(item => item.isViewable);
-
-      // Fallback to the first viewable item if none meet the high threshold
       const nextVisible = (focusedItem || viewableItems[0])?.item as
         | Post
         | undefined;
@@ -204,7 +250,7 @@ export const HomeScreen: React.FC = () => {
         onLikesPress={post => setLikesPost(post)}
       />
     ),
-    [handleBookmark, handleLike],
+    [handleBookmark, handleLike, scrollY],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
@@ -237,12 +283,11 @@ export const HomeScreen: React.FC = () => {
   const listHeader = useMemo(
     () => (
       <ListHeaderComponent
-        onMessengerPress={handleMessengerPress}
-        onHeartPress={handleHeartPress}
         topInset={insets.top}
+        headerHeight={HEADER_HEIGHT}
       />
     ),
-    [handleHeartPress, handleMessengerPress, insets.top],
+    [insets.top],
   );
   const listFooter = useMemo(
     () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
@@ -251,20 +296,23 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* <DynamicBackground /> */}
       <StatusBar
         translucent
         backgroundColor="transparent"
         barStyle="light-content"
       />
 
+      <Animated.View style={[styles.headerContainer, { paddingTop: insets.top }, headerAnimatedStyle]}>
+        <FeedHeader onSendPress={handleMessengerPress} onHeartPress={handleHeartPress} />
+      </Animated.View>
+
       {isLoading && posts.length === 0 ? (
-        <View style={[styles.skeletonWrapper, {paddingTop: insets.top}]}>
-          <FeedHeader onSendPress={handleMessengerPress} onHeartPress={handleHeartPress} />
+        <View style={[styles.skeletonWrapper, {paddingTop: insets.top + HEADER_HEIGHT}]}>
           <FeedSkeleton />
         </View>
       ) : (
         <Animated.FlatList
+          ref={listRef}
           data={posts}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
@@ -319,6 +367,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0D0D0F',
   },
+  headerContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+    backgroundColor: 'rgba(13,13,15,0.85)',
+  },
   skeletonWrapper: {
     flex: 1,
   },
@@ -340,3 +396,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+
