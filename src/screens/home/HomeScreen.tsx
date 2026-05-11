@@ -1,19 +1,24 @@
 // ─────────────────────────────────────────────
 //  HomeScreen — Main feed screen
 // ─────────────────────────────────────────────
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   ListRenderItem,
+  Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
+  ViewToken,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Post } from '../../types';
@@ -75,6 +80,7 @@ export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
+  const scrollY = useSharedValue(0);
   const { hydrateUnread, upsertConversationUnread, resetUnread } = useChatStore();
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
@@ -160,6 +166,12 @@ export const HomeScreen: React.FC = () => {
     };
   }, [hydrateUnread, resetUnread, upsertConversationUnread]);
 
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: event => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
   const onViewableItemsChanged = useRef(
     ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       if (!viewableItems.length) {
@@ -180,6 +192,25 @@ export const HomeScreen: React.FC = () => {
     minimumViewTime: 150,
   }).current;
 
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (targetFirebaseUid && currentFirebaseUid && targetFirebaseUid === currentFirebaseUid) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user.displayName || post.user.username,
+      });
+    },
+    [navigation],
+  );
+
   const renderItem: ListRenderItem<Post> = useCallback(
     ({ item }) => (
         <PostCard
@@ -189,9 +220,10 @@ export const HomeScreen: React.FC = () => {
           onBookmark={handleBookmark}
           onCommentPress={post => setCommentsPost(post)}
           onLikesPress={post => setLikesPost(post)}
+          onPressProfile={handleOpenProfileFromPost}
         />
     ),
-    [handleBookmark, handleLike],
+    [handleBookmark, handleLike, handleOpenProfileFromPost, scrollY],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
@@ -252,6 +284,8 @@ export const HomeScreen: React.FC = () => {
           refreshControl={refreshControl}
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[styles.listContent, { paddingBottom: bottomPad }]}

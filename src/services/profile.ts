@@ -8,6 +8,8 @@ type UploadProfilePhotoResponse = {
   mediaUrl?: string;
 };
 
+type UploadType = 'profile_picture' | 'profile_cover';
+
 const readJsonResponse = async <T>(
   response: Response,
   fallbackMessage: string,
@@ -27,13 +29,14 @@ const readJsonResponse = async <T>(
   }
 };
 
-const uploadProfilePhotoApi = async (
+const uploadProfileAssetApi = async (
   token: string,
   file: {uri: string; type: string; name: string},
+  uploadType: UploadType,
 ): Promise<string> => {
   const formData = new FormData();
   formData.append('file', file as any);
-  formData.append('uploadType', 'profile_picture');
+  formData.append('uploadType', uploadType);
 
   const response = await fetch(`${API_BASE_URL}/upload`, {
     method: 'POST',
@@ -63,10 +66,19 @@ const uploadProfilePhotoApi = async (
 
 export const updateMyProfile = (
   token: string,
-  body: {displayName?: string; bio?: string; photoURL?: string; profileImage?: string},
+  body: {
+    displayName?: string;
+    bio?: string;
+    photoURL?: string;
+    profileImage?: string;
+    coverImg?: string;
+  },
 ) => profileApi.updateMyProfile(token, body);
 
 export const getMyProfile = (token: string) => profileApi.getMyProfile(token);
+
+export const getUserProfile = (token: string, identifier: string) =>
+  profileApi.getUserProfile(token, identifier);
 
 export const getCachedProfile = () => cachedProfile;
 
@@ -77,4 +89,9 @@ export const setCachedProfile = (profile: BackendUser | null) => {
 export const uploadProfilePhoto = (
   token: string,
   file: {uri: string; type: string; name: string},
-) => uploadProfilePhotoApi(token, file);
+) => uploadProfileAssetApi(token, file, 'profile_picture');
+
+export const uploadCoverPhoto = (
+  token: string,
+  file: {uri: string; type: string; name: string},
+) => uploadProfileAssetApi(token, file, 'profile_cover');

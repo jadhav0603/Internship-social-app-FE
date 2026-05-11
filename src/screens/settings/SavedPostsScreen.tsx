@@ -5,6 +5,7 @@ import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {PostCard} from '../../components/feed/PostCard';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
+import {socialApi} from '../../api/socialApi';
 import {useFeedStore} from '../../store/feedStore';
 import {settingsStyles} from '../../styles/settingsStyles';
 import {Post} from '../../types';

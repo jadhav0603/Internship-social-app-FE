@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useRoute} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {Alert} from 'react-native';
 import {RootStackParamList} from '../../navigation/RootNavigator';
@@ -232,6 +232,8 @@ const buildOptimisticConversation = (
 const ChatMessagingScreen = () => {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute();
+  const messengerParams = (route.params ?? undefined) as RootStackParamList['Messenger'];
   const {hydrateUnread, upsertConversationUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
@@ -249,6 +251,7 @@ const ChatMessagingScreen = () => {
   const lastReadAtRef = useRef<string | null>(null);
   const optimisticMessageIdByClientIdRef = useRef<Record<string, string>>({});
   const lastReconnectSyncAtRef = useRef<string | null>(null);
+  const initialOpenHandledRef = useRef(false);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -615,6 +618,32 @@ const ChatMessagingScreen = () => {
     setSelectedConversation(null);
   }, []);
 
+  const handleOpenParticipantProfile = useCallback(() => {
+    if (!selectedConversation?.otherParticipant) {
+      return;
+    }
+
+    const participant = selectedConversation.otherParticipant;
+    navigation.navigate('UserProfile', {
+      userId: participant.id,
+      firebaseUid: participant.firebaseUid,
+      displayName: participant.displayName || participant.email,
+    });
+  }, [navigation, selectedConversation]);
+
+  useEffect(() => {
+    if (initialOpenHandledRef.current) {
+      return;
+    }
+
+    if (!messengerParams?.participantUserId || directoryLoading || !currentUserId) {
+      return;
+    }
+
+    initialOpenHandledRef.current = true;
+    openConversation({participantUserId: messengerParams.participantUserId}).catch(() => {});
+  }, [currentUserId, directoryLoading, messengerParams?.participantUserId, openConversation]);
+
   const handleTypingChange = useCallback((isTyping: boolean) => {
     if (!selectedConversationRef.current) {
       return;
@@ -777,6 +806,7 @@ const ChatMessagingScreen = () => {
         sending={sending}
         typingUserName={typingUserName}
         onBack={handleBackFromConversation}
+        onPressProfile={handleOpenParticipantProfile}
         onTypingChange={handleTypingChange}
         onSendMessage={handleSendMessage}
       />
@@ -787,6 +817,7 @@ const ChatMessagingScreen = () => {
     currentUserId,
     directoryLoading,
     handleBackFromConversation,
+    handleOpenParticipantProfile,
     handleSendMessage,
     handleTypingChange,
     messages,

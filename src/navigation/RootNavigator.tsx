@@ -17,13 +17,34 @@ import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
+import {SettingsNavigator} from './SettingsNavigator';
 
 export type RootStackParamList = {
   MainTabs: undefined;
   Profile: undefined;
-  Posts: {initialPostId?: string; filter?: 'all' | 'videos'} | undefined;
+  UserProfile:
+    | {
+        userId?: string;
+        firebaseUid?: string;
+        displayName?: string;
+      }
+    | undefined;
+  Posts:
+    | {
+        initialPostId?: string;
+        filter?: 'all' | 'images' | 'videos';
+        userId?: string;
+        firebaseUid?: string;
+        displayName?: string;
+      }
+    | undefined;
   Settings: undefined;
-  Messenger: undefined;
+  Messenger:
+    | {
+        participantUserId?: string;
+        participantDisplayName?: string;
+      }
+    | undefined;
   CreatePost: undefined;
   EditProfile: undefined;
   RecentSearches:
@@ -45,6 +66,26 @@ type RootNavigatorProps = {
   onSignOut: () => Promise<void>;
 };
 
+const SignOutContext = React.createContext<RootNavigatorProps['onSignOut'] | null>(
+  null,
+);
+
+const useSignOutAction = () => {
+  const onSignOut = React.useContext(SignOutContext);
+
+  if (!onSignOut) {
+    throw new Error('SignOutContext is not available.');
+  }
+
+  return onSignOut;
+};
+
+const ProfileRouteScreen: React.FC = () => {
+  const onSignOut = useSignOutAction();
+
+  return <ProfileScreen onSignOut={onSignOut} />;
+};
+
 const renderBottomNavBar = (props: BottomTabBarProps) => (
   <BottomNavBar {...props} />
 );
@@ -64,62 +105,65 @@ const MainTabs: React.FC = () => (
     <Tab.Screen name="Search" component={SearchScreen} />
 
     <Tab.Screen name="Reels" component={ReelsScreen} />
-    <Tab.Screen name="Profile" component={ProfileScreen} />
+    <Tab.Screen name="Profile" component={ProfileRouteScreen} />
   </Tab.Navigator>
 );
 
 export const RootNavigator: React.FC<RootNavigatorProps> = ({
   onSignOut,
 }) => (
-  <NavigationContainer>
-    <Stack.Navigator
-      initialRouteName="MainTabs"
-      screenOptions={{
-        headerShown: false,
-        animation: 'default',
-        contentStyle: {backgroundColor: Colors.bg.primary},
-      }}>
-      <Stack.Screen name="MainTabs" component={MainTabs} />
+  <SignOutContext.Provider value={onSignOut}>
+    <NavigationContainer>
+      <Stack.Navigator
+        initialRouteName="MainTabs"
+        screenOptions={{
+          headerShown: false,
+          animation: 'default',
+          contentStyle: {backgroundColor: Colors.bg.primary},
+        }}>
+        <Stack.Screen name="MainTabs" component={MainTabs} />
 
-      <Stack.Screen name="Profile" component={ProfileScreen} />
+        <Stack.Screen name="Profile" component={ProfileRouteScreen} />
+        <Stack.Screen name="UserProfile" component={ProfileRouteScreen} />
 
-      <Stack.Screen
-        name="EditProfile"
-        component={EditProfileScreen}
-      />
+        <Stack.Screen
+          name="EditProfile"
+          component={EditProfileScreen}
+        />
 
-      <Stack.Screen
-        name="Posts"
-        component={PostsScreen}
-      />
+        <Stack.Screen
+          name="Posts"
+          component={PostsScreen}
+        />
 
-      <Stack.Screen
-        name="Settings"
-        options={{animation: 'slide_from_right'}}>
-        {() => <SettingsNavigator onSignOut={onSignOut} />}
-      </Stack.Screen>
+        <Stack.Screen
+          name="Settings"
+          options={{animation: 'slide_from_right'}}>
+          {() => <SettingsNavigator onSignOut={onSignOut} />}
+        </Stack.Screen>
 
-      <Stack.Screen
-        name="RecentSearches"
-        component={RecentSearchesScreen}
-        options={{animation: 'slide_from_right'}}
-      />
+        <Stack.Screen
+          name="RecentSearches"
+          component={RecentSearchesScreen}
+          options={{animation: 'slide_from_right'}}
+        />
 
-      <Stack.Screen
-        name="Messenger"
-        component={ChatMessagingScreen}
-        options={{animation: 'slide_from_right'}}
-      />
+        <Stack.Screen
+          name="Messenger"
+          component={ChatMessagingScreen}
+          options={{animation: 'slide_from_right'}}
+        />
 
-      <Stack.Screen
-        name="CreatePost"
-        component={CreatePostScreen}
-        options={{
-          presentation: 'transparentModal',
-          animation: 'fade_from_bottom',
-          contentStyle: {backgroundColor: 'transparent'},
-        }}
-      />
-    </Stack.Navigator>
-  </NavigationContainer>
+        <Stack.Screen
+          name="CreatePost"
+          component={CreatePostScreen}
+          options={{
+            presentation: 'transparentModal',
+            animation: 'fade_from_bottom',
+            contentStyle: {backgroundColor: 'transparent'},
+          }}
+        />
+      </Stack.Navigator>
+    </NavigationContainer>
+  </SignOutContext.Provider>
 );

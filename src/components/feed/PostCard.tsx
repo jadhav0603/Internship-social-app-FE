@@ -2,7 +2,7 @@ import React, {memo, useCallback} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Extrapolation,
-  SharedValue,
+  type SharedValue,
   interpolate,
   useAnimatedStyle,
 } from 'react-native-reanimated';
@@ -10,7 +10,7 @@ import {SCREEN_HEIGHT} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
-import {Post} from '../../types';
+import {type Post} from '../../types';
 import {
   formatCompactCount,
   formatRelativeTime,
@@ -34,11 +34,12 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
   onCommentPress?: (post: Post) => void;
   onLikesPress?: (post: Post) => void;
+  onPressProfile?: (post: Post) => void;
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress}) => {
-    const activePostUrl = useFeedStore((state) => state.activePostUrl);
+  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
+    const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
       resolvedMediaType === 'video'
@@ -62,6 +63,9 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const handleLikesPress = useCallback(() => {
       onLikesPress?.(post);
     }, [onLikesPress, post]);
+    const handlePressProfile = useCallback(() => {
+      onPressProfile?.(post);
+    }, [onPressProfile, post]);
     const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const animStyle = useAnimatedStyle(() => {
@@ -76,13 +80,19 @@ export const PostCard: React.FC<PostCardProps> = memo(
         Extrapolation.CLAMP,
       );
 
-  const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
-  const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
+      return {
+        transform: [{scale}],
+      };
+    }, [scrollY]);
 
     return (
       <Animated.View style={[styles.wrapper, animStyle]}>
         <GlassCard style={styles.card}>
-          <PostHeader post={post} onMenuPress={() => {}} />
+          <PostHeader
+            post={post}
+            onMenuPress={() => {}}
+            onPressProfile={onPressProfile ? handlePressProfile : undefined}
+          />
           {hasMedia ? (
             <PostImage
               uri={mediaUri}
@@ -126,7 +136,11 @@ export const PostCard: React.FC<PostCardProps> = memo(
             </View>
             {!isTextOnlyPost ? (
               <Text style={styles.caption} numberOfLines={3}>
-                <Text style={styles.captionUser}>{post.user.username} </Text>
+                <Text
+                  style={styles.captionUser}
+                  onPress={onPressProfile ? handlePressProfile : undefined}>
+                  {post.user.username}{' '}
+                </Text>
                 {post.caption}
               </Text>
             ) : null}
@@ -137,34 +151,12 @@ export const PostCard: React.FC<PostCardProps> = memo(
             ) : null}
             <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
           </View>
-        ) : null}
-        <PostActions
-          isLiked={post.isLiked}
-          isBookmarked={post.isBookmarked}
-          likesCount={post.likesCount}
-          commentsCount={post.commentsCount}
-          onLike={handleLike}
-          onComment={() => {}}
-          onShare={() => {}}
-          onBookmark={handleBookmark}
-        />
-        <View style={styles.captionArea}>
-          <Text style={styles.likes}>{formatLikesCount(post.likesCount)} likes</Text>
-          {!isTextOnlyPost ? (
-            <Text style={styles.caption} numberOfLines={3}>
-              <Text style={styles.captionUser}>{post.user.username} </Text>
-              {post.caption}
-            </Text>
-          ) : null}
-          {post.commentsCount > 0 ? (
-            <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
-          ) : null}
-          <Text style={styles.timestamp}>{post.createdAt}</Text>
-        </View>
-      </GlassCard>
-    </View>
-  );
-}, areEqual);
+        </GlassCard>
+      </Animated.View>
+    );
+  },
+  areEqual,
+);
 
 function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
   return (

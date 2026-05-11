@@ -13,7 +13,7 @@ import {
   View,
   ViewToken,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {postsApi} from '../../api/postsApi';
@@ -72,7 +72,10 @@ export const PostsScreen: React.FC = () => {
 
       try {
         const token = await user.getIdToken();
-        const data = await postsApi.getMyPosts(token);
+        const identifier = params?.firebaseUid || params?.userId;
+        const data = identifier
+          ? await postsApi.getUserPosts(token, identifier)
+          : await postsApi.getMyPosts(token);
         setPosts(data);
         setMessage(null);
       } catch (error) {
@@ -82,7 +85,7 @@ export const PostsScreen: React.FC = () => {
         setRefreshing(false);
       }
     },
-    [user],
+    [params?.firebaseUid, params?.userId, user],
   );
 
   useFocusEffect(
@@ -92,8 +95,12 @@ export const PostsScreen: React.FC = () => {
   );
 
   const filteredPosts = useMemo(() => {
+    if (params?.filter === 'images') {
+      return posts.filter(post => post.postType === 'image' || post.mediaType === 'image');
+    }
+
     if (params?.filter === 'videos') {
-      return posts.filter(post => post.mediaType === 'video');
+      return posts.filter(post => post.postType === 'video' || post.mediaType === 'video');
     }
 
     return posts;
@@ -195,6 +202,31 @@ export const PostsScreen: React.FC = () => {
     minimumViewTime: 120,
   }).current;
 
+  const scrollHandler = useAnimatedScrollHandler({
+    onScroll: event => {
+      scrollY.value = event.contentOffset.y;
+    },
+  });
+
+  const handleOpenProfile = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (targetFirebaseUid && currentFirebaseUid && targetFirebaseUid === currentFirebaseUid) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user.displayName || post.user.username,
+      });
+    },
+    [navigation],
+  );
+
   if (loading && orderedPosts.length === 0) {
     return (
       <View style={styles.root}>
@@ -238,12 +270,16 @@ export const PostsScreen: React.FC = () => {
           renderItem={({item}) => (
             <PostCard
               post={item}
+              scrollY={scrollY}
               onLike={handleLike}
               onBookmark={handleBookmark}
               onCommentPress={post => setCommentsPost(post)}
               onLikesPress={post => setLikesPost(post)}
+              onPressProfile={handleOpenProfile}
             />
           )}
+          onScroll={scrollHandler}
+          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
           refreshControl={
@@ -262,11 +298,17 @@ export const PostsScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
               <Text style={styles.emptyTitle}>
-                {params?.filter === 'videos' ? 'No videos yet' : 'No posts yet'}
+                {params?.filter === 'videos'
+                  ? 'No videos yet'
+                  : params?.filter === 'images'
+                    ? 'No images yet'
+                    : 'No posts yet'}
               </Text>
               <Text style={styles.emptyText}>
                 {params?.filter === 'videos'
                   ? 'Your video posts will appear here.'
+                  : params?.filter === 'images'
+                    ? 'Your image posts will appear here.'
                   : 'Your posts will appear here after you create them.'}
               </Text>
             </View>
