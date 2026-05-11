@@ -2,20 +2,20 @@ import React, {memo, useCallback} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Extrapolation,
-  SharedValue,
+  type SharedValue,
   interpolate,
   useAnimatedStyle,
 } from 'react-native-reanimated';
 import {SCREEN_HEIGHT} from '../../global/constants';
+import {useFeedStore} from '../../store/feedStore';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
-import {Post} from '../../types';
+import {type Post} from '../../types';
 import {
   formatCompactCount,
   formatRelativeTime,
 } from '../../utils/socialFormatters';
-import {useFeedStore} from '../../store/feedStore';
 import {GlassCard} from '../common/GlassCard';
 import {PostActions} from './PostActions';
 import {PostHeader} from './PostHeader';
@@ -38,7 +38,7 @@ interface PostCardProps {
 
 export const PostCard: React.FC<PostCardProps> = memo(
   ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress}) => {
-    const activePostUrl = useFeedStore((state) => state.activePostUrl);
+    const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
       resolvedMediaType === 'video'
@@ -48,23 +48,31 @@ export const PostCard: React.FC<PostCardProps> = memo(
       post.media?.thumbnailUrl || post.thumbnailUrl || post.imageUrl || resolvedMediaUrl;
     const mediaUri = resolvedMediaUrl;
     const hasMedia = mediaUri.trim().length > 0;
-    const isTextOnlyPost = !hasMedia && post.caption.trim().length > 0;
+    const caption = post.caption || '';
+    const isTextOnlyPost = !hasMedia && caption.trim().length > 0;
     const shouldPlayVideo = resolvedMediaType === 'video' && activePostUrl === mediaUri;
     const textPostBackgroundColor =
       post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
     const textPostColor = post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
+    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
-    const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
-    const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
+    const handleLike = useCallback(() => {
+      void onLike(post.id);
+    }, [onLike, post.id]);
+
+    const handleBookmark = useCallback(() => {
+      onBookmark(post.id);
+    }, [onBookmark, post.id]);
+
     const handleCommentPress = useCallback(() => {
       onCommentPress?.(post);
     }, [onCommentPress, post]);
+
     const handleLikesPress = useCallback(() => {
       onLikesPress?.(post);
     }, [onLikesPress, post]);
-    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
-    const animStyle = useAnimatedStyle(() => {
+    const animatedStyle = useAnimatedStyle(() => {
       if (!scrollY) {
         return {};
       }
@@ -80,9 +88,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
       };
     });
     return (
-      <Animated.View style={[styles.wrapper, animStyle]}>
+      <Animated.View style={[styles.wrapper, animatedStyle]}>
         <GlassCard style={styles.card}>
           <PostHeader post={post} onMenuPress={() => {}} />
+
           {hasMedia ? (
             <PostImage
               uri={mediaUri}
@@ -92,11 +101,15 @@ export const PostCard: React.FC<PostCardProps> = memo(
               shouldPlay={shouldPlayVideo}
             />
           ) : null}
+
           {isTextOnlyPost ? (
             <View style={[styles.textPostBody, {backgroundColor: textPostBackgroundColor}]}>
-              <Text style={[styles.textPostContent, {color: textPostColor}]}>{post.caption}</Text>
+              <Text style={[styles.textPostContent, {color: textPostColor}]}>
+                {caption}
+              </Text>
             </View>
           ) : null}
+
           <PostActions
             isLiked={post.isLiked}
             isBookmarked={post.isBookmarked}
@@ -107,6 +120,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
             onShare={() => {}}
             onBookmark={handleBookmark}
           />
+
           <View style={styles.captionArea}>
             <View style={styles.metricsRow}>
               <Pressable
@@ -115,6 +129,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                 style={styles.metricPressable}>
                 <Text style={styles.likes}>{formatCompactCount(post.likesCount)} likes</Text>
               </Pressable>
+
               <Pressable
                 disabled={!onCommentPress}
                 onPress={handleCommentPress}
@@ -124,17 +139,20 @@ export const PostCard: React.FC<PostCardProps> = memo(
                 </Text>
               </Pressable>
             </View>
-            {!isTextOnlyPost ? (
+
+            {!isTextOnlyPost && caption ? (
               <Text style={styles.caption} numberOfLines={3}>
                 <Text style={styles.captionUser}>{post.user.username} </Text>
-                {post.caption}
+                {caption}
               </Text>
             ) : null}
+
             {post.commentsCount > 0 ? (
               <Pressable disabled={!onCommentPress} onPress={handleCommentPress}>
                 <Text style={styles.viewComments}>View all comments</Text>
               </Pressable>
             ) : null}
+
             <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
           </View>
       </GlassCard>

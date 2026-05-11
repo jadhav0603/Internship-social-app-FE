@@ -53,6 +53,7 @@ export interface Post {
   user: User;
   postType: PostType;
   location?: string;
+  hashtags?: string[];
   imageUrl?: string;
   mediaUrl?: string;
   mediaType?: MediaResourceType;
@@ -67,6 +68,7 @@ export interface Post {
   isBookmarked: boolean;
   textStyle?: TextPostStyle;
   createdAt: string;
+  privacy?: 'public' | 'friends' | 'private';
   aspectRatio?: number; // width/height — defaults to 1 (square)
 }
 
