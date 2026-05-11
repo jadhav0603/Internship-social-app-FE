@@ -1,9 +1,9 @@
-import LinearGradient from 'react-native-linear-gradient';
 import {BlurView} from '@react-native-community/blur';
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
-import {profileHeroStyles as styles} from './ProfileHero.style';
+import LinearGradient from 'react-native-linear-gradient';
 import {Colors} from '../../theme';
+import {profileHeroStyles as styles} from './ProfileHero.style';
 
 type ProfileHeroProps = {
   displayName: string;
@@ -24,14 +24,13 @@ type ProfileHeroProps = {
   isPrimaryActionLoading?: boolean;
   onPressPrimaryAction: () => void;
   onPressSecondaryAction: () => void;
-  onPressAvatar: () => void;
+  onPressAvatar?: () => void;
   showTertiaryAction?: boolean;
   canEditProfilePhoto?: boolean;
   canEditCoverImage?: boolean;
-  onPrimaryAction: () => void;
-  onSecondaryAction: () => void;
+  onPrimaryAction?: () => void;
+  onSecondaryAction?: () => void;
   onTertiaryAction?: () => void;
-  onPressAvatar?: () => void;
   onPressHero?: () => void;
 };
 
@@ -54,23 +53,16 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   isPrimaryActionLoading = false,
   onPressPrimaryAction,
   onPressSecondaryAction,
-  showTertiaryAction = true,
+  onPressAvatar,
   canEditProfilePhoto = true,
   canEditCoverImage = true,
-  onPrimaryAction,
-  onSecondaryAction,
-  onTertiaryAction,
-  onPressAvatar,
   onPressHero,
 }) => {
   return (
     <View style={styles.heroSection}>
       <Pressable
-       
         style={styles.avatarShell}
-       
         onPress={onPressAvatar}
-       
         disabled={isUploadingPhoto || !canEditProfilePhoto || !isAvatarInteractive}>
         <LinearGradient
           colors={[Colors.accent.pink, Colors.accent.purple, Colors.accent.orange]}
@@ -87,6 +79,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             )}
           </View>
         </LinearGradient>
+
         {isUploadingPhoto ? (
           <View style={styles.avatarLoading}>
             <ActivityIndicator color={Colors.text.primary} size="small" />
@@ -97,6 +90,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
       <View style={styles.heroCardShell}>
         {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
         <View style={styles.coverTint} />
+
         <LinearGradient
           colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)']}
           start={{x: 0, y: 0}}
@@ -143,39 +137,29 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             </View>
           </View>
 
-        <View style={styles.actionRow}>
-          <Pressable
-            style={[
-              styles.primaryActionSolid,
-              isPrimaryActionDisabled || isPrimaryActionLoading ? styles.primaryActionDisabled : null,
-            ]}
-            disabled={isPrimaryActionDisabled || isPrimaryActionLoading}
-            onPress={onPressPrimaryAction}>
-            {isPrimaryActionLoading ? (
-              <ActivityIndicator color={Colors.bg.primary} size="small" />
-            ) : (
-              <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
-            )}
-          </Pressable>
-          <Pressable style={styles.primaryActionGhost} onPress={onPressSecondaryAction}>
-            <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
-          </Pressable>
-        </View>
-      </LinearGradient>
           <View style={styles.actionRow}>
-            <Pressable style={styles.primaryActionSolid} onPress={onPrimaryAction}>
-              <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+            <Pressable
+              style={[
+                styles.primaryActionSolid,
+                isPrimaryActionDisabled || isPrimaryActionLoading
+                  ? styles.primaryActionDisabled
+                  : null,
+              ]}
+              disabled={isPrimaryActionDisabled || isPrimaryActionLoading}
+              onPress={onPressPrimaryAction}>
+              {isPrimaryActionLoading ? (
+                <ActivityIndicator color={Colors.bg.primary} size="small" />
+              ) : (
+                <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+              )}
             </Pressable>
-            {showTertiaryAction ? (
-              <Pressable style={styles.secondaryAction} onPress={onTertiaryAction}>
-                <AddFriendIcon />
-              </Pressable>
-            ) : null}
-            <Pressable style={styles.primaryActionGhost} onPress={onSecondaryAction}>
+
+            <Pressable style={styles.primaryActionGhost} onPress={onPressSecondaryAction}>
               <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
             </Pressable>
           </View>
         </LinearGradient>
+
         {canEditCoverImage ? (
           <Pressable
             style={styles.coverTapZone}
