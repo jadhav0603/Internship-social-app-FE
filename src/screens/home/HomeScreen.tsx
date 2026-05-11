@@ -239,10 +239,11 @@ export const HomeScreen: React.FC = () => {
     () => (
       <ListHeaderComponent
         onMessengerPress={handleMessengerPress}
+        onHeartPress={handleHeartPress}
         topInset={insets.top}
       />
     ),
-    [handleMessengerPress, insets.top],
+    [handleHeartPress, handleMessengerPress, insets.top],
   );
   const listFooter = useMemo(
     () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
