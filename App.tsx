@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {getAuth, FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {ActivityIndicator, AppState, StatusBar, AppState, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, StatusBar, AppState, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';

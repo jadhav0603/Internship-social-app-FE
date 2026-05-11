@@ -19,8 +19,7 @@ export function useFeed() {
     try {
       const data = await feedApi.getPosts(null);
       setPosts(data.posts, data.nextCursor);
-    } catch (error) {
-      console.error('Failed to load feed:', error);
+    } catch {
       setHasMore(false);
     } finally {
       setLoading(false);
@@ -33,8 +32,7 @@ export function useFeed() {
     try {
       const data = await feedApi.getPosts(null);
       setPosts(data.posts, data.nextCursor);
-    } catch (error) {
-      console.error('Failed to refresh feed:', error);
+    } catch {
     } finally {
       setRefreshing(false);
     }
@@ -51,8 +49,7 @@ export function useFeed() {
       } else {
         appendPosts(data.posts, data.nextCursor);
       }
-    } catch (error) {
-      console.error('Failed to load more posts:', error);
+    } catch {
       setHasMore(false);
     } finally {
       setLoading(false);

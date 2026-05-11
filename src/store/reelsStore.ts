@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+export const REELS_PAGE_SIZE = 8;
+
 export interface Reel {
   id: string;
   mediaUrl: string;
@@ -8,6 +10,17 @@ export interface Reel {
   caption: string;
   likesCount: number;
   commentsCount: number;
+  likeSummary?: {
+    total?: number;
+    likedByCurrentUser?: boolean;
+    likedUserNames?: string[];
+    likedUsers?: Array<{
+      id: string;
+      name?: string;
+      displayName?: string;
+      photoURL?: string;
+    }>;
+  };
   sharesCount: number;
   isLiked: boolean;
   isFollowing: boolean;
@@ -18,6 +31,17 @@ export interface Reel {
     firebaseUid: string;
   };
 }
+
+export const isPlayableReel = (reel: Reel) => {
+  const mediaUrl = reel.mediaUrl?.trim();
+  const mediaType = reel.mediaType?.toLowerCase();
+
+  return (
+    !!mediaUrl &&
+    (mediaUrl.startsWith('http://') || mediaUrl.startsWith('https://') || mediaUrl.startsWith('file://')) &&
+    (!mediaType || mediaType === 'video' || mediaType.startsWith('video/'))
+  );
+};
 
 interface ReelsState {
   reels: Reel[];
@@ -41,7 +65,7 @@ export const useReelsStore = create<ReelsState>((set) => ({
   page: 1,
   hasMore: true,
 
-  setReels: (reels) => set({ reels, page: 2, hasMore: reels.length >= 10, error: null }),
+  setReels: (reels) => set({ reels, page: 2, hasMore: reels.length >= REELS_PAGE_SIZE, error: null }),
 
   appendReels: (newReels) =>
     set((state) => {
@@ -50,7 +74,7 @@ export const useReelsStore = create<ReelsState>((set) => ({
       return {
         reels: [...state.reels, ...filtered],
         page: state.page + 1,
-        hasMore: newReels.length >= 10,
+        hasMore: newReels.length >= REELS_PAGE_SIZE,
       };
     }),
 

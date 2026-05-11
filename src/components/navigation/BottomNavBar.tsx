@@ -12,7 +12,7 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
-import { useReelsStore } from '../../store/reelsStore';
+import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore } from '../../store/reelsStore';
 import { reelsApi } from '../../api/reelsApi';
 import {AppTabParamList, RootStackParamList} from '../../navigation/RootNavigator';
 import {NAV} from '../../global/constants';
@@ -151,12 +151,15 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
     }
 
     prefetchingReelsRef.current = true;
-    prefetchedReelsRef.current = true;
 
     try {
-      const response = await reelsApi.getFeed(1, 10);
+      const response = await reelsApi.getFeed(1, REELS_PAGE_SIZE);
       if (response && Array.isArray(response.data)) {
-        setReels(response.data);
+        const playableReels = response.data.filter(isPlayableReel);
+        if (playableReels.length > 0) {
+          setReels(playableReels);
+          prefetchedReelsRef.current = true;
+        }
       }
     } catch {
       // Keep background prefetch silent; ReelsScreen handles visible errors.
