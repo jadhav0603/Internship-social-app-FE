@@ -52,7 +52,9 @@ type ProfileScreenProps = {
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
-type UserProfileRouteProp = RouteProp<RootStackParamList, 'UserProfile'>;
+type ProfileRouteProp =
+  | RouteProp<RootStackParamList, 'Profile'>
+  | RouteProp<RootStackParamList, 'UserProfile'>;
 
 const DEFAULT_PROFILE_BIO = "Hey there, I'm using SocialApp";
 
@@ -103,7 +105,7 @@ const inferStateFromError = (
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const navigation = useNavigation<NavigationProp>();
-  const route = useRoute<UserProfileRouteProp>();
+  const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
   const user = auth().currentUser;
   const profileParams = route.params;
@@ -527,19 +529,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     syncFriendshipState,
   ]);
 
-  if ((loadingProfile || refreshingProfile) && !profile) {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-          <BlurView
-            style={styles.absoluteFill}
-            blurType="dark"
-            blurAmount={15}
-            reducedTransparencyFallbackColor="#0D0D0F"
-          />
-          {isOwnProfile ? (
-            <View style={styles.headerSpacer} />
+  const renderStateScreen = (stateTitle?: string, stateText?: string) => (
+    <SafeAreaView style={styles.screen}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle="light-content"
+      />
+      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+        <BlurView
+          style={styles.absoluteFill}
+          blurType="dark"
+          blurAmount={15}
+          reducedTransparencyFallbackColor="#0D0D0F"
+        />
+        {isOwnProfile ? (
+          <View style={styles.headerSpacer} />
         ) : (
           <Pressable
             style={styles.headerIconButton}
@@ -547,50 +552,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
             <BackIcon />
           </Pressable>
         )}
-        <Text style={styles.headerTitle}>{isOwnProfile ? '' : profileHeaderTitle}</Text>
+        <Text style={styles.headerTitle}>
+          {isOwnProfile ? '' : profileHeaderTitle}
+        </Text>
         <View style={styles.headerSpacer} />
       </View>
       <View style={styles.stateWrap}>
-        <ActivityIndicator color={Colors.accent.purple} size="large" />
-        <Text style={styles.stateText}>
-          {isOwnProfile ? 'Loading your profile' : 'Loading profile'}
-        </Text>
+        {stateTitle ? (
+          <Text style={styles.stateTitle}>{stateTitle}</Text>
+        ) : (
+          <ActivityIndicator color={Colors.accent.purple} size="large" />
+        )}
+        {stateText ? <Text style={styles.stateText}>{stateText}</Text> : null}
       </View>
     </SafeAreaView>
   );
+
+  if ((loadingProfile || refreshingProfile) && !profile) {
+    return renderStateScreen(
+      undefined,
+      isOwnProfile ? 'Loading your profile' : 'Loading profile',
+    );
   }
 
   if (!loadingProfile && !refreshingProfile && !profile) {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-          <BlurView
-            style={styles.absoluteFill}
-            blurType="dark"
-            blurAmount={15}
-            reducedTransparencyFallbackColor="#0D0D0F"
-          />
-          {isOwnProfile ? (
-            <View style={styles.headerSpacer} />
-        ) : (
-          <Pressable
-            style={styles.headerIconButton}
-            onPress={() => navigation.goBack()}>
-            <BackIcon />
-          </Pressable>
-        )}
-        <Text style={styles.headerTitle}>{isOwnProfile ? '' : profileHeaderTitle}</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-      <View style={styles.stateWrap}>
-        <Text style={styles.stateTitle}>Profile unavailable</Text>
-        <Text style={styles.stateText}>
-          {message || 'Unable to load this profile right now.'}
-        </Text>
-      </View>
-    </SafeAreaView>
-  );
+    return renderStateScreen(
+      'Profile unavailable',
+      message || 'Unable to load this profile right now.',
+    );
   }
 
   return (
