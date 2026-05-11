@@ -15,7 +15,10 @@ import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-r
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {postsApi} from '../../api/postsApi';
+import {socialApi} from '../../api/socialApi';
+import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostCard} from '../../components/feed/PostCard';
+import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {useFeedStore} from '../../store/feedStore';
 import {Colors, Fonts, spacing} from '../../theme';
@@ -45,6 +48,8 @@ export const PostsScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [commentsPost, setCommentsPost] = useState<Post | null>(null);
+  const [likesPost, setLikesPost] = useState<Post | null>(null);
   const scrollY = useSharedValue(0);
   const {setActivePostUrl} = useFeedStore();
 
@@ -109,27 +114,65 @@ export const PostsScreen: React.FC = () => {
     return [...filteredPosts.slice(selectedIndex), ...filteredPosts.slice(0, selectedIndex)];
   }, [filteredPosts, selectedIndex]);
 
-  const handleLike = useCallback((id: string) => {
+  const updateLocalPost = useCallback((postId: string, updater: (post: Post) => Post) => {
     setPosts(currentPosts =>
-      currentPosts.map(post =>
-        post.id === id
-          ? {
-              ...post,
-              isLiked: !post.isLiked,
-              likesCount: post.likesCount + (post.isLiked ? -1 : 1),
-            }
-          : post,
-      ),
+      currentPosts.map(post => (post.id === postId ? updater(post) : post)),
     );
   }, []);
 
-  const handleBookmark = useCallback((id: string) => {
+  const handleLike = useCallback(async (id: string) => {
+    const currentPost = posts.find(post => post.id === id);
+
+    if (!currentPost) {
+      return;
+    }
+
+    const optimisticLiked = !currentPost.isLiked;
+    const optimisticCount = Math.max(0, currentPost.likesCount + (currentPost.isLiked ? -1 : 1));
+
+    updateLocalPost(id, post => ({
+      ...post,
+      isLiked: optimisticLiked,
+      likesCount: optimisticCount,
+    }));
+
+    try {
+      const response = await socialApi.togglePostLike(id);
+      updateLocalPost(id, post => ({
+        ...post,
+        isLiked: response.action === 'liked',
+        likesCount: optimisticCount,
+      }));
+    } catch {
+      updateLocalPost(id, () => currentPost);
+    }
+  }, [posts, updateLocalPost]);
+
+  const handleBookmark = useCallback(async (id: string) => {
+    const currentPost = posts.find(post => post.id === id);
+    if (!currentPost) return;
     setPosts(currentPosts =>
       currentPosts.map(post =>
         post.id === id ? {...post, isBookmarked: !post.isBookmarked} : post,
       ),
     );
-  }, []);
+    try {
+      const result = await socialApi.toggleSavePost(id);
+      if (result.isBookmarked !== !currentPost.isBookmarked) {
+        setPosts(currentPosts =>
+          currentPosts.map(post =>
+            post.id === id ? {...post, isBookmarked: result.isBookmarked} : post,
+          ),
+        );
+      }
+    } catch {
+      setPosts(currentPosts =>
+        currentPosts.map(post =>
+          post.id === id ? {...post, isBookmarked: currentPost.isBookmarked} : post,
+        ),
+      );
+    }
+  }, [posts]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
@@ -198,6 +241,8 @@ export const PostsScreen: React.FC = () => {
               scrollY={scrollY}
               onLike={handleLike}
               onBookmark={handleBookmark}
+              onCommentPress={post => setCommentsPost(post)}
+              onLikesPress={post => setLikesPost(post)}
             />
           )}
           onScroll={scrollHandler}
@@ -232,6 +277,23 @@ export const PostsScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      <PostCommentsModal
+        visible={Boolean(commentsPost)}
+        post={commentsPost}
+        onClose={() => setCommentsPost(null)}
+        onPostUpdate={(postId, updater) => {
+          updateLocalPost(postId, updater);
+          setCommentsPost(current => (current?.id === postId ? updater(current) : current));
+          setLikesPost(current => (current?.id === postId ? updater(current) : current));
+        }}
+      />
+
+      <PostLikesModal
+        visible={Boolean(likesPost)}
+        post={likesPost}
+        onClose={() => setLikesPost(null)}
+      />
     </View>
   );
 };
