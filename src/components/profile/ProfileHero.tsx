@@ -2,7 +2,6 @@ import LinearGradient from 'react-native-linear-gradient';
 import {BlurView} from '@react-native-community/blur';
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
-import {AddFriendIcon} from './ProfileIcons';
 import {profileHeroStyles as styles} from './ProfileHero.style';
 import {Colors} from '../../theme';
 
@@ -21,6 +20,11 @@ type ProfileHeroProps = {
   isUploadingCover?: boolean;
   primaryActionLabel?: string;
   secondaryActionLabel?: string;
+  isPrimaryActionDisabled?: boolean;
+  isPrimaryActionLoading?: boolean;
+  onPressPrimaryAction: () => void;
+  onPressSecondaryAction: () => void;
+  onPressAvatar: () => void;
   showTertiaryAction?: boolean;
   canEditProfilePhoto?: boolean;
   canEditCoverImage?: boolean;
@@ -46,6 +50,10 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   isUploadingCover = false,
   primaryActionLabel = 'Edit profile',
   secondaryActionLabel = 'Share profile',
+  isPrimaryActionDisabled = false,
+  isPrimaryActionLoading = false,
+  onPressPrimaryAction,
+  onPressSecondaryAction,
   showTertiaryAction = true,
   canEditProfilePhoto = true,
   canEditCoverImage = true,
@@ -135,6 +143,25 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             </View>
           </View>
 
+        <View style={styles.actionRow}>
+          <Pressable
+            style={[
+              styles.primaryActionSolid,
+              isPrimaryActionDisabled || isPrimaryActionLoading ? styles.primaryActionDisabled : null,
+            ]}
+            disabled={isPrimaryActionDisabled || isPrimaryActionLoading}
+            onPress={onPressPrimaryAction}>
+            {isPrimaryActionLoading ? (
+              <ActivityIndicator color={Colors.bg.primary} size="small" />
+            ) : (
+              <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+            )}
+          </Pressable>
+          <Pressable style={styles.primaryActionGhost} onPress={onPressSecondaryAction}>
+            <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
+          </Pressable>
+        </View>
+      </LinearGradient>
           <View style={styles.actionRow}>
             <Pressable style={styles.primaryActionSolid} onPress={onPrimaryAction}>
               <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
