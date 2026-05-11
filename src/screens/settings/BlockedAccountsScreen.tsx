@@ -2,8 +2,6 @@ import React, {useEffect, useState} from 'react';
 import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
-import LinearGradient from 'react-native-linear-gradient';
-import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {
@@ -93,7 +91,6 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <DynamicBackground />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Blocked"
@@ -123,12 +120,6 @@ export const BlockedAccountsScreen: React.FC<Props> = ({navigation}) => {
         </Pressable>
 
         <View style={settingsStyles.cardShell}>
-          <LinearGradient
-            colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0.02)']}
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 1}}
-            style={settingsStyles.cardGradient}
-          />
           <View style={settingsStyles.cardContent}>
             {blockedAccounts.length === 0 ? (
               <View style={styles.emptyState}>
@@ -190,8 +181,8 @@ const styles = StyleSheet.create({
   unblockButton: {
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,77,106,0.45)',
-    backgroundColor: 'rgba(255,77,106,0.18)',
+    borderColor: '#5A2833',
+    backgroundColor: '#2A171D',
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
