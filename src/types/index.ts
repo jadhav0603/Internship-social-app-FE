@@ -10,6 +10,15 @@ export interface User {
   isVerified?: boolean;
 }
 
+export interface PublicUser {
+  id: string;
+  displayName: string;
+  email?: string;
+  photoURL?: string;
+  firebaseUid?: string;
+  isVerified?: boolean;
+}
+
 export interface Story {
   id: string;
   user: User;
@@ -59,6 +68,101 @@ export interface Post {
   textStyle?: TextPostStyle;
   createdAt: string;
   aspectRatio?: number; // width/height — defaults to 1 (square)
+}
+
+export interface LikeUserPreview {
+  id: string;
+  name: string;
+  photoURL?: string;
+}
+
+export interface LikeSummary {
+  totalLikes: number;
+  likedByCurrentUser: boolean;
+  likedUserNames: string[];
+  likedUsers: LikeUserPreview[];
+}
+
+export interface LikeItem {
+  id: string;
+  targetType: 'post' | 'comment';
+  targetId: string;
+  user: PublicUser | null;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommentPermissions {
+  canEdit: boolean;
+  canDelete: boolean;
+  canModerate: boolean;
+  canReply: boolean;
+}
+
+export interface CommentReplyTarget {
+  commentId: string;
+  user: PublicUser | null;
+  isDeleted: boolean;
+  isHidden: boolean;
+}
+
+export interface CommentItem {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  text: string;
+  originalText?: string;
+  author: PublicUser | null;
+  mentionedUserIds: string[];
+  mentions: PublicUser[];
+  mentionedNames: string[];
+  likesCount: number;
+  likeSummary: LikeSummary;
+  isLiked: boolean;
+  repliesCount: number;
+  reportCount: number;
+  isEdited: boolean;
+  isDeleted: boolean;
+  deletedAt?: string | null;
+  isPinned: boolean;
+  isHidden: boolean;
+  hiddenAt?: string | null;
+  hiddenReason: string;
+  state: string;
+  replyingTo: CommentReplyTarget | null;
+  permissions: CommentPermissions;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaginatedCommentsResponse {
+  items: CommentItem[];
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface CommentRepliesResponse extends PaginatedCommentsResponse {
+  parentComment: CommentItem;
+}
+
+export interface TargetLikesResponse {
+  targetType: 'post' | 'comment';
+  targetId: string;
+  likeSummary: LikeSummary;
+  likedUsers: LikeUserPreview[];
+  items: LikeItem[];
+  page: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+}
+
+export interface ToggleLikeResponse {
+  action: 'liked' | 'unliked';
+  likeSummary: LikeSummary;
 }
 
 export type TabName = 'Home' | 'Search' | 'Add' | 'Reels' | 'Profile';

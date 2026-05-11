@@ -6,12 +6,10 @@ import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   ListRenderItem,
-  Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
   View,
-  ViewToken,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -28,6 +26,8 @@ import { RootStackParamList } from '../../navigation/RootNavigator';
 import { FeedHeader } from '../../components/feed/FeedHeader';
 import { StoriesRow } from '../../components/stories/StoriesRow';
 import { PostCard } from '../../components/feed/PostCard';
+import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
+import { PostLikesModal } from '../../components/feed/PostLikesModal';
 import { FeedSkeleton } from '../../components/loaders/SkeletonLoader';
 // import { DynamicBackground } from '../../components/feed/DynamicBackground';
 
@@ -74,7 +74,10 @@ export const HomeScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
+  const updatePost = useFeedStore(store => store.updatePost);
   const { hydrateUnread, upsertConversationUnread, resetUnread } = useChatStore();
+  const [commentsPost, setCommentsPost] = useState<Post | null>(null);
+  const [likesPost, setLikesPost] = useState<Post | null>(null);
   const {
     posts,
     isLoading,
@@ -179,11 +182,14 @@ export const HomeScreen: React.FC = () => {
 
   const renderItem: ListRenderItem<Post> = useCallback(
     ({ item }) => (
-      <PostCard
-        post={item}
-        onLike={handleLike}
-        onBookmark={handleBookmark}
-      />
+        <PostCard
+          post={item}
+          scrollY={scrollY}
+          onLike={handleLike}
+          onBookmark={handleBookmark}
+          onCommentPress={post => setCommentsPost(post)}
+          onLikesPress={post => setLikesPost(post)}
+        />
     ),
     [handleBookmark, handleLike],
   );
@@ -257,6 +263,23 @@ export const HomeScreen: React.FC = () => {
           updateCellsBatchingPeriod={16}
         />
       )}
+
+      <PostCommentsModal
+        visible={Boolean(commentsPost)}
+        post={commentsPost}
+        onClose={() => setCommentsPost(null)}
+        onPostUpdate={(postId, updater) => {
+          updatePost(postId, updater);
+          setCommentsPost(current => (current?.id === postId ? updater(current) : current));
+          setLikesPost(current => (current?.id === postId ? updater(current) : current));
+        }}
+      />
+
+      <PostLikesModal
+        visible={Boolean(likesPost)}
+        post={likesPost}
+        onClose={() => setLikesPost(null)}
+      />
     </View>
   );
 };

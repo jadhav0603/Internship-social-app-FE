@@ -28,10 +28,22 @@ export const SavedPostsScreen: React.FC<Props> = ({navigation}) => {
   );
 
   const handleBookmark = useCallback(
-    (postId: string) => {
+    async (postId: string) => {
+      const currentPost = posts.find(post => post.id === postId);
+      if (!currentPost) return;
+
       toggleBookmark(postId);
+
+      try {
+        const result = await socialApi.toggleSavePost(postId);
+        if (result.isBookmarked !== !currentPost.isBookmarked) {
+          toggleBookmark(postId);
+        }
+      } catch {
+        toggleBookmark(postId);
+      }
     },
-    [toggleBookmark],
+    [posts, toggleBookmark],
   );
 
   const renderItem = useCallback(

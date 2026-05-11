@@ -12,7 +12,6 @@ import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
-import {SettingsNavigator} from './SettingsNavigator';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';

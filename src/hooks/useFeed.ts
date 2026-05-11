@@ -4,12 +4,13 @@
 import { useCallback } from 'react';
 import { useFeedStore } from '../store/feedStore';
 import { feedApi }      from '../api/feedApi';
+import { socialApi } from '../api/socialApi';
 
 export function useFeed() {
   const {
     posts, isLoading, isRefreshing, hasMore, nextCursor,
     setPosts, appendPosts, setLoading, setRefreshing, setHasMore,
-    toggleLike, toggleBookmark,
+    updatePost, toggleBookmark,
   } = useFeedStore();
 
   /** Initial load */
@@ -59,8 +60,66 @@ export function useFeed() {
     }
   }, [hasMore, isLoading, isRefreshing, nextCursor, setLoading, setHasMore, appendPosts]);
 
-  const handleLike     = useCallback((id: string) => { toggleLike(id); },     [toggleLike]);
-  const handleBookmark = useCallback((id: string) => { toggleBookmark(id); }, [toggleBookmark]);
+  const handleLike = useCallback(async (id: string) => {
+    const currentPost = posts.find(post => post.id === id);
+
+    if (!currentPost) {
+      return;
+    }
+
+    const optimisticLiked = !currentPost.isLiked;
+    const optimisticCount = Math.max(
+      0,
+      currentPost.likesCount + (optimisticLiked ? 1 : -1),
+    );
+
+    updatePost(id, post => ({
+      ...post,
+      isLiked: optimisticLiked,
+      likesCount: optimisticCount,
+    }));
+
+    try {
+      const result = await socialApi.togglePostLike(id);
+
+      updatePost(id, post => ({
+        ...post,
+        isLiked: result.action === 'liked',
+        likesCount: optimisticCount,
+      }));
+    } catch (error) {
+      updatePost(id, post => ({
+        ...post,
+        isLiked: currentPost.isLiked,
+        likesCount: currentPost.likesCount,
+      }));
+      console.error('Failed to toggle post like:', error);
+    }
+  }, [posts, updatePost]);
+
+  const handleBookmark = useCallback(async (id: string) => {
+    const currentPost = posts.find(post => post.id === id);
+
+    if (!currentPost) {
+      return;
+    }
+
+    // Optimistic update
+    toggleBookmark(id);
+
+    try {
+      const result = await socialApi.toggleSavePost(id);
+      
+      // Sync with backend if optimistic state was wrong
+      if (result.isBookmarked !== !currentPost.isBookmarked) {
+        toggleBookmark(id);
+      }
+    } catch (error) {
+      // Revert optimistic update on failure
+      toggleBookmark(id);
+      console.error('Failed to toggle bookmark:', error);
+    }
+  }, [posts, toggleBookmark]);
 
   return {
     posts, isLoading, isRefreshing, hasMore,

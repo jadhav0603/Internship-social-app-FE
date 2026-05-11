@@ -307,6 +307,10 @@ const MessageBubble = memo(
                   attachment.width && attachment.height
                     ? attachment.width / attachment.height
                     : 1;
+                const messageImageStyle = {
+                  aspectRatio:
+                    aspectRatio > 0.6 && aspectRatio < 1.8 ? aspectRatio : 1,
+                };
 
                 return (
                   <Pressable
@@ -1350,6 +1354,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.2)',
     marginBottom: spacing.md,
+  },
+  sheetTitle: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
   },
   emojiSheetHeader: {
     flexDirection: 'row',

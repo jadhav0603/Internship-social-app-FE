@@ -36,7 +36,9 @@ const DEFAULT_OPTIONS: CameraOptions & ImageLibraryOptions = {
 };
 
 const getNativeImagePicker = (): ImagePickerNativeModule => {
-  const turboModule = TurboModuleRegistry.get<ImagePickerNativeModule>('ImagePicker');
+  const turboModule = TurboModuleRegistry.get('ImagePicker') as
+    | ImagePickerNativeModule
+    | undefined;
   const bridgedModule = NativeModules.ImagePicker as ImagePickerNativeModule | undefined;
   const nativeModule = turboModule || bridgedModule;
 
