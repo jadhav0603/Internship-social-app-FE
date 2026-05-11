@@ -1,13 +1,6 @@
 import React, {memo, useCallback} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
-import Animated, {
-  Extrapolation,
-  SharedValue,
-  interpolate,
-  useAnimatedStyle,
-} from 'react-native-reanimated';
 import {formatLikesCount} from '../../data/mockData';
-import {SCREEN_HEIGHT} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
@@ -31,91 +24,64 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
 }
 
-export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark}) => {
-    const activePostUrl = useFeedStore((state) => state.activePostUrl);
-    const resolvedMediaType = post.media?.resourceType || post.mediaType;
-    const resolvedMediaUrl =
-      resolvedMediaType === 'video'
-        ? post.media?.secureUrl || post.mediaUrl || ''
-        : post.media?.secureUrl || post.imageUrl || post.mediaUrl || '';
-    const posterUri =
-      post.media?.thumbnailUrl || post.thumbnailUrl || post.imageUrl || resolvedMediaUrl;
-    const mediaUri = resolvedMediaUrl;
-    const hasMedia = mediaUri.trim().length > 0;
-    const isTextOnlyPost = !hasMedia && post.caption.trim().length > 0;
-    const shouldPlayVideo = resolvedMediaType === 'video' && activePostUrl === mediaUri;
-    const textPostBackgroundColor =
-      post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
-    const textPostColor = post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
+export const PostCard: React.FC<PostCardProps> = memo(({post, onLike, onBookmark}) => {
+  const mediaUri =
+    post.mediaType === 'video' && post.mediaUrl ? post.mediaUrl : post.imageUrl || '';
+  const hasMedia = mediaUri.trim().length > 0;
+  const isTextOnlyPost = !hasMedia && post.caption.trim().length > 0;
+  const isActivePost = useFeedStore(state =>
+    Boolean(post.imageUrl) && state.activePostUrl === post.imageUrl,
+  );
+  const shouldPlayVideo = post.mediaType === 'video' && isActivePost;
 
-    const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
-    const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
+  const handleLike = useCallback(() => onLike(post.id), [onLike, post.id]);
+  const handleBookmark = useCallback(() => onBookmark(post.id), [onBookmark, post.id]);
 
-    const animStyle = useAnimatedStyle(() => {
-      if (!scrollY) {
-        return {};
-      }
-
-      const scale = interpolate(
-        scrollY.value,
-        [0, SCREEN_HEIGHT * 1.5],
-        [1, 0.992],
-        Extrapolation.CLAMP,
-      );
-
-      return {
-        transform: [{scale}],
-      };
-    }, [scrollY]);
-
-    return (
-      <Animated.View style={[styles.wrapper, animStyle]}>
-        <GlassCard style={styles.card}>
-          <PostHeader post={post} onMenuPress={() => {}} />
-          {hasMedia ? (
-            <PostImage
-              uri={mediaUri}
-              aspectRatio={post.aspectRatio}
-              mediaType={resolvedMediaType}
-              posterUri={posterUri}
-              shouldPlay={shouldPlayVideo}
-            />
-          ) : null}
-          {isTextOnlyPost ? (
-            <View style={[styles.textPostBody, {backgroundColor: textPostBackgroundColor}]}>
-              <Text style={[styles.textPostContent, {color: textPostColor}]}>{post.caption}</Text>
-            </View>
-          ) : null}
-          <PostActions
-            isLiked={post.isLiked}
-            isBookmarked={post.isBookmarked}
-            likesCount={post.likesCount}
-            commentsCount={post.commentsCount}
-            onLike={handleLike}
-            onComment={() => {}}
-            onShare={() => {}}
-            onBookmark={handleBookmark}
+  return (
+    <View style={styles.wrapper}>
+      <GlassCard style={styles.card}>
+        <PostHeader post={post} onMenuPress={() => {}} />
+        {hasMedia ? (
+          <PostImage
+            uri={mediaUri}
+            aspectRatio={post.aspectRatio}
+            mediaType={post.mediaType}
+            posterUri={post.thumbnailUrl || post.imageUrl}
+            shouldPlay={shouldPlayVideo}
           />
-          <View style={styles.captionArea}>
-            <Text style={styles.likes}>{formatLikesCount(post.likesCount)} likes</Text>
-            {!isTextOnlyPost ? (
-              <Text style={styles.caption} numberOfLines={3}>
-                <Text style={styles.captionUser}>{post.user.username} </Text>
-                {post.caption}
-              </Text>
-            ) : null}
-            {post.commentsCount > 0 ? (
-              <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
-            ) : null}
-            <Text style={styles.timestamp}>{post.createdAt}</Text>
+        ) : null}
+        {isTextOnlyPost ? (
+          <View style={styles.textPostBody}>
+            <Text style={styles.textPostContent}>{post.caption}</Text>
           </View>
-        </GlassCard>
-      </Animated.View>
-    );
-  },
-  areEqual,
-);
+        ) : null}
+        <PostActions
+          isLiked={post.isLiked}
+          isBookmarked={post.isBookmarked}
+          likesCount={post.likesCount}
+          commentsCount={post.commentsCount}
+          onLike={handleLike}
+          onComment={() => {}}
+          onShare={() => {}}
+          onBookmark={handleBookmark}
+        />
+        <View style={styles.captionArea}>
+          <Text style={styles.likes}>{formatLikesCount(post.likesCount)} likes</Text>
+          {!isTextOnlyPost ? (
+            <Text style={styles.caption} numberOfLines={3}>
+              <Text style={styles.captionUser}>{post.user.username} </Text>
+              {post.caption}
+            </Text>
+          ) : null}
+          {post.commentsCount > 0 ? (
+            <Text style={styles.viewComments}>View all {post.commentsCount} comments</Text>
+          ) : null}
+          <Text style={styles.timestamp}>{post.createdAt}</Text>
+        </View>
+      </GlassCard>
+    </View>
+  );
+}, areEqual);
 
 function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
   return (
