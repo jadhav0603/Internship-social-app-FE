@@ -2,7 +2,6 @@ import auth from '@react-native-firebase/auth';
 import {useFocusEffect, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
-import LinearGradient from 'react-native-linear-gradient';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
@@ -17,11 +16,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Path} from 'react-native-svg';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -48,6 +47,37 @@ import {Colors, spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 
+type ProfileScreenProps = {
+  onSignOut: () => Promise<void>;
+};
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Profile'>;
+type ProfileRouteProp =
+  | RouteProp<RootStackParamList, 'Profile'>
+  | RouteProp<RootStackParamList, 'UserProfile'>;
+
+const DEFAULT_PROFILE_BIO = "Hey there, I'm using SocialApp";
+
+const requestCameraPermission = async () => {
+  if (Platform.OS !== 'android') {
+    return true;
+  }
+
+  const alreadyGranted = await PermissionsAndroid.check(
+    PermissionsAndroid.PERMISSIONS.CAMERA,
+  );
+
+  if (alreadyGranted) {
+    return true;
+  }
+
+  const result = await PermissionsAndroid.request(
+    PermissionsAndroid.PERMISSIONS.CAMERA,
+  );
+
+  return result === PermissionsAndroid.RESULTS.GRANTED;
+};
+
 const inferStateFromError = (
   errorMessage: string,
   currentState: FriendshipState,
@@ -66,60 +96,27 @@ const inferStateFromError = (
     return {state: 'outgoing_pending', requestId: ''};
   }
 
-  if (normalized.includes('friend request auto-accepted')) {
+  if (normalized.includes('auto-accepted')) {
     return {state: 'friends'};
   }
 
   return currentState;
 };
 
-type ProfileScreenProps = {
-  onSignOut: () => Promise<void>;
-};
-
-type ProfileRouteProp = RouteProp<RootStackParamList, 'UserProfile'>;
-
-
-const BackIcon = () => (
-  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M15 18l-6-6 6-6"
-      stroke={Colors.text.primary}
-      strokeWidth={1.9}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
-
-const DEFAULT_PROFILE_BIO = "Hey there, I'm using SocialApp";
-
-const requestCameraPermission = async () => {
-  if (Platform.OS !== 'android') {
-    return true;
-  }
-
-  const alreadyGranted = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.CAMERA);
-  if (alreadyGranted) {
-    return true;
-  }
-
-  const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA);
-  return result === PermissionsAndroid.RESULTS.GRANTED;
-};
-
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Profile'>>();
+  const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
   const user = auth().currentUser;
-  const profileParams = (route.params ?? undefined) as RootStackParamList['UserProfile'];
-  const profileIdentifier = profileParams?.firebaseUid || profileParams?.userId || '';
-  const requestedUserId = profileParams?.userId || '';
+  const profileParams = route.params;
+  const profileIdentifier =
+    profileParams?.firebaseUid || profileParams?.userId || '';
   const isOwnProfile = Boolean(
-    !profileIdentifier || (profileParams?.firebaseUid && profileParams.firebaseUid === user?.uid),
+    !profileIdentifier ||
+      (profileParams?.firebaseUid && profileParams.firebaseUid === user?.uid),
   );
   const initialProfile = isOwnProfile ? getCachedProfile() : null;
+
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
   const [refreshingProfile, setRefreshingProfile] = useState(false);
@@ -129,7 +126,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
   const [message, setMessage] = useState<string | null>(null);
-  const [friendshipState, setFriendshipState] = useState<FriendshipState>({state: 'not_friends'});
+  const [friendshipState, setFriendshipState] = useState<FriendshipState>({
+    state: 'not_friends',
+  });
   const [resolvingFriendship, setResolvingFriendship] = useState(false);
   const [processingFriendAction, setProcessingFriendAction] = useState(false);
 
@@ -138,17 +137,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       return;
     }
 
-    setProfile(currentProfile => currentProfile ?? initialProfile);
+    setProfile(current => current ?? initialProfile);
     setLoadingProfile(false);
   }, [initialProfile, isOwnProfile]);
-
-  useEffect(() => {
-    if (isOwnProfile) {
-      setFriendshipState({state: 'not_friends'});
-      setResolvingFriendship(false);
-      setProcessingFriendAction(false);
-    }
-  }, [isOwnProfile]);
 
   useFocusEffect(
     useCallback(() => {
@@ -157,99 +148,92 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       }
 
       const cachedProfile = getCachedProfile();
-
       if (cachedProfile) {
         setProfile(cachedProfile);
       }
     }, [isOwnProfile]),
   );
 
+  const loadProfile = useCallback(async () => {
+    if (!user) {
+      setMessage('No authenticated user found.');
+      setLoadingProfile(false);
+      setRefreshingProfile(false);
+      return;
+    }
+
+    const hasInitialProfile = Boolean(initialProfile && isOwnProfile);
+
+    if (hasInitialProfile) {
+      setRefreshingProfile(true);
+    } else {
+      setLoadingProfile(true);
+    }
+
+    try {
+      const token = await user.getIdToken();
+      const [nextProfile, nextPosts] = isOwnProfile
+        ? await Promise.all([getMyProfile(token), postsApi.getMyPosts(token)])
+        : await Promise.all([
+            getUserProfile(token, profileIdentifier),
+            postsApi.getUserPosts(token, profileIdentifier),
+          ]);
+
+      setProfile(nextProfile);
+      setProfilePosts(nextPosts);
+      setMessage(null);
+
+      if (isOwnProfile) {
+        setCachedProfile(nextProfile);
+      }
+    } catch (error) {
+      setProfile(null);
+      setProfilePosts([]);
+      setMessage(error instanceof Error ? error.message : 'Unable to load profile.');
+    } finally {
+      setLoadingProfile(false);
+      setRefreshingProfile(false);
+    }
+  }, [initialProfile, isOwnProfile, profileIdentifier, user]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
   const syncFriendshipState = useCallback(async () => {
-    if (isOwnProfile || !requestedUserId) {
+    if (isOwnProfile || !profile?.id) {
       return;
     }
 
     setResolvingFriendship(true);
 
     try {
-      const nextState = await resolveFriendshipState(requestedUserId);
+      const nextState = await resolveFriendshipState(profile.id);
       setFriendshipState(nextState);
     } catch {
-      // We keep last known UI state if this refresh fails.
+      // Keep the last known UI state if the refresh fails.
     } finally {
       setResolvingFriendship(false);
     }
-  }, [isOwnProfile, requestedUserId]);
+  }, [isOwnProfile, profile?.id]);
 
   useFocusEffect(
     useCallback(() => {
-      if (isOwnProfile || !requestedUserId) {
+      if (isOwnProfile || !profile?.id) {
         return;
       }
 
-      syncFriendshipState().catch(() => {});
-    }, [isOwnProfile, requestedUserId, syncFriendshipState]),
+      void syncFriendshipState();
+    }, [isOwnProfile, profile?.id, syncFriendshipState]),
   );
 
   useEffect(() => {
-    let cancelled = false;
-    const hasInitialProfile = Boolean(initialProfile && isOwnProfile);
-
-    const loadProfile = async () => {
-      if (!user) {
-        setMessage('No authenticated user found.');
-        setLoadingProfile(false);
-        return;
-      }
-
-      if (hasInitialProfile) {
-        setRefreshingProfile(true);
-      } else {
-        setLoadingProfile(true);
-      }
-
-      try {
-        const token = await user.getIdToken();
-
-        const [nextProfile, nextPosts] = isOwnProfile
-          ? await Promise.all([getMyProfile(token), postsApi.getMyPosts(token)])
-          : await Promise.all([
-              getUserProfile(token, profileIdentifier),
-              postsApi.getUserPosts(token, profileIdentifier),
-            ]);
-
-          if (cancelled) {
-            return;
-          }
-
-        setProfile(nextProfile);
-        setProfilePosts(nextPosts);
-
-        if (isOwnProfile) {
-          setCachedProfile(nextProfile);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setProfile(null);
-          setProfilePosts([]);
-          if (!hasInitialProfile) {
-            setMessage(error instanceof Error ? error.message : 'Unable to load profile.');
-          }
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingProfile(false);
-          setRefreshingProfile(false);
-        }
-      }
-    };
-
-    loadProfile().catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [initialProfile, isOwnProfile, profileIdentifier, user]);
+    if (isOwnProfile) {
+      setFriendshipState({state: 'not_friends'});
+      setResolvingFriendship(false);
+      setProcessingFriendAction(false);
+    }
+  }, [isOwnProfile]);
 
   const firstName = useMemo(() => {
     return (
@@ -271,16 +255,24 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const avatarLetter = firstName.charAt(0).toUpperCase();
   const profileImage =
-    profile?.profileImage || profile?.googlePhotoURL || profile?.photoURL || user?.photoURL || '';
+    profile?.profileImage ||
+    profile?.googlePhotoURL ||
+    profile?.photoURL ||
+    user?.photoURL ||
+    '';
   const coverImage = profile?.coverImg || '';
   const profileHeaderTitle =
-    profile?.username || profile?.displayName || profileParams?.displayName || 'Profile';
+    profile?.username ||
+    profile?.displayName ||
+    profileParams?.displayName ||
+    'Profile';
   const stats = {
     posts: profile?.profileStats?.posts || profilePosts.length,
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = profile?.profileHighlights?.length || 0;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
+
   const gridPosts = useMemo(
     () =>
       profilePosts.map(post => ({
@@ -291,7 +283,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         mediaType: post.mediaType,
         postType:
           post.postType ||
-          (post.mediaType === 'video' ? 'video' : post.mediaType === 'image' ? 'image' : 'text'),
+          (post.mediaType === 'video'
+            ? 'video'
+            : post.mediaType === 'image'
+              ? 'image'
+              : 'text'),
         thumbnailUrl: post.thumbnailUrl,
         textStyle: post.textStyle,
       })),
@@ -300,119 +296,132 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const handleSignOut = useCallback(async () => {
     setSigningOut(true);
+
     try {
-      if (onSignOut) {
-        await onSignOut();
-      } else {
-        await auth().signOut();
-      }
+      await onSignOut();
     } finally {
       setSigningOut(false);
     }
   }, [onSignOut]);
 
-  const handlePickPhoto = useCallback(async (target: 'avatar' | 'cover', source: 'camera' | 'gallery') => {
-    if (!user || !isOwnProfile) {
-      setMessage('No authenticated user found.');
-      return;
-    }
+  const handlePickPhoto = useCallback(
+    async (target: 'avatar' | 'cover', source: 'camera' | 'gallery') => {
+      if (!user || !isOwnProfile) {
+        setMessage('No authenticated user found.');
+        return;
+      }
 
-    try {
-      if (source === 'camera') {
-        const granted = await requestCameraPermission();
+      try {
+        if (source === 'camera') {
+          const granted = await requestCameraPermission();
 
-        if (!granted) {
-          setMessage('Camera permission is required to capture an image.');
+          if (!granted) {
+            setMessage('Camera permission is required to capture an image.');
+            return;
+          }
+        }
+
+        const response =
+          source === 'camera'
+            ? await launchCamera({
+                mediaType: 'photo',
+                quality: 0.9,
+                saveToPhotos: false,
+                presentationStyle: 'fullScreen',
+              })
+            : await launchImageLibrary({
+                mediaType: 'photo',
+                selectionLimit: 1,
+                quality: 0.9,
+                presentationStyle: 'fullScreen',
+              });
+
+        if (response.didCancel) {
           return;
         }
+
+        if (response.errorCode || response.errorMessage) {
+          setMessage(response.errorMessage || 'Unable to open image library.');
+          return;
+        }
+
+        const asset = response.assets?.[0];
+
+        if (!asset?.uri) {
+          setMessage(
+            target === 'cover'
+              ? 'Unable to select a cover image.'
+              : 'Unable to select profile picture.',
+          );
+          return;
+        }
+
+        if (target === 'cover') {
+          setUploadingCover(true);
+        } else {
+          setUploadingPhoto(true);
+        }
+
+        setMessage(null);
+
+        const token = await user.getIdToken();
+        const nextImageUrl = await (
+          target === 'cover' ? uploadCoverPhoto : uploadProfilePhoto
+        )(token, {
+          uri: asset.uri,
+          type: asset.type || 'image/jpeg',
+          name: asset.fileName || `${target}-${Date.now()}.jpg`,
+        });
+
+        const updatedProfile = await updateMyProfile(
+          token,
+          target === 'cover'
+            ? {coverImg: nextImageUrl}
+            : {profileImage: nextImageUrl},
+        );
+
+        setProfile(updatedProfile);
+        setCachedProfile(updatedProfile);
+      } catch (error) {
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : target === 'cover'
+              ? 'Unable to update cover image.'
+              : 'Unable to upload profile picture.',
+        );
+      } finally {
+        setUploadingPhoto(false);
+        setUploadingCover(false);
       }
+    },
+    [isOwnProfile, user],
+  );
 
-      const response =
-        source === 'camera'
-          ? await launchCamera({
-              mediaType: 'photo',
-              quality: 0.9,
-              saveToPhotos: false,
-              presentationStyle: 'fullScreen',
-            })
-          : await launchImageLibrary({
-              mediaType: 'photo',
-              selectionLimit: 1,
-              quality: 0.9,
-              presentationStyle: 'fullScreen',
-            });
-
-      if (response.didCancel) {
+  const promptForImageSource = useCallback(
+    (target: 'avatar' | 'cover') => {
+      if (!isOwnProfile) {
         return;
       }
 
-      if (response.errorCode || response.errorMessage) {
-        setMessage(response.errorMessage || 'Unable to open image library.');
-        return;
-      }
-
-      const asset = response.assets?.[0];
-
-      if (!asset?.uri) {
-        setMessage(target === 'cover' ? 'Unable to select a cover image.' : 'Unable to select profile picture.');
-        return;
-      }
-
-      if (target === 'cover') {
-        setUploadingCover(true);
-      } else {
-        setUploadingPhoto(true);
-      }
-      setMessage(null);
-
-      const token = await user.getIdToken();
-      const nextImageUrl = await (target === 'cover' ? uploadCoverPhoto : uploadProfilePhoto)(token, {
-        uri: asset.uri,
-        type: asset.type || 'image/jpeg',
-        name: asset.fileName || `${target}-${Date.now()}.jpg`,
-      });
-      const updatedProfile = await updateMyProfile(
-        token,
-        target === 'cover' ? {coverImg: nextImageUrl} : {profileImage: nextImageUrl},
+      Alert.alert(
+        target === 'cover' ? 'Update cover image' : 'Update profile picture',
+        'Choose how you want to add the image.',
+        [
+          {text: 'Cancel', style: 'cancel'},
+          {
+            text: 'Gallery',
+            onPress: () => void handlePickPhoto(target, 'gallery'),
+          },
+          {
+            text: 'Camera',
+            onPress: () => void handlePickPhoto(target, 'camera'),
+          },
+        ],
       );
-
-      setProfile(updatedProfile);
-      setCachedProfile(updatedProfile);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : target === 'cover'
-            ? 'Unable to update cover image.'
-            : 'Unable to upload profile picture.',
-      );
-    } finally {
-      setUploadingPhoto(false);
-      setUploadingCover(false);
-    }
-  }, [isOwnProfile, user]);
-
-  const promptForImageSource = useCallback((target: 'avatar' | 'cover') => {
-    if (!isOwnProfile) {
-      return;
-    }
-
-    Alert.alert(
-      target === 'cover' ? 'Update cover image' : 'Update profile picture',
-      'Choose how you want to add the image.',
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Gallery',
-          onPress: () => void handlePickPhoto(target, 'gallery'),
-        },
-        {
-          text: 'Camera',
-          onPress: () => void handlePickPhoto(target, 'camera'),
-        },
-      ],
-    );
-  }, [handlePickPhoto, isOwnProfile]);
+    },
+    [handlePickPhoto, isOwnProfile],
+  );
 
   const handleMessageUser = useCallback(() => {
     if (!profile?.id) {
@@ -422,69 +431,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
     navigation.navigate('Messenger', {
       participantUserId: profile.id,
-      participantDisplayName: profile.displayName || profile.username || 'User',
+      participantDisplayName:
+        profile.displayName || profile.username || 'User',
     });
   }, [navigation, profile?.displayName, profile?.id, profile?.username]);
-
-  if ((loadingProfile || refreshingProfile) && !profile) {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-          <BlurView
-            style={styles.absoluteFill}
-            blurType="dark"
-            blurAmount={15}
-            reducedTransparencyFallbackColor="#0D0D0F"
-          />
-          {isOwnProfile ? (
-            <View style={styles.headerSpacer} />
-          ) : (
-            <Pressable style={styles.headerIconButton} onPress={() => navigation.goBack()}>
-              <BackIcon />
-            </Pressable>
-          )}
-          <Text style={styles.headerTitle}>{isOwnProfile ? '' : profileHeaderTitle}</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-        <View style={styles.stateWrap}>
-          <ActivityIndicator color={Colors.accent.purple} size="large" />
-          <Text style={styles.stateText}>
-            {isOwnProfile ? 'Loading your profile' : 'Loading profile'}
-          </Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (!loadingProfile && !refreshingProfile && !profile) {
-    return (
-      <SafeAreaView style={styles.screen}>
-        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-          <BlurView
-            style={styles.absoluteFill}
-            blurType="dark"
-            blurAmount={15}
-            reducedTransparencyFallbackColor="#0D0D0F"
-          />
-          {isOwnProfile ? (
-            <View style={styles.headerSpacer} />
-          ) : (
-            <Pressable style={styles.headerIconButton} onPress={() => navigation.goBack()}>
-              <BackIcon />
-            </Pressable>
-          )}
-          <Text style={styles.headerTitle}>{isOwnProfile ? '' : profileHeaderTitle}</Text>
-          <View style={styles.headerSpacer} />
-        </View>
-        <View style={styles.stateWrap}>
-          <Text style={styles.stateTitle}>Profile unavailable</Text>
-          <Text style={styles.stateText}>{message || 'Unable to load this profile right now.'}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   const primaryActionLabel = useMemo(() => {
     if (isOwnProfile) {
@@ -521,12 +471,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       return;
     }
 
-    if (!requestedUserId) {
+    if (!profile?.id) {
       return;
     }
 
     if (friendshipState.state === 'friends') {
-      navigation.navigate('Messenger', {participantUserId: requestedUserId});
+      handleMessageUser();
       return;
     }
 
@@ -549,7 +499,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      const request = await sendFriendRequest(requestedUserId);
+      const request = await sendFriendRequest(profile.id);
 
       if (request.status === 'accepted') {
         setFriendshipState({state: 'friends'});
@@ -561,14 +511,76 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       setMessage('Friend request sent.');
     } catch (error) {
       const fallbackMessage =
-        error instanceof Error ? error.message : 'Unable to complete friend request action.';
+        error instanceof Error
+          ? error.message
+          : 'Unable to complete friend request action.';
       setFriendshipState(current => inferStateFromError(fallbackMessage, current));
       setMessage(fallbackMessage);
       await syncFriendshipState();
     } finally {
       setProcessingFriendAction(false);
     }
-  }, [friendshipState, isOwnProfile, navigation, requestedUserId, syncFriendshipState]);
+  }, [
+    friendshipState,
+    handleMessageUser,
+    isOwnProfile,
+    navigation,
+    profile?.id,
+    syncFriendshipState,
+  ]);
+
+  const renderStateScreen = (stateTitle?: string, stateText?: string) => (
+    <SafeAreaView style={styles.screen}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle="light-content"
+      />
+      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+        <BlurView
+          style={styles.absoluteFill}
+          blurType="dark"
+          blurAmount={15}
+          reducedTransparencyFallbackColor="#0D0D0F"
+        />
+        {isOwnProfile ? (
+          <View style={styles.headerSpacer} />
+        ) : (
+          <Pressable
+            style={styles.headerIconButton}
+            onPress={() => navigation.goBack()}>
+            <BackIcon />
+          </Pressable>
+        )}
+        <Text style={styles.headerTitle}>
+          {isOwnProfile ? '' : profileHeaderTitle}
+        </Text>
+        <View style={styles.headerSpacer} />
+      </View>
+      <View style={styles.stateWrap}>
+        {stateTitle ? (
+          <Text style={styles.stateTitle}>{stateTitle}</Text>
+        ) : (
+          <ActivityIndicator color={Colors.accent.purple} size="large" />
+        )}
+        {stateText ? <Text style={styles.stateText}>{stateText}</Text> : null}
+      </View>
+    </SafeAreaView>
+  );
+
+  if ((loadingProfile || refreshingProfile) && !profile) {
+    return renderStateScreen(
+      undefined,
+      isOwnProfile ? 'Loading your profile' : 'Loading profile',
+    );
+  }
+
+  if (!loadingProfile && !refreshingProfile && !profile) {
+    return renderStateScreen(
+      'Profile unavailable',
+      message || 'Unable to load this profile right now.',
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -589,7 +601,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
-          <Pressable style={styles.headerIconButton} onPress={() => navigation.goBack()}>
+          <Pressable
+            style={styles.headerIconButton}
+            onPress={() => navigation.goBack()}>
             <BackIcon />
           </Pressable>
         )}
@@ -599,8 +613,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
             <TouchableOpacity
               style={styles.headerIconButton}
               activeOpacity={0.7}
-              accessibilityLabel="Open settings"
-              accessibilityRole="button"
               onPress={() => navigation.navigate('Settings')}>
               <SettingsIcon />
             </TouchableOpacity>
@@ -631,8 +643,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         ]}
         showsVerticalScrollIndicator={false}>
         <ProfileHero
-          displayName={profile?.displayName || user?.displayName || 'Authenticated User'}
-          profileMeta={profile?.username || profile?.email || 'Creator profile'}
+          displayName={
+            profile?.displayName || user?.displayName || 'Authenticated User'
+          }
+          profileMeta={
+            profile?.username || profile?.email || 'Creator profile'
+          }
           bio={profile?.bio?.trim() || DEFAULT_PROFILE_BIO}
           profileImage={profileImage}
           coverImage={coverImage}
@@ -642,8 +658,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           savedCount={savedCount}
           isAvatarInteractive={isOwnProfile}
           isUploadingPhoto={uploadingPhoto}
+          isUploadingCover={uploadingCover}
           primaryActionLabel={primaryActionLabel}
-          secondaryActionLabel="Share profile"
+          secondaryActionLabel={isOwnProfile ? 'Share profile' : 'Message'}
           isPrimaryActionDisabled={isPrimaryActionDisabled}
           isPrimaryActionLoading={processingFriendAction}
           onPressPrimaryAction={handlePrimaryAction}
@@ -652,14 +669,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               ? () => setMessage('Share profile can be connected next.')
               : handleMessageUser
           }
-          isUploadingCover={uploadingCover}
           canEditProfilePhoto={isOwnProfile}
           canEditCoverImage={isOwnProfile}
-          onPressAvatar={isOwnProfile ? () => promptForImageSource('avatar') : undefined}
-          onPressHero={isOwnProfile ? () => promptForImageSource('cover') : undefined}
+          onPressAvatar={
+            isOwnProfile ? () => promptForImageSource('avatar') : undefined
+          }
+          onPressHero={
+            isOwnProfile ? () => promptForImageSource('cover') : undefined
+          }
         />
 
-        {message ? <ProfileMessageBanner message={message} onDismiss={() => setMessage(null)} /> : null}
+        {message ? (
+          <ProfileMessageBanner
+            message={message}
+            onDismiss={() => setMessage(null)}
+          />
+        ) : null}
 
         <View style={styles.sectionBlock}>
           <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
@@ -673,6 +698,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
                 filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
                 userId: isOwnProfile ? undefined : profile?.id,
                 firebaseUid: isOwnProfile ? undefined : profile?.firebaseUid,
+                title: profile?.displayName || 'Posts',
                 displayName: profile?.displayName,
               })
             }

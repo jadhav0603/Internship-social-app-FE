@@ -266,7 +266,6 @@ const ChatMessagingScreen = () => {
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'Messenger'>>();
   const routeParticipantUserId = route.params?.participantUserId?.trim() || '';
-  const messengerParams = (route.params ?? undefined) as RootStackParamList['Messenger'];
   const {hydrateUnread, upsertConversationUnread} = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
   const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
@@ -285,7 +284,6 @@ const ChatMessagingScreen = () => {
   const optimisticMessageIdByClientIdRef = useRef<Record<string, string>>({});
   const lastReconnectSyncAtRef = useRef<string | null>(null);
   const openedParticipantUserIdRef = useRef('');
-  const initialOpenHandledRef = useRef(false);
 
   useEffect(() => {
     selectedConversationRef.current = selectedConversation;
@@ -716,19 +714,6 @@ const ChatMessagingScreen = () => {
       displayName: participant.displayName || participant.email,
     });
   }, [navigation, selectedConversation]);
-
-  useEffect(() => {
-    if (initialOpenHandledRef.current) {
-      return;
-    }
-
-    if (!messengerParams?.participantUserId || directoryLoading || !currentUserId) {
-      return;
-    }
-
-    initialOpenHandledRef.current = true;
-    openConversation({participantUserId: messengerParams.participantUserId}).catch(() => {});
-  }, [currentUserId, directoryLoading, messengerParams?.participantUserId, openConversation]);
 
   const handleTypingChange = useCallback((isTyping: boolean) => {
     if (!selectedConversationRef.current) {
