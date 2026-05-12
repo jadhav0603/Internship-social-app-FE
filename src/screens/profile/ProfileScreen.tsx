@@ -20,7 +20,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -805,19 +805,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-      <LinearGradient
-        colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
-        style={styles.absoluteFill}
-        pointerEvents="none"
-      />
 
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-        <BlurView
-          style={styles.absoluteFill}
-          blurType="dark"
-          blurAmount={15}
-          reducedTransparencyFallbackColor="#0D0D0F"
-        />
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
@@ -835,17 +824,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               activeOpacity={0.7}
               onPress={() => navigation.navigate('Settings')}>
               <SettingsIcon />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.headerIconButton, signingOut ? styles.buttonDisabled : null]}
-              activeOpacity={0.7}
-              onPress={() => void handleSignOut()}
-              disabled={signingOut}>
-              {signingOut ? (
-                <ActivityIndicator color={Colors.text.primary} size="small" />
-              ) : (
-                <SignOutIcon />
-              )}
             </TouchableOpacity>
           </View>
         ) : (
