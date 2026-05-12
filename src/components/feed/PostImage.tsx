@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────
 //  PostImage — Full-width post image with fade overlay
 // ─────────────────────────────────────────────
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View, Image, ActivityIndicator, StyleSheet, Dimensions, Pressable,
 } from 'react-native';
@@ -73,19 +73,6 @@ const SoundIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
   </Svg>
 );
 
-const PlayIcon: React.FC = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M9 7L18 12L9 17V7Z"
-      stroke={Colors.text.primary}
-      strokeWidth={2.4}
-      strokeLinejoin="round"
-      strokeLinecap="round"
-      fill={Colors.text.primary}
-    />
-  </Svg>
-);
-
 export const PostImage: React.FC<PostImageProps> = ({
   uri,
   aspectRatio = 1,
@@ -96,25 +83,12 @@ export const PostImage: React.FC<PostImageProps> = ({
   onLike,
 }) => {
   const [loading, setLoading] = useState(true);
-  const [isPausedByUser, setIsPausedByUser] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
   const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
   const imageHeight = CARD_W / clampedAspectRatio;
   const isVideo = mediaType === 'video' ;
   const fallbackImageUri = posterUri || uri;
-
-  useEffect(() => {
-    if (!shouldPlay) {
-      setIsPausedByUser(false);
-    }
-  }, [shouldPlay]);
-
-  const isPaused = !shouldPlay || isPausedByUser;
-
-  const handleVideoPress = () => {
-    setIsPausedByUser((prev) => !prev);
-  };
 
   const handleSoundPress = () => {
     setIsMuted((prev) => !prev);
@@ -125,7 +99,6 @@ export const PostImage: React.FC<PostImageProps> = ({
       <DoubleTapToLike
         isLiked={isLiked}
         onLike={onLike}
-        onSingleTap={isVideo ? handleVideoPress : undefined}
       >
         {isVideo ? (
           <>
@@ -136,7 +109,7 @@ export const PostImage: React.FC<PostImageProps> = ({
               useTextureView
               resizeMode="cover"
               repeat
-              paused={isPaused}
+              paused={!shouldPlay}
               muted={isMuted}
               controls={false}
               ignoreSilentSwitch="ignore"
@@ -148,14 +121,6 @@ export const PostImage: React.FC<PostImageProps> = ({
               onLoad={() => setLoading(false)}
               onError={() => setLoading(false)}
             />
-            
-            {isPaused ? (
-              <View pointerEvents="none" style={styles.videoTapLayer}>
-                <View style={styles.playBadge}>
-                  <PlayIcon />
-                </View>
-              </View>
-            ) : null}
 
             <Pressable
               style={styles.soundButton}
@@ -211,25 +176,6 @@ const styles = StyleSheet.create({
     left:     0,
     right:    0,
     height:   80,
-  },
-
-  videoTapLayer: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1,
-    elevation: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  playBadge: {
-    marginTop: 300,
-    minWidth: 76,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
   },
 
   soundButton: {
