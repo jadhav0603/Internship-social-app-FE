@@ -1,6 +1,6 @@
 import auth from '@react-native-firebase/auth';
-import axios from 'axios';
-import {API_BASE_URL} from '../config/api';
+import axios, {AxiosInstance} from 'axios';
+import {createApiAxiosClients, requestWithAxiosFallback} from './apiClient';
 import {
   CommentItem,
   CommentContextResponse,
@@ -27,23 +27,19 @@ type UserDirectoryResponse = {
   }>;
 };
 
-const socialClient = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 15_000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
+const attachAuthToken = (client: AxiosInstance) => {
+  client.interceptors.request.use(async config => {
+    const token = await auth().currentUser?.getIdToken();
 
-socialClient.interceptors.request.use(async config => {
-  const token = await auth().currentUser?.getIdToken();
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+    return config;
+  });
+};
 
-  return config;
-});
+const socialClients = createApiAxiosClients(attachAuthToken);
 
 const normalizeApiError = (error: unknown, fallbackMessage: string) => {
   if (axios.isAxiosError(error)) {
@@ -58,9 +54,11 @@ const normalizeApiError = (error: unknown, fallbackMessage: string) => {
   return new Error(fallbackMessage);
 };
 
-const unwrap = async <T>(request: Promise<{data: ApiEnvelope<T>}>): Promise<T> => {
+const unwrap = async <T>(
+  request: (client: AxiosInstance) => Promise<{data: ApiEnvelope<T>}>,
+): Promise<T> => {
   try {
-    const response = await request;
+    const response = await requestWithAxiosFallback(socialClients, request);
 
     if (!response.data?.success) {
       throw new Error(response.data?.message || 'Request failed.');
@@ -75,7 +73,7 @@ const unwrap = async <T>(request: Promise<{data: ApiEnvelope<T>}>): Promise<T> =
 export const socialApi = {
   togglePostLike: async (postId: string): Promise<ToggleLikeResponse> => {
     const data = await unwrap<{action: 'liked' | 'unliked'; likeSummary: ToggleLikeResponse['likeSummary']}>(
-      socialClient.post(`/posts/${postId}/like`),
+      client => client.post(`/posts/${postId}/like`),
     );
 
     return {
@@ -86,7 +84,7 @@ export const socialApi = {
 
   getPostLikes: (postId: string, page: number = 1, limit: number = 30) =>
     unwrap<TargetLikesResponse>(
-      socialClient.get(`/posts/${postId}/likes`, {
+      client => client.get(`/posts/${postId}/likes`, {
         params: {page, limit},
       }),
     ),
@@ -97,14 +95,14 @@ export const socialApi = {
     limit: number = 15,
   ) =>
     unwrap<PaginatedCommentsResponse>(
-      socialClient.get(`/posts/${postId}/comments`, {
+      client => client.get(`/posts/${postId}/comments`, {
         params: {page, limit},
       }),
     ),
 
   createPostComment: (postId: string, text: string, mentionedUserIds: string[] = []) =>
     unwrap<{comment: CommentItem}>(
-      socialClient.post(`/posts/${postId}/comments`, {
+      client => client.post(`/posts/${postId}/comments`, {
         text,
         mentionedUserIds,
       }),
@@ -116,19 +114,19 @@ export const socialApi = {
     limit: number = 10,
   ) =>
     unwrap<CommentRepliesResponse>(
-      socialClient.get(`/comments/${commentId}/replies`, {
+      client => client.get(`/comments/${commentId}/replies`, {
         params: {page, limit},
       }),
     ),
 
   getCommentContext: (commentId: string) =>
     unwrap<CommentContextResponse>(
-      socialClient.get(`/comments/${commentId}/context`),
+      client => client.get(`/comments/${commentId}/context`),
     ),
 
   replyToComment: (commentId: string, text: string, mentionedUserIds: string[] = []) =>
     unwrap<{comment: CommentItem}>(
-      socialClient.post(`/comments/${commentId}/replies`, {
+      client => client.post(`/comments/${commentId}/replies`, {
         text,
         mentionedUserIds,
       }),
@@ -136,7 +134,7 @@ export const socialApi = {
 
   toggleCommentLike: async (commentId: string): Promise<ToggleLikeResponse> => {
     const data = await unwrap<{action: 'liked' | 'unliked'; likeSummary: ToggleLikeResponse['likeSummary']}>(
-      socialClient.post(`/comments/${commentId}/like`),
+      client => client.post(`/comments/${commentId}/like`),
     );
 
     return {
@@ -147,12 +145,12 @@ export const socialApi = {
 
   deleteComment: (commentId: string) =>
     unwrap<{comment: CommentItem}>(
-      socialClient.delete(`/comments/${commentId}`),
+      client => client.delete(`/comments/${commentId}`),
     ),
 
   pinComment: (commentId: string, isPinned: boolean) =>
     unwrap<{comment: CommentItem}>(
-      socialClient.post(`/comments/${commentId}/pin`, {
+      client => client.post(`/comments/${commentId}/pin`, {
         isPinned,
       }),
     ),
@@ -160,14 +158,14 @@ export const socialApi = {
 
   toggleSavePost: async (postId: string) => {
     const data = await unwrap<{isBookmarked: boolean; action: 'saved' | 'unsaved'; savesCount: number}>(
-      socialClient.post(`/posts/${postId}/save`),
+      client => client.post(`/posts/${postId}/save`),
     );
     return data;
   },
 
   getProfiles: async () => {
     const data = await unwrap<UserDirectoryResponse>(
-      socialClient.get('/friends/directory', {
+      client => client.get('/friends/directory', {
         params: {limit: 30},
       }),
     );
@@ -188,7 +186,7 @@ export const socialApi = {
    */
   searchMentionUsers: (query: string, limit = 8) =>
     unwrap<MentionUser[]>(
-      socialClient.get('/users/mention-search', {
+      client => client.get('/users/mention-search', {
         params: {q: query, limit},
       }),
     ),

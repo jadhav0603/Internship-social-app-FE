@@ -1,6 +1,6 @@
 import auth from '@react-native-firebase/auth';
 
-import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 
 export type UserSearchItem = {
   id?: string;
@@ -105,6 +105,37 @@ type SearchResponsePayload = Partial<SearchResponse> &
     places?: PlaceSearchItem[] | null;
   };
 
+const SEARCH_CACHE_TTL_MS = 30_000;
+const TRENDING_CACHE_TTL_MS = 120_000;
+
+const searchResponseCache = new Map<string, {expiresAt: number; response: SearchResponse}>();
+let trendingSearchesCache: {expiresAt: number; limit: number; items: TrendingSearchItem[]} | null = null;
+
+const getNow = () => Date.now();
+
+const getSearchCacheKey = ({
+  limit,
+  page,
+  query,
+}: SearchRequestParams) => `${query.trim().toLowerCase()}::${page}::${limit}`;
+
+const getCachedSearchResponse = (key: string) => {
+  const cached = searchResponseCache.get(key);
+  if (!cached || cached.expiresAt <= getNow()) {
+    searchResponseCache.delete(key);
+    return null;
+  }
+
+  return cached.response;
+};
+
+const setCachedSearchResponse = (key: string, response: SearchResponse) => {
+  searchResponseCache.set(key, {
+    expiresAt: getNow() + SEARCH_CACHE_TTL_MS,
+    response,
+  });
+};
+
 const getJsonHeaders = (token?: string) => {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -137,7 +168,7 @@ const assertSuccessfulResponse = (
   fallbackMessage: string,
 ) => {
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.message || fallbackMessage);
+    throw markNonRetryable(new Error(payload?.message || fallbackMessage));
   }
 };
 
@@ -215,6 +246,13 @@ export const getSearchResults = async ({
   trackSearch = false,
   query,
 }: SearchRequestParams): Promise<SearchResponse> => {
+  const cacheKey = getSearchCacheKey({limit, page, query});
+  const cachedResponse = !trackSearch ? getCachedSearchResponse(cacheKey) : null;
+
+  if (cachedResponse) {
+    return cachedResponse;
+  }
+
   const token = trackSearch ? await getCurrentUserToken(false) : '';
   const shouldTrackSearch = trackSearch && query.trim().length >= 2;
   const searchParams = new URLSearchParams({
@@ -224,7 +262,7 @@ export const getSearchResults = async ({
     persistRecent: shouldTrackSearch ? 'true' : 'false',
   });
 
-  const response = await fetch(`${API_BASE_URL}/search?${searchParams.toString()}`, {
+  const response = await fetchApiWithFallback(`/search?${searchParams.toString()}`, {
     method: 'GET',
     headers: getJsonHeaders(token),
   });
@@ -237,12 +275,18 @@ export const getSearchResults = async ({
     throw new Error('Search response was empty.');
   }
 
-  return normalizeSearchResponse(payload, query, page, limit);
+  const normalizedResponse = normalizeSearchResponse(payload, query, page, limit);
+
+  if (!trackSearch) {
+    setCachedSearchResponse(cacheKey, normalizedResponse);
+  }
+
+  return normalizedResponse;
 };
 
 export const getRecentSearches = async () => {
   const token = await getCurrentUserToken(true);
-  const response = await fetch(`${API_BASE_URL}/search/recent`, {
+  const response = await fetchApiWithFallback('/search/recent', {
     method: 'GET',
     headers: getJsonHeaders(token),
   });
@@ -255,7 +299,7 @@ export const getRecentSearches = async () => {
 
 export const clearRecentSearches = async () => {
   const token = await getCurrentUserToken(true);
-  const response = await fetch(`${API_BASE_URL}/search/recent`, {
+  const response = await fetchApiWithFallback('/search/recent', {
     method: 'DELETE',
     headers: getJsonHeaders(token),
   });
@@ -269,11 +313,19 @@ export const clearRecentSearches = async () => {
 };
 
 export const getTrendingSearches = async (limit = 10) => {
+  if (
+    trendingSearchesCache &&
+    trendingSearchesCache.limit >= limit &&
+    trendingSearchesCache.expiresAt > getNow()
+  ) {
+    return trendingSearchesCache.items.slice(0, limit);
+  }
+
   const searchParams = new URLSearchParams({
     limit: `${limit}`,
   });
 
-  const response = await fetch(`${API_BASE_URL}/search/trending?${searchParams.toString()}`, {
+  const response = await fetchApiWithFallback(`/search/trending?${searchParams.toString()}`, {
     method: 'GET',
     headers: getJsonHeaders(),
   });
@@ -281,5 +333,12 @@ export const getTrendingSearches = async (limit = 10) => {
   const payload = parseJsonPayload<TrendingSearchesResponse>(await response.text());
   assertSuccessfulResponse(response, payload, 'Unable to load trending searches right now.');
 
-  return Array.isArray(payload?.trendingSearches) ? payload.trendingSearches : [];
+  const items = Array.isArray(payload?.trendingSearches) ? payload.trendingSearches : [];
+  trendingSearchesCache = {
+    expiresAt: getNow() + TRENDING_CACHE_TTL_MS,
+    limit,
+    items,
+  };
+
+  return items;
 };

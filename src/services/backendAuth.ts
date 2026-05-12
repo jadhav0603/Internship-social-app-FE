@@ -1,4 +1,4 @@
-import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 
 export type BackendUser = {
   id: string;
@@ -48,7 +48,7 @@ const callBackendAuth = async <TResponse>(
   method: 'GET' | 'POST' | 'PUT',
   body?: Record<string, string | undefined>,
 ): Promise<TResponse> => {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -60,7 +60,7 @@ const callBackendAuth = async <TResponse>(
   const payload = (await response.json()) as BackendAuthResponse<TResponse>;
 
   if (!response.ok || !payload.success || !payload.data) {
-    throw new Error(payload.message || 'Backend authentication failed.');
+    throw markNonRetryable(new Error(payload.message || 'Backend authentication failed.'));
   }
 
   return payload.data;

@@ -6,6 +6,11 @@ import { useFeedStore } from '../store/feedStore';
 import { feedApi }      from '../api/feedApi';
 import { socialApi } from '../api/socialApi';
 
+const FEED_CACHE_TTL_MS = 45_000;
+
+let initialFeedPromise: Promise<Awaited<ReturnType<typeof feedApi.getPosts>>> | null = null;
+let lastInitialFeedLoadedAt = 0;
+
 const toErrorMessage = (error: unknown): string => {
   if (error instanceof Error) {
     return error.message;
@@ -31,7 +36,14 @@ export function useFeed() {
     if (isLoading || posts.length > 0) return;
     setLoading(true);
     try {
-      const data = await feedApi.getPosts(null);
+      if (!initialFeedPromise || Date.now() - lastInitialFeedLoadedAt >= FEED_CACHE_TTL_MS) {
+        initialFeedPromise = feedApi.getPosts(null).finally(() => {
+          initialFeedPromise = null;
+        });
+      }
+
+      const data = await initialFeedPromise;
+      lastInitialFeedLoadedAt = Date.now();
       setPosts(data.posts, data.nextCursor);
     } catch (error) {
       warnFeedFailure('Failed to load feed:', error);
@@ -46,6 +58,7 @@ export function useFeed() {
     setRefreshing(true);
     try {
       const data = await feedApi.getPosts(null);
+      lastInitialFeedLoadedAt = Date.now();
       setPosts(data.posts, data.nextCursor);
     } catch (error) {
       warnFeedFailure('Failed to refresh feed:', error);

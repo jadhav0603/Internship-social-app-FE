@@ -1,6 +1,7 @@
 import auth from '@react-native-firebase/auth';
 import {NativeModules} from 'react-native';
 import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback} from '../api/apiClient';
 
 export type ThemeMode = 'dark' | 'light';
 
@@ -212,7 +213,8 @@ const callSettingsApi = async <TData = undefined, TBody extends Record<string, u
 
   for (const baseUrl of baseUrlCandidates) {
     try {
-      response = await fetch(`${baseUrl}${path}`, {
+      response = await fetchApiWithFallback(path, {
+        baseUrls: [baseUrl],
         method,
         headers: {
           Authorization: `Bearer ${token}`,

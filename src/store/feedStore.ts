@@ -41,14 +41,22 @@ export const useFeedStore = create<FeedStore>((set) => ({
   prependPost:    (post) => set((s) => {
     // Avoid duplicate if the post already exists (e.g. from a refresh while we were prepending)
     if (s.posts.some((p) => p.id === post.id)) return s;
-    return { posts: [post, ...s.posts] };
+    return { posts: [post, ...s.posts], hasMore: s.hasMore };
   }),
-  appendPosts:    (posts, nextCursor) => set((s) => ({
-    // Filter out duplicates
-    posts: [...s.posts, ...posts.filter((p) => !s.posts.some((sp) => sp.id === p.id))],
-    nextCursor,
-    hasMore: !!nextCursor,
-  })),
+  appendPosts:    (posts, nextCursor) => set((s) => {
+    const existingIds = new Set(s.posts.map((post) => post.id));
+    const uniquePosts = posts.filter((post) => !existingIds.has(post.id));
+
+    if (uniquePosts.length === 0 && s.nextCursor === nextCursor && s.hasMore === !!nextCursor) {
+      return s;
+    }
+
+    return {
+      posts: uniquePosts.length > 0 ? [...s.posts, ...uniquePosts] : s.posts,
+      nextCursor,
+      hasMore: !!nextCursor,
+    };
+  }),
   updatePost:     (postId, updater) => set((s) => ({
     posts: s.posts.map((p) => (p.id === postId ? updater(p) : p)),
   })),

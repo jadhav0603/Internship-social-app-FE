@@ -260,11 +260,12 @@ const styles = StyleSheet.create({
     height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{translateY: -2}],
   },
   tabInner: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    gap: 3,
   },
   activeDot: {
     width: 4,
@@ -278,6 +279,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    transform: [{translateY: -2}],
     shadowColor: Colors.accent.purple,
     shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.4,

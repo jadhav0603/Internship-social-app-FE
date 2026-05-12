@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {memo, useMemo} from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import {Colors} from '../../theme';
 import {type ProfileTabKey} from './ProfileTabs';
@@ -25,18 +25,21 @@ type ProfilePostGridProps = {
   onPressPost: (postId: string, activeTab: ProfileTabKey) => void;
 };
 
-export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
+export const ProfilePostGrid: React.FC<ProfilePostGridProps> = memo(({
   loading,
   activeTab,
   posts,
   onPressPost,
 }) => {
-  const filteredPosts =
-    activeTab === 'images'
-      ? posts.filter(post => post.postType === 'image' || post.mediaType === 'image')
-      : activeTab === 'videos'
-        ? posts.filter(post => post.postType === 'video' || post.mediaType === 'video')
-        : posts;
+  const filteredPosts = useMemo(
+    () =>
+      activeTab === 'images'
+        ? posts.filter(post => post.postType === 'image' || post.mediaType === 'image')
+        : activeTab === 'videos'
+          ? posts.filter(post => post.postType === 'video' || post.mediaType === 'video')
+          : posts,
+    [activeTab, posts],
+  );
 
   if (loading && posts.length === 0) {
     return (
@@ -97,6 +100,7 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
               <Image
                 source={{uri: post.thumbnailUrl || post.image || post.mediaUrl}}
                 style={styles.postImage}
+                resizeMethod="resize"
               />
             )}
           </View>
@@ -104,4 +108,4 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
       ))}
     </View>
   );
-};
+});

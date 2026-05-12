@@ -3,6 +3,7 @@ import {Post} from '../types';
 import {MOCK_STORIES} from '../data/mockData';
 import {getApiBaseUrlCandidates} from '../config/api';
 import {POSTS_PER_PAGE} from '../global/constants';
+import {fetchApiWithFallback, markNonRetryable} from './apiClient';
 
 type BackendResponse<TData> = {
   success: boolean;
@@ -51,7 +52,8 @@ const callFeedApi = async <TData>(
 
   for (const baseUrl of baseUrlCandidates) {
     try {
-      const response = await fetch(`${baseUrl}${path}`, {
+      const response = await fetchApiWithFallback(path, {
+        baseUrls: [baseUrl],
         method,
         headers: {
           Authorization: `Bearer ${token}`,
@@ -65,8 +67,7 @@ const callFeedApi = async <TData>(
           payload.message || `Feed request failed (${response.status}).`,
         ) as RetryableError;
 
-        requestError.nonRetryable = true;
-        throw requestError;
+        throw markNonRetryable(requestError);
       }
 
       cachedWorkingFeedApiBaseUrl = baseUrl;
@@ -124,6 +125,6 @@ export const feedApi = {
   },
 
   likePost: (postId: string) => callFeedApi(`/posts/${postId}/like`, 'POST').catch(() => null),
-  unlikePost: (postId: string) => callFeedApi(`/posts/${postId}/like`, 'DELETE').catch(() => null),
-  bookmarkPost: (postId: string) => callFeedApi(`/posts/${postId}/bookmark`, 'POST').catch(() => null),
+  unlikePost: (postId: string) => callFeedApi(`/posts/${postId}/like`, 'POST').catch(() => null),
+  bookmarkPost: (postId: string) => callFeedApi(`/posts/${postId}/save`, 'POST').catch(() => null),
 };

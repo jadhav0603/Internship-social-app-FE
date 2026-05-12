@@ -1,5 +1,5 @@
-import {API_BASE_URL} from '../config/api';
 import {type Post} from '../types';
+import {fetchApiWithFallback, markNonRetryable} from './apiClient';
 
 type PostsResponse = {
   success: boolean;
@@ -46,7 +46,7 @@ const readJsonResponse = async <T>(
 
 export const postsApi = {
   getMyPosts: async (token: string): Promise<Post[]> => {
-    const response = await fetch(`${API_BASE_URL}/posts/me`, {
+    const response = await fetchApiWithFallback('/posts/me', {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -60,13 +60,13 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to load posts.');
+      throw markNonRetryable(new Error(payload.message || 'Unable to load posts.'));
     }
 
     return payload.data;
   },
   getUserPosts: async (token: string, identifier: string): Promise<Post[]> => {
-    const response = await fetch(`${API_BASE_URL}/posts?authorId=${encodeURIComponent(identifier)}`, {
+    const response = await fetchApiWithFallback(`/posts?authorId=${encodeURIComponent(identifier)}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -80,7 +80,7 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to load posts.');
+      throw markNonRetryable(new Error(payload.message || 'Unable to load posts.'));
     }
 
     return Array.isArray(payload.data)
@@ -101,8 +101,11 @@ export const postsApi = {
     if (params.tag) searchParams.set('tag', params.tag);
 
     const query = searchParams.toString();
-    const response = await fetch(
-      `${API_BASE_URL}/posts/feed${query ? `?${query}` : ''}`,
+    const hasListingFilters = Boolean(
+      params.authorId || params.location || params.postId || params.tag,
+    );
+    const response = await fetchApiWithFallback(
+      `${hasListingFilters ? '/posts' : '/posts/feed'}${query ? `?${query}` : ''}`,
       {
         method: 'GET',
         headers: {
@@ -118,7 +121,7 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to load posts.');
+      throw markNonRetryable(new Error(payload.message || 'Unable to load posts.'));
     }
 
     return {

@@ -12,11 +12,13 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     padding: 16,
-    paddingBottom: 40,
+    paddingBottom: 72,
   },
   leftContainer: {
     flex: 1,
     marginRight: 60,
+    minWidth: 0,
+    transform: [{translateY: -16}],
   },
   authorRow: {
     flexDirection: 'row',
@@ -35,11 +37,16 @@ export const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
     fontWeight: 'bold',
+    flexShrink: 1,
   },
   authorTextBlock: {
     flex: 1,
     marginRight: 12,
     minWidth: 0,
+  },
+  authorNamePressable: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
   },
   likedByText: {
     color: 'rgba(255,255,255,0.78)',
@@ -62,9 +69,19 @@ export const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
   },
+  captionPressable: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  seeMoreInline: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
   rightContainer: {
     alignItems: 'center',
     gap: 20,
+    marginBottom: 22,
   },
   actionButton: {
     alignItems: 'center',
@@ -72,7 +89,7 @@ export const styles = StyleSheet.create({
   actionText: {
     color: '#fff',
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 0,
     fontWeight: '600',
   },
 });

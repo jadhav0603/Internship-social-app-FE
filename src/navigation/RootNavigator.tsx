@@ -3,10 +3,7 @@ import {
   NavigationContainer,
   createNavigationContainerRef,
 } from '@react-navigation/native';
-import {
-  createBottomTabNavigator,
-  type BottomTabBarProps,
-} from '@react-navigation/bottom-tabs';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {HomeScreen} from '../screens/home/HomeScreen';
 import {SearchScreen} from '../screens/search/SearchScreen';
@@ -158,9 +155,7 @@ const ProfileRouteScreen: React.FC = () => {
   return <ProfileScreen onSignOut={onSignOut} />;
 };
 
-const renderBottomNavBar = (props: BottomTabBarProps) => (
-  props.state.routes[props.state.index]?.name === 'Reels' ? null : <BottomNavBar {...props} />
-);
+const renderBottomNavBar = (props: Parameters<typeof BottomNavBar>[0]) => <BottomNavBar {...props} />;
 
 const MainTabs: React.FC = () => (
   <Tab.Navigator

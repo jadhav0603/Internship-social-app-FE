@@ -14,12 +14,16 @@ import {
   Animated,
   PanResponder,
 } from 'react-native';
-import { useIsFocused } from '@react-navigation/native';
+import auth from '@react-native-firebase/auth';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
 import { reelsApi } from '../../api/reelsApi';
 import { ReelPlayer } from '../../components/reels/ReelPlayer';
 import { ReelActions } from '../../components/reels/ReelActions';
-import { SCREEN_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.styles';
+import { REEL_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.styles';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
+import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 interface ShareUser {
   id: string;
@@ -41,6 +45,20 @@ interface ReelComment {
     photoURL?: string;
   } | null;
 }
+
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const BackIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 18l-6-6 6-6"
+      stroke="#ffffff"
+      strokeWidth={2.1}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
 
 const getResponseData = (response: any) => response?.data ?? response;
 
@@ -72,15 +90,6 @@ const getAuthorName = (comment: ReelComment) =>
 const getAuthorAvatar = (comment: ReelComment) =>
   comment.author?.photoURL || `https://i.pravatar.cc/100?u=${comment.author?.id || comment.id}`;
 
-const extractHashtags = (...values: Array<string | undefined>) =>
-  Array.from(
-    new Set(
-      values
-        .join(' ')
-        .match(/#[\p{L}\p{N}_]+/gu) || [],
-    ),
-  );
-
 const flattenComments = (comments: ReelComment[]) =>
   comments.flatMap((comment) => [
     comment,
@@ -106,6 +115,8 @@ const getLikedByText = (reel: Reel) => {
 
 export const ReelsScreen = () => {
   const isFocused = useIsFocused();
+  const navigation = useNavigation<NavigationProp>();
+  const currentFirebaseUid = auth().currentUser?.uid || '';
   const {
     reels,
     setReels,
@@ -364,6 +375,60 @@ export const ReelsScreen = () => {
     }
   }, [updateReel]);
 
+  const handleSave = useCallback(async (reelId: string, isBookmarked: boolean, currentSaves: number) => {
+    const nextBookmarked = !isBookmarked;
+    const nextSaves = nextBookmarked
+      ? currentSaves + 1
+      : Math.max(0, currentSaves - 1);
+
+    updateReel(reelId, {
+      isBookmarked: nextBookmarked,
+      savesCount: nextSaves,
+    });
+
+    try {
+      const result = await reelsApi.saveReel(reelId);
+      const payload = getResponseData(result);
+      updateReel(reelId, {
+        isBookmarked: typeof payload?.isBookmarked === 'boolean' ? payload.isBookmarked : nextBookmarked,
+        savesCount: typeof payload?.savesCount === 'number' ? payload.savesCount : nextSaves,
+      });
+    } catch {
+      updateReel(reelId, {
+        isBookmarked,
+        savesCount: currentSaves,
+      });
+    }
+  }, [updateReel]);
+
+  const handleNavigateBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
+    navigation.navigate('MainTabs');
+  }, [navigation]);
+
+  const openAuthorProfile = useCallback((reel: Reel) => {
+    const authorFirebaseUid = reel.author?.firebaseUid;
+    const isOwnReel = Boolean(
+      currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
+    );
+
+    if (isOwnReel) {
+      navigation.navigate('Profile');
+      return;
+    }
+
+    navigation.navigate('UserProfile', {
+      userId: reel.author?.id,
+      firebaseUid: authorFirebaseUid,
+      displayName: reel.author?.displayName,
+      source: 'internal',
+    });
+  }, [currentFirebaseUid, navigation]);
+
   const openComments = useCallback((reelId: string) => {
     isClosingCommentsRef.current = false;
     commentSheetY.setValue(0);
@@ -372,13 +437,6 @@ export const ReelsScreen = () => {
     setReplyingToComment(null);
     fetchComments(reelId);
   }, [commentSheetY, fetchComments]);
-
-  const openRelatedDetails = useCallback((reelId: string) => {
-    setActiveDetailsReelId(reelId);
-    if (!commentsByReel[reelId]) {
-      fetchComments(reelId);
-    }
-  }, [commentsByReel, fetchComments]);
 
   const submitComment = useCallback(async () => {
     const text = commentDraft.trim();
@@ -530,40 +588,50 @@ export const ReelsScreen = () => {
     ({ item, index }: { item: Reel; index: number }) => {
       const isVisible = isFocused && index === viewableIndex;
       const shouldPreload = isFocused && Math.abs(index - viewableIndex) <= 4;
+      const authorFirebaseUid = item.author?.firebaseUid;
+      const isOwnReel = Boolean(
+        currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
+      );
       return (
         <View style={styles.reelContainer}>
-          <ReelPlayer
-            url={item.mediaUrl}
-            thumbnailUrl={item.thumbnailUrl}
-            isVisible={isVisible}
-            shouldPreload={shouldPreload}
-            onDoubleTap={() => handleDoubleTapLike(item)}
-          />
+          <View style={styles.videoFrame}>
+            <ReelPlayer
+              url={item.mediaUrl}
+              thumbnailUrl={item.thumbnailUrl}
+              isVisible={isVisible}
+              shouldPreload={shouldPreload}
+              onDoubleTap={() => handleDoubleTapLike(item)}
+            />
+          </View>
           <ReelActions
             likes={item.likesCount ?? 0}
             comments={item.commentsCount ?? commentsByReel[item.id]?.length ?? 0}
             isLiked={item.isLiked}
             isFollowing={item.isFollowing}
+            isBookmarked={item.isBookmarked}
             authorName={item.author?.displayName || 'User'}
             authorAvatar={item.author?.photoURL || ''}
             caption={item.caption || ''}
             likedByText={getLikedByText(item)}
+            showFollowButton={!isOwnReel}
             onLike={() => handleLike(item.id, item.isLiked, item.likesCount)}
             onComment={() => openComments(item.id)}
+            onSave={() => handleSave(item.id, item.isBookmarked, item.savesCount ?? 0)}
             onShare={() => openShareSheet(item.id)}
             onFollow={() => handleFollow(item.author?.id, item.id, item.isFollowing)}
-            onAuthorPress={() => openRelatedDetails(item.id)}
+            onAuthorPress={() => openAuthorProfile(item)}
+            onCaptionPress={() => openRelatedDetails(item.id)}
           />
         </View>
       );
     },
-    [commentsByReel, handleDoubleTapLike, handleFollow, handleLike, isFocused, openComments, openRelatedDetails, openShareSheet, viewableIndex]
+    [commentsByReel, currentFirebaseUid, handleDoubleTapLike, handleFollow, handleLike, handleSave, isFocused, openAuthorProfile, openComments, openRelatedDetails, openShareSheet, viewableIndex]
   );
 
   const getItemLayout = useCallback(
     (_: any, index: number) => ({
-      length: SCREEN_HEIGHT,
-      offset: SCREEN_HEIGHT * index,
+      length: REEL_HEIGHT,
+      offset: REEL_HEIGHT * index,
       index,
     }),
     [],
@@ -576,10 +644,12 @@ export const ReelsScreen = () => {
     : null;
   const activeDetailsComments = activeDetailsReelId ? commentsByReel[activeDetailsReelId] || [] : [];
   const activeDetailsFlatComments = flattenComments(activeDetailsComments);
-  const activeDetailsHashtags = extractHashtags(
-    activeDetailsReel?.caption,
-    ...activeDetailsFlatComments.map((comment) => comment.text),
-  );
+  const openRelatedDetails = useCallback((reelId: string) => {
+    setActiveDetailsReelId(reelId);
+    if (!commentsByReel[reelId]) {
+      fetchComments(reelId);
+    }
+  }, [commentsByReel, fetchComments]);
 
   const renderCommentThread = useCallback((comment: ReelComment, isReply = false) => (
     <View style={[styles.commentThread, isReply && styles.replyThread]} key={comment.id}>
@@ -671,6 +741,13 @@ export const ReelsScreen = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <TouchableOpacity
+        style={styles.backButton}
+        activeOpacity={0.78}
+        onPress={handleNavigateBack}
+      >
+        <BackIcon />
+      </TouchableOpacity>
       <FlatList
         data={reels}
         renderItem={renderItem}
@@ -682,13 +759,14 @@ export const ReelsScreen = () => {
         onEndReached={() => fetchReels(false)}
         onEndReachedThreshold={0.5}
         getItemLayout={getItemLayout}
+        contentContainerStyle={reels.length === 0 ? styles.emptyListContent : undefined}
         removeClippedSubviews={false}
         maxToRenderPerBatch={8}
         windowSize={11}
         initialNumToRender={7}
         decelerationRate="fast"
         ListEmptyComponent={
-          <View style={[styles.container, styles.centered]}>
+          <View style={styles.emptyState}>
             <Text style={styles.emptyText}>No reels found. Try again later.</Text>
           </View>
         }
@@ -823,18 +901,6 @@ export const ReelsScreen = () => {
                     <View style={styles.relatedSection}>
                       <Text style={styles.relatedSectionTitle}>Caption</Text>
                       <Text style={styles.relatedCaption}>{activeDetailsReel.caption}</Text>
-                    </View>
-                  ) : null}
-                  {activeDetailsHashtags.length > 0 ? (
-                    <View style={styles.relatedSection}>
-                      <Text style={styles.relatedSectionTitle}>Hashtags</Text>
-                      <View style={styles.hashtagWrap}>
-                        {activeDetailsHashtags.map((tag) => (
-                          <View style={styles.hashtagPill} key={tag}>
-                            <Text style={styles.hashtagText}>{tag}</Text>
-                          </View>
-                        ))}
-                      </View>
                     </View>
                   ) : null}
                   <Text style={styles.relatedSectionTitle}>Comments</Text>

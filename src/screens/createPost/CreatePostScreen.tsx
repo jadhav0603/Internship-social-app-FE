@@ -227,6 +227,7 @@ export const CreatePostScreen: React.FC = () => {
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
   const uploadRequestRef = useRef(0);
+  const uploadPromiseRef = useRef<Promise<CreatePostMediaPayload | null> | null>(null);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
@@ -244,7 +245,7 @@ export const CreatePostScreen: React.FC = () => {
     }
 
     if (isImagePost) {
-      return Boolean(media.uri.trim()) && isImageLoaded && !isUploading && !isSubmitting;
+      return Boolean(media.uri.trim()) && isImageLoaded && !isSubmitting;
     }
 
     return Boolean(uploadedMedia && media.uri.trim()) && !isUploading && !isSubmitting;
@@ -262,8 +263,10 @@ export const CreatePostScreen: React.FC = () => {
   const mediaPickerOptions = useMemo<CameraOptions & ImageLibraryOptions>(() => ({
     mediaType: resourceType === 'video' ? 'video' : 'photo',
     selectionLimit: 1,
-    quality: 0.9,
-    videoQuality: 'high',
+    quality: 0.8,
+    videoQuality: 'medium',
+    maxWidth: 1600,
+    maxHeight: 1600,
     presentationStyle: 'fullScreen',
     includeExtra: false,
   }), [resourceType]);
@@ -274,25 +277,36 @@ export const CreatePostScreen: React.FC = () => {
     setUploadedMedia(null);
     setIsUploading(true);
 
-    try {
+    const uploadPromise = (async () => {
       const nextUploadedMedia = await uploadMedia(nextMedia);
 
       if (uploadRequestRef.current !== requestId) {
-        return;
+        return null;
       }
 
       setUploadedMedia(nextUploadedMedia);
       setError('');
+      return nextUploadedMedia;
+    })();
+
+    uploadPromiseRef.current = uploadPromise;
+
+    try {
+      return await uploadPromise;
     } catch (nextError) {
       if (uploadRequestRef.current !== requestId) {
-        return;
+        return null;
       }
 
       setUploadedMedia(null);
       setError(nextError instanceof Error ? nextError.message : 'Unable to upload media.');
+      return null;
     } finally {
       if (uploadRequestRef.current === requestId) {
         setIsUploading(false);
+      }
+      if (uploadPromiseRef.current === uploadPromise) {
+        uploadPromiseRef.current = null;
       }
     }
   };
@@ -313,6 +327,8 @@ export const CreatePostScreen: React.FC = () => {
 
     if (nextResourceType === 'video') {
       await uploadPickedMedia(nextMedia);
+    } else {
+      void uploadPickedMedia(nextMedia);
     }
   };
 
@@ -339,8 +355,9 @@ export const CreatePostScreen: React.FC = () => {
   const handleChangeType = (nextType: CreatePostType) => {
     uploadRequestRef.current += 1;
     setResourceType(nextType);
-    setMedia(getDefaultMediaDraft(nextType === 'text' ? 'image' : nextType));
+      setMedia(getDefaultMediaDraft(nextType === 'text' ? 'image' : nextType));
     setUploadedMedia(null);
+    uploadPromiseRef.current = null;
     setSelectedFilter('original');
     setIsImageLoaded(false);
     setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
@@ -489,7 +506,10 @@ export const CreatePostScreen: React.FC = () => {
     try {
       const nextUploadedMedia =
         resourceType === 'image'
-          ? applySelectedFilterToUploadedMedia(await uploadMedia(media), selectedFilter)
+          ? applySelectedFilterToUploadedMedia(
+              uploadedMedia || (await uploadPromiseRef.current) || (await uploadMedia(media)),
+              selectedFilter,
+            )
           : uploadedMedia;
 
       if (!nextUploadedMedia) {

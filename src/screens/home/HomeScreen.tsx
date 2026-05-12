@@ -4,6 +4,7 @@ import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
+  InteractionManager,
   Platform,
   RefreshControl,
   StatusBar,
@@ -142,10 +143,13 @@ export const HomeScreen: React.FC = () => {
         }
       };
 
-      loadFriendRequestCount().catch(() => {});
+      const interactionTask = InteractionManager.runAfterInteractions(() => {
+        loadFriendRequestCount().catch(() => {});
+      });
 
       return () => {
         active = false;
+        interactionTask.cancel();
       };
     }, [setPendingFriendRequestCount]),
   );
@@ -203,12 +207,15 @@ export const HomeScreen: React.FC = () => {
       }
     });
 
-    hydrateUnreadState().catch(() => {
-      resetUnread();
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      hydrateUnreadState().catch(() => {
+        resetUnread();
+      });
     });
 
     return () => {
       active = false;
+      interactionTask.cancel();
       unsubscribeMessageNew();
       unsubscribeConversationUpdate();
       unsubscribeLifecycle();

@@ -100,6 +100,10 @@ export const PostImage: React.FC<PostImageProps> = ({
   const fallbackImageUri = posterUri || uri;
 
   useEffect(() => {
+    setLoading(true);
+  }, [fallbackImageUri, uri]);
+
+  useEffect(() => {
     if (!shouldPlay) {
       setIsPausedByUser(false);
     }
@@ -119,25 +123,35 @@ export const PostImage: React.FC<PostImageProps> = ({
     <View style={[styles.wrapper, { height: imageHeight }]}>
       {isVideo ? (
         <>
-          <Video
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-            useTextureView
-            resizeMode="cover"
-            repeat
-            paused={isPaused}
-            muted={isMuted}
-            controls={false}
-            ignoreSilentSwitch="ignore"
-            playInBackground={false}
-            playWhenInactive={false}
-            poster={posterUri}
-            posterResizeMode="cover"
-            onLoadStart={() => setLoading(true)}
-            onLoad={() => setLoading(false)}
-            onError={() => setLoading(false)}
-          />
+          {shouldPlay ? (
+            <Video
+              source={{ uri }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+              useTextureView
+              resizeMode="cover"
+              repeat
+              paused={isPaused}
+              muted={isMuted}
+              controls={false}
+              ignoreSilentSwitch="ignore"
+              playInBackground={false}
+              playWhenInactive={false}
+              poster={posterUri}
+              posterResizeMode="cover"
+              onLoadStart={() => setLoading(true)}
+              onLoad={() => setLoading(false)}
+              onError={() => setLoading(false)}
+            />
+          ) : (
+            <Image
+              source={{ uri: fallbackImageUri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              onLoad={() => setLoading(false)}
+              onError={() => setLoading(false)}
+            />
+          )}
           <Pressable
             style={styles.videoTapLayer}
             onPress={handleVideoPress}
@@ -163,6 +177,7 @@ export const PostImage: React.FC<PostImageProps> = ({
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
           onLoad={() => setLoading(false)}
+          onError={() => setLoading(false)}
         />
       )}
 

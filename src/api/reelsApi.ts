@@ -162,6 +162,13 @@ export const reelsApi = {
     return data;
   },
 
+  saveReel: async (id: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.post(`/posts/${id}/save`),
+    );
+    return data;
+  },
+
   getShareUsers: async () => {
     const { data } = await requestWithFallback((apiClient) =>
       apiClient.get('/friends/list-friends', { params: { page: 1, limit: 20 } }),

@@ -1,4 +1,4 @@
-import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 import {
   AccountResult,
   PlaceResult,
@@ -523,7 +523,7 @@ export const searchContent = async ({
     `limit=${encodeURIComponent(`${limit}`)}`,
   ].join('&');
 
-  const response = await fetch(`${API_BASE_URL}/search?${searchParams}`, {
+  const response = await fetchApiWithFallback(`/search?${searchParams}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
@@ -542,7 +542,7 @@ export const searchContent = async ({
   }
 
   if (!response.ok || payload.success === false) {
-    throw new Error(payload.message || 'Unable to load search results right now.');
+    throw markNonRetryable(new Error(payload.message || 'Unable to load search results right now.'));
   }
 
   const normalizedPayload = getResultsFromPayload(payload, type);

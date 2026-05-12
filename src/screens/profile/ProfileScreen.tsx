@@ -57,6 +57,31 @@ type ProfileRouteProp =
   | RouteProp<RootStackParamList, 'UserProfile'>;
 
 const DEFAULT_PROFILE_BIO = "Hey there, I'm using SocialApp";
+const PROFILE_POSTS_CACHE_TTL_MS = 60_000;
+const PROFILE_POSTS_INITIAL_LIMIT = 30;
+
+const profilePostsCache = new Map<string, {expiresAt: number; posts: Post[]}>();
+
+const getProfilePostsCacheKey = (identifier: string) => identifier || 'me';
+
+const getCachedProfilePosts = (identifier: string) => {
+  const key = getProfilePostsCacheKey(identifier);
+  const cached = profilePostsCache.get(key);
+
+  if (!cached || cached.expiresAt <= Date.now()) {
+    profilePostsCache.delete(key);
+    return [];
+  }
+
+  return cached.posts;
+};
+
+const setCachedProfilePosts = (identifier: string, posts: Post[]) => {
+  profilePostsCache.set(getProfilePostsCacheKey(identifier), {
+    expiresAt: Date.now() + PROFILE_POSTS_CACHE_TTL_MS,
+    posts,
+  });
+};
 
 const normalizePosts = (posts?: Post[] | null): Post[] =>
   Array.isArray(posts) ? posts : [];
@@ -173,6 +198,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       (profileFirebaseUid && profileFirebaseUid === user?.uid),
   );
   const initialProfile = isOwnProfile ? getCachedProfile() : null;
+  const initialProfilePosts = isOwnProfile ? getCachedProfilePosts(user?.uid || 'me') : [];
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
@@ -181,7 +207,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
-  const [profilePosts, setProfilePosts] = useState<Post[]>([]);
+  const [profilePosts, setProfilePosts] = useState<Post[]>(initialProfilePosts);
   const [message, setMessage] = useState<string | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
     state: 'not_friends',
@@ -243,14 +269,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     try {
       const token = await user.getIdToken();
       const loadOwnProfile = async () => {
-        const nextProfile = await getMyProfile(token);
-        let nextPosts: Post[] = [];
+        const [profileResult, postsResult] = await Promise.allSettled([
+          getMyProfile(token),
+          postsApi.getPostsFeed(token, {
+            authorId: user.uid,
+            limit: PROFILE_POSTS_INITIAL_LIMIT,
+          }),
+        ]);
 
-        try {
-          nextPosts = normalizePosts(await postsApi.getMyPosts(token));
-        } catch {
-          nextPosts = [];
+        if (profileResult.status === 'rejected') {
+          throw profileResult.reason;
         }
+
+        const nextProfile = profileResult.value;
+        const nextPosts =
+          postsResult.status === 'fulfilled'
+            ? normalizePosts(postsResult.value.posts)
+            : getCachedProfilePosts(user.uid);
 
         return {nextProfile, nextPosts};
       };
@@ -270,14 +305,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
         for (const identifier of identifiers) {
           try {
-            const nextProfile = await getUserProfile(token, identifier);
-            let nextPosts: Post[] = [];
+            const [profileResult, postsResult] = await Promise.allSettled([
+              getUserProfile(token, identifier),
+              postsApi.getPostsFeed(token, {
+                authorId: identifier,
+                limit: PROFILE_POSTS_INITIAL_LIMIT,
+              }),
+            ]);
 
-            try {
-              nextPosts = normalizePosts(await postsApi.getUserPosts(token, identifier));
-            } catch {
-              nextPosts = [];
+            if (profileResult.status === 'rejected') {
+              throw profileResult.reason;
             }
+
+            const nextProfile = profileResult.value;
+            const nextPosts =
+              postsResult.status === 'fulfilled'
+                ? normalizePosts(postsResult.value.posts)
+                : getCachedProfilePosts(identifier);
 
             return {nextProfile, nextPosts};
           } catch (error) {
@@ -300,6 +344,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       if (isOwnProfile) {
         setCachedProfile(nextProfile);
+        setCachedProfilePosts(user.uid, normalizePosts(nextPosts));
+      } else if (profileIdentifier) {
+        setCachedProfilePosts(profileIdentifier, normalizePosts(nextPosts));
       }
     } catch {
       const fallbackProfile = createFallbackProfile({
@@ -850,10 +897,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
             posts={gridPosts}
             onPressPost={(postId, tab) =>
               navigation.navigate('Posts', {
+                source: 'profile',
                 initialPostId: postId,
                 filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
-                userId: isOwnProfile ? undefined : profile?.id,
-                firebaseUid: isOwnProfile ? undefined : profile?.firebaseUid,
+                userId: isOwnProfile ? user?.uid : profile?.id,
+                firebaseUid: isOwnProfile ? user?.uid : profile?.firebaseUid,
                 title: profile?.displayName || 'Posts',
                 displayName: profile?.displayName,
               })

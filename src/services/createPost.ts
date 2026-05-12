@@ -1,5 +1,10 @@
 import auth from '@react-native-firebase/auth';
-import {API_BASE_URL} from '../config/api';
+import {
+  API_UPLOAD_TIMEOUT_MS,
+  fetchApiWithFallback,
+  fetchWithTimeout,
+  markNonRetryable,
+} from '../api/apiClient';
 import {
   CreatePostPayload,
   CreatePostMediaPayload,
@@ -53,13 +58,14 @@ const callProtectedFormData = async (
   formData: FormData,
 ): Promise<Record<string, unknown>> => {
   const token = await getAuthToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
     },
     body: formData,
+    timeoutMs: API_UPLOAD_TIMEOUT_MS,
   });
 
   const payload = await readJsonResponse<Record<string, unknown>>(
@@ -68,9 +74,9 @@ const callProtectedFormData = async (
   );
 
   if (!response.ok) {
-    throw new Error(
+    throw markNonRetryable(new Error(
       typeof payload.message === 'string' ? payload.message : 'Media upload failed.',
-    );
+    ));
   }
 
   return payload;
@@ -82,7 +88,7 @@ const callProtectedJson = async <T>(
   body: unknown,
 ): Promise<T> => {
   const token = await getAuthToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -98,7 +104,7 @@ const callProtectedJson = async <T>(
   );
 
   if (!response.ok || !payload.success || !payload.data) {
-    throw new Error(payload.message || 'Request failed.');
+    throw markNonRetryable(new Error(payload.message || 'Request failed.'));
   }
 
   return payload.data;
@@ -157,10 +163,10 @@ export const uploadMediaToCloudinary = async (
   formData.append('signature', signatureData.signature);
   formData.append('timestamp', String(signatureData.timestamp));
 
-  const response = await fetch(signatureData.uploadUrl, {
+  const response = await fetchWithTimeout(signatureData.uploadUrl, {
     method: 'POST',
     body: formData,
-  });
+  }, API_UPLOAD_TIMEOUT_MS);
 
   const payload = await readJsonResponse<Record<string, unknown>>(
     response,
