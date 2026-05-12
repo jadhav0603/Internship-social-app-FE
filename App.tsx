@@ -1,11 +1,12 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import messaging from '@react-native-firebase/messaging';
-import {ActivityIndicator, Alert, AppState, StatusBar, StyleSheet, View} from 'react-native';
+import {Alert, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
 import SignUpScreen from './src/screens/Auth_Screens/SignUpScreen';
+import {LaunchSplashScreen} from './src/screens/splash/LaunchSplashScreen';
 import {
   syncUserWithBackend,
   syncUserWithBackendAndProfile,
@@ -23,6 +24,7 @@ import {
 } from './src/services/firebaseAuth';
 import {setCachedProfile} from './src/services/profile';
 import { Colors } from './src/theme';
+import ThemedAlertProvider from './src/components/common/ThemedAlert';
 import {ThemeProvider} from './src/context/ThemeContext';
 import {useAppUsageStore} from './src/store/appUsageStore';
 import {
@@ -39,6 +41,7 @@ import {
 
 const App = () => {
   const [booting, setBooting] = useState(true);
+  const [showLaunchSplash, setShowLaunchSplash] = useState(true);
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
@@ -79,6 +82,16 @@ const App = () => {
     },
     [fcmToken],
   );
+
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      setShowLaunchSplash(false);
+    }, 5000);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
+  }, []);
 
   useEffect(() => {
     configureGoogleSignIn();
@@ -363,13 +376,12 @@ const App = () => {
 
   return (
     <SafeAreaProvider>
+    <ThemedAlertProvider>
       <ThemeProvider>
         <View style={styles.root}>
           <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-          {booting ? (
-            <View style={styles.loadingScreen}>
-              <ActivityIndicator size="large" color={Colors.accent.purple} />
-            </View>
+          {showLaunchSplash || booting ? (
+            <LaunchSplashScreen />
           ) : shouldAllowAuthenticatedApp ? (
             <RootNavigator onSignOut={handleSignOut} />
           ) : activeScreen === 'signUp' ? (
@@ -390,6 +402,7 @@ const App = () => {
           )}
         </View>
       </ThemeProvider>
+    </ThemedAlertProvider>
     </SafeAreaProvider>
   );
 };
@@ -397,12 +410,6 @@ const App = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Colors.bg.primary,
-  },
-  loadingScreen: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: Colors.bg.primary,
   },
 });

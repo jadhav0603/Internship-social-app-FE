@@ -1,7 +1,6 @@
-import React, {useState} from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Dimensions,
   Image,
   Modal,
@@ -12,15 +11,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import { DotLottie, Mode } from '@lottiefiles/dotlottie-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AuthActionButton from '../../components/auth/AuthActionButton';
 import PasswordVisibilityIcon from '../../components/auth/PasswordVisibilityIcon';
-import {colors, spacing} from '../../theme';
-import {validateEmail, validateRequiredPassword} from '../../utils/authValidation';
+import { colors, spacing } from '../../theme';
+import {
+  validateEmail,
+  validateRequiredPassword,
+} from '../../utils/authValidation';
+import { showAlert } from '../../components/common/ThemedAlert';
 
-const {width} = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 const googleLogo = require('../../assets/images/auth/g logo.png');
+const appLogo = require('../../assets/images/auth/app logo.png');
+const signInHoverAnimation = require('../../assets/images/sign in hover.lottie');
+const resetPasswordAnimation = require('../../assets/animations/resetpaassword.lottie');
 
 type SignInScreenProps = {
   onEmailSignIn: (email: string, password: string) => Promise<void>;
@@ -30,7 +37,7 @@ type SignInScreenProps = {
 };
 
 const showValidationAlert = (message: string) => {
-  Alert.alert('Validation Error', message);
+  showAlert('Validation Error', message);
 };
 
 const SignInScreen = ({
@@ -43,11 +50,31 @@ const SignInScreen = ({
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isResetModalVisible, setIsResetModalVisible] = useState(false);
+  const [shouldRenderResetAnimation, setShouldRenderResetAnimation] =
+    useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [loadingAction, setLoadingAction] = useState<
     'email' | 'google' | 'reset' | 'resendVerification' | null
   >(null);
+
+  useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    if (isResetModalVisible) {
+      timeoutId = setTimeout(() => {
+        setShouldRenderResetAnimation(true);
+      }, 16);
+    } else {
+      setShouldRenderResetAnimation(false);
+    }
+
+    return () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    };
+  }, [isResetModalVisible]);
 
   const handleEmailSignIn = async () => {
     const emailError = validateEmail(email);
@@ -67,7 +94,9 @@ const SignInScreen = ({
     try {
       await onEmailSignIn(email, password);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to sign in right now.');
+      setMessage(
+        error instanceof Error ? error.message : 'Unable to sign in right now.',
+      );
     } finally {
       setLoadingAction(null);
     }
@@ -89,9 +118,13 @@ const SignInScreen = ({
     setResetMessage(null);
     try {
       await onForgotPassword(email);
-      setResetMessage(`We sent a password reset link to ${email.trim().toLowerCase()}.`);
+      setResetMessage(
+        `We sent a password reset link to ${email.trim().toLowerCase()}.`,
+      );
     } catch (error) {
-      setResetMessage(error instanceof Error ? error.message : 'Unable to send reset email.');
+      setResetMessage(
+        error instanceof Error ? error.message : 'Unable to send reset email.',
+      );
     } finally {
       setLoadingAction(null);
     }
@@ -103,7 +136,9 @@ const SignInScreen = ({
     try {
       await onGoogleSignIn();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Google sign-in failed.');
+      setMessage(
+        error instanceof Error ? error.message : 'Google sign-in failed.',
+      );
     } finally {
       setLoadingAction(null);
     }
@@ -116,80 +151,115 @@ const SignInScreen = ({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent
+      />
 
       <View style={styles.background}>
         <SafeAreaView style={styles.safeArea}>
-          <View style={styles.card}>
-            <View pointerEvents="none" style={styles.cardGlow} />
-            <Text style={styles.title}>Sign In</Text>
-            {message ? <Text style={styles.message}>{message}</Text> : null}
-
-            <Text style={styles.label}>Email address</Text>
-            <TextInput
-              placeholder="your email address"
-              placeholderTextColor={colors.textMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={email}
-              onChangeText={setEmail}
-              style={styles.input}
+          <View style={styles.authContent}>
+            <Image
+              source={appLogo}
+              style={styles.appLogo}
+              resizeMode="contain"
             />
+            <View style={styles.card}>
+              <View pointerEvents="none" style={styles.cardGlow} />
+              <View style={styles.titleRow}>
+                <Text style={styles.title}>Sign In</Text>
+                <DotLottie
+                  source={signInHoverAnimation}
+                  autoplay
+                  loop
+                  style={styles.titleAnimation}
+                />
+              </View>
+              {message ? <Text style={styles.message}>{message}</Text> : null}
 
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.passwordInputWrap}>
+              <Text style={styles.label}>Email address</Text>
               <TextInput
-                key={isPasswordVisible ? 'signin-password-visible' : 'signin-password-hidden'}
-                placeholder="your password here"
+                placeholder="your email address"
                 placeholderTextColor={colors.textMuted}
-                secureTextEntry={!isPasswordVisible}
-                value={password}
-                onChangeText={setPassword}
-                style={styles.passwordInput}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={email}
+                onChangeText={setEmail}
+                style={styles.input}
               />
-              <Pressable
-                style={styles.passwordToggle}
-                onPress={() => setIsPasswordVisible(currentValue => !currentValue)}>
-                <PasswordVisibilityIcon visible={isPasswordVisible} />
+
+              <Text style={styles.label}>Password</Text>
+              <View style={styles.passwordInputWrap}>
+                <TextInput
+                  key={
+                    isPasswordVisible
+                      ? 'signin-password-visible'
+                      : 'signin-password-hidden'
+                  }
+                  placeholder="your password here"
+                  placeholderTextColor={colors.textMuted}
+                  secureTextEntry={!isPasswordVisible}
+                  value={password}
+                  onChangeText={setPassword}
+                  style={styles.passwordInput}
+                />
+                <Pressable
+                  style={styles.passwordToggle}
+                  onPress={() =>
+                    setIsPasswordVisible(currentValue => !currentValue)
+                  }
+                >
+                  <PasswordVisibilityIcon visible={isPasswordVisible} />
+                </Pressable>
+              </View>
+
+              <Pressable style={styles.forgotWrap} onPress={openResetModal}>
+                <Text style={styles.forgot}>Forgot password</Text>
+              </Pressable>
+
+              <AuthActionButton
+                label="SIGN IN"
+                onPress={handleEmailSignIn}
+                loading={loadingAction === 'email'}
+                disabled={loadingAction !== null}
+              />
+
+              <View style={styles.dividerRow}>
+                <View style={styles.divider} />
+                <Text style={styles.dividerText}>Connect with</Text>
+                <View style={styles.divider} />
+              </View>
+
+              <View style={styles.socialRow}>
+                <Pressable
+                  style={[
+                    styles.socialButton,
+                    loadingAction ? styles.buttonDisabled : null,
+                  ]}
+                  onPress={handleGoogleSignIn}
+                  disabled={loadingAction !== null}
+                >
+                  {loadingAction === 'google' ? (
+                    <ActivityIndicator color={colors.textPrimary} />
+                  ) : (
+                    <Image
+                      source={googleLogo}
+                      style={styles.socialLogo}
+                      resizeMode="contain"
+                    />
+                  )}
+                </Pressable>
+              </View>
+
+              <Pressable onPress={onOpenSignUp} hitSlop={8}>
+                <Text style={styles.footerText}>
+                  Don&apos;t have any account?{' '}
+                  <Text style={styles.footerLink}>Sign Up</Text>
+                </Text>
               </Pressable>
             </View>
-
-            <Pressable style={styles.forgotWrap} onPress={openResetModal}>
-              <Text style={styles.forgot}>Forgot password</Text>
-            </Pressable>
-
-            <AuthActionButton
-              label="SIGN IN"
-              onPress={handleEmailSignIn}
-              loading={loadingAction === 'email'}
-              disabled={loadingAction !== null}
-            />
-
-            <View style={styles.dividerRow}>
-              <View style={styles.divider} />
-              <Text style={styles.dividerText}>Connect with</Text>
-              <View style={styles.divider} />
-            </View>
-
-            <View style={styles.socialRow}>
-              <Pressable
-                style={[styles.socialButton, loadingAction ? styles.buttonDisabled : null]}
-                onPress={handleGoogleSignIn}
-                disabled={loadingAction !== null}>
-                {loadingAction === 'google' ? (
-                  <ActivityIndicator color={colors.textPrimary} />
-                ) : (
-                  <Image source={googleLogo} style={styles.socialLogo} resizeMode="contain" />
-                )}
-              </Pressable>
-            </View>
-
-            <Pressable onPress={onOpenSignUp} hitSlop={8}>
-              <Text style={styles.footerText}>
-                Don&apos;t have any account? <Text style={styles.footerLink}>Sign Up</Text>
-              </Text>
-            </Pressable>
           </View>
         </SafeAreaView>
       </View>
@@ -198,7 +268,8 @@ const SignInScreen = ({
         visible={isResetModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={closeResetModal}>
+        onRequestClose={closeResetModal}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -207,8 +278,24 @@ const SignInScreen = ({
                 <Text style={styles.modalClose}>Close</Text>
               </Pressable>
             </View>
+            {shouldRenderResetAnimation ? (
+              <DotLottie
+                source={resetPasswordAnimation}
+                autoplay
+                loop
+                playMode={Mode.FORWARD}
+                segment={[6, 204]}
+                speed={0.95}
+                useFrameInterpolation
+                style={styles.resetAnimation}
+              />
+            ) : (
+              <View style={styles.resetAnimationPlaceholder} />
+            )}
 
-            {resetMessage ? <Text style={styles.message}>{resetMessage}</Text> : null}
+            {resetMessage ? (
+              <Text style={styles.message}>{resetMessage}</Text>
+            ) : null}
 
             <Text style={styles.label}>Email address</Text>
             <TextInput
@@ -223,9 +310,13 @@ const SignInScreen = ({
             />
 
             <Pressable
-              style={[styles.button, loadingAction ? styles.buttonDisabled : null]}
+              style={[
+                styles.button,
+                loadingAction ? styles.buttonDisabled : null,
+              ]}
               onPress={handleResetPassword}
-              disabled={loadingAction !== null}>
+              disabled={loadingAction !== null}
+            >
               {loadingAction === 'reset' ? (
                 <ActivityIndicator color={colors.textPrimary} />
               ) : (
@@ -262,20 +353,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.lg,
   },
-  card: {
+  authContent: {
     width: Math.min(width * 0.82, 308),
+    alignItems: 'center',
+    marginTop: -96,
+  },
+  card: {
+    width: '100%',
     borderRadius: 26,
     paddingHorizontal: 18,
     paddingTop: 24,
     paddingBottom: 22,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-    borderWidth: 1.4,
-    borderColor: 'rgba(245, 206, 255, 0.58)',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderColor: 'transparent',
     overflow: 'hidden',
-    shadowColor: '#f2b6ff',
-    shadowOffset: {width: 0, height: 0},
-    shadowOpacity: 0.9,
-    shadowRadius: 24,
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
     elevation: 0,
     position: 'relative',
   },
@@ -283,7 +379,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     borderRadius: 26,
     borderWidth: 0,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: 'transparent',
   },
   modalCard: {
     width: '100%',
@@ -296,10 +392,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 20},
+    shadowOffset: { width: 0, height: 20 },
     shadowOpacity: 0.48,
     shadowRadius: 32,
     elevation: 16,
+  },
+  resetAnimation: {
+    width: 160,
+    height: 160,
+    alignSelf: 'center',
+    marginTop: -10,
+    marginBottom: 6,
+  },
+  resetAnimationPlaceholder: {
+    width: 160,
+    height: 160,
+    alignSelf: 'center',
+    marginTop: -10,
+    marginBottom: 6,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -321,21 +431,39 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#f8ddff',
-    textAlign: 'center',
-    fontSize: 37,
-    lineHeight: 42,
-    fontWeight: '300',
-    letterSpacing: 1.5,
-    marginBottom: 24,
+    textAlign: 'left',
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '400',
+    letterSpacing: 0.6,
     textShadowColor: 'rgba(255, 215, 255, 0.95)',
-    textShadowOffset: {width: 0, height: 0},
+    textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 14,
   },
+  titleRow: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 20,
+  },
+  titleAnimation: {
+    width: 54,
+    height: 54,
+    marginTop: -4,
+  },
+  appLogo: {
+    width: 400,
+    height: 400,
+    marginBottom: -122,
+  },
   label: {
-    color: 'rgba(255,255,255,0.74)',
-    fontSize: 12,
-    fontWeight: '500',
-    marginBottom: 6,
+    color: '#d8a7ff',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginBottom: 7,
+    textTransform: 'uppercase',
   },
   message: {
     color: '#f6ddff',
@@ -346,26 +474,26 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 40,
-    borderRadius: 8,
+    borderRadius: 14,
     paddingHorizontal: 14,
     marginBottom: 12,
     color: '#ffffff',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(216, 167, 255, 0.2)',
     fontSize: 13,
   },
   passwordInputWrap: {
     height: 40,
-    borderRadius: 8,
+    borderRadius: 14,
     paddingLeft: 14,
     paddingRight: 8,
     marginBottom: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(216, 167, 255, 0.2)',
   },
   passwordInput: {
     flex: 1,
@@ -378,8 +506,8 @@ const styles = StyleSheet.create({
     height: 28,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 10,
+    backgroundColor: 'rgba(216, 167, 255, 0.14)',
   },
   forgotWrap: {
     alignSelf: 'flex-end',
@@ -439,12 +567,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.34)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    shadowColor: '#fff',
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-    shadowOffset: {width: 0, height: 0},
+    borderWidth: 1.6,
+    borderColor: 'rgba(224, 171, 255, 0.8)',
+    shadowColor: '#d88fff',
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
   },
   socialLogo: {
     width: 30,
