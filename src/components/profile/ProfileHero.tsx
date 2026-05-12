@@ -1,4 +1,3 @@
-import {BlurView} from '@react-native-community/blur';
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -103,13 +102,6 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           start={{x: 0, y: 0}}
           end={{x: 1, y: 1}}
           style={styles.heroCard}>
-          <BlurView
-            style={styles.blurFill}
-            blurType="dark"
-            blurAmount={18}
-            reducedTransparencyFallbackColor="#14141B"
-          />
-
           {canEditCoverImage ? (
             <View style={styles.coverHintRow}>
               <View style={styles.coverHintBadge}>
