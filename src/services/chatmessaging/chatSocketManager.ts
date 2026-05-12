@@ -142,6 +142,16 @@ const bindAppStateListener = () => {
       appStateStatus === 'background' || appStateStatus === 'inactive';
     appStateStatus = nextState;
 
+    if (
+      nextState === 'background' ||
+      nextState === 'inactive'
+    ) {
+      if (socket?.connected) {
+        socket.disconnect();
+      }
+      return;
+    }
+
     if (wasBackgrounded && nextState === 'active') {
       try {
         await ensureChatSocketConnected(true);
@@ -390,7 +400,8 @@ export const emitReadState = async (
 };
 
 export const sendRealtimeMessage = async (payload: {
-  conversationId: string;
+  conversationId?: string;
+  participantUserId?: string;
   clientMessageId: string;
   text?: string;
   attachments?: ChatAttachment[];
