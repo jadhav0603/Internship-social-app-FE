@@ -10,6 +10,7 @@ import Video from 'react-native-video';
 import Svg, { Path, Line } from 'react-native-svg';
 import { Colors }    from '../../theme/colors';
 import { Gradients } from '../../theme/gradients';
+import { DoubleTapToLike } from '../common/DoubleTapToLike';
 
 interface PostImageProps {
   uri:          string;
@@ -17,6 +18,8 @@ interface PostImageProps {
   mediaType?: 'image' | 'video';
   posterUri?: string;
   shouldPlay?: boolean;
+  isLiked?: boolean;
+  onLike?: () => void;
 }
 
 const SCREEN_W = Dimensions.get('window').width;
@@ -89,6 +92,8 @@ export const PostImage: React.FC<PostImageProps> = ({
   mediaType = 'image',
   posterUri,
   shouldPlay = false,
+  isLiked,
+  onLike,
 }) => {
   const [loading, setLoading] = useState(true);
   const [isPausedByUser, setIsPausedByUser] = useState(false);
@@ -117,54 +122,58 @@ export const PostImage: React.FC<PostImageProps> = ({
 
   return (
     <View style={[styles.wrapper, { height: imageHeight }]}>
-      {isVideo ? (
-        <>
-          <Video
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-            useTextureView
-            resizeMode="cover"
-            repeat
-            paused={isPaused}
-            muted={isMuted}
-            controls={false}
-            ignoreSilentSwitch="ignore"
-            playInBackground={false}
-            playWhenInactive={false}
-            poster={posterUri}
-            posterResizeMode="cover"
-            onLoadStart={() => setLoading(true)}
-            onLoad={() => setLoading(false)}
-            onError={() => setLoading(false)}
-          />
-          <Pressable
-            style={styles.videoTapLayer}
-            onPress={handleVideoPress}
-            pointerEvents="box-none">
+      <DoubleTapToLike
+        isLiked={isLiked}
+        onLike={onLike}
+        onSingleTap={isVideo ? handleVideoPress : undefined}
+      >
+        {isVideo ? (
+          <>
+            <Video
+              source={{ uri }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+              useTextureView
+              resizeMode="cover"
+              repeat
+              paused={isPaused}
+              muted={isMuted}
+              controls={false}
+              ignoreSilentSwitch="ignore"
+              playInBackground={false}
+              playWhenInactive={false}
+              poster={posterUri}
+              posterResizeMode="cover"
+              onLoadStart={() => setLoading(true)}
+              onLoad={() => setLoading(false)}
+              onError={() => setLoading(false)}
+            />
+            
             {isPaused ? (
-              <View pointerEvents="none" style={styles.playBadge}>
-                <PlayIcon />
+              <View pointerEvents="none" style={styles.videoTapLayer}>
+                <View style={styles.playBadge}>
+                  <PlayIcon />
+                </View>
               </View>
             ) : null}
-          </Pressable>
 
-          <Pressable
-            style={styles.soundButton}
-            onPress={handleSoundPress}
-            accessibilityRole="button"
-            accessibilityLabel={isMuted ? 'Sound off' : 'Sound on'}>
-            <SoundIcon muted={isMuted} />
-          </Pressable>
-        </>
-      ) : (
-        <Image
-          source={{ uri: fallbackImageUri }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          onLoad={() => setLoading(false)}
-        />
-      )}
+            <Pressable
+              style={styles.soundButton}
+              onPress={handleSoundPress}
+              accessibilityRole="button"
+              accessibilityLabel={isMuted ? 'Sound off' : 'Sound on'}>
+              <SoundIcon muted={isMuted} />
+            </Pressable>
+          </>
+        ) : (
+          <Image
+            source={{ uri: fallbackImageUri }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            onLoad={() => setLoading(false)}
+          />
+        )}
+      </DoubleTapToLike>
 
       {loading && (
         <View style={styles.loadingOverlay}>
