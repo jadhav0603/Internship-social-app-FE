@@ -140,6 +140,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                     color: textPostColor,
                     fontStyle: textPostFontStyle,
                     fontWeight: textPostFontWeight,
+                    ...(post.textStyle?.fontSize ? { fontSize: post.textStyle.fontSize, lineHeight: post.textStyle.fontSize * 1.5 } : {}),
                   },
                 ]}>
                 {caption}

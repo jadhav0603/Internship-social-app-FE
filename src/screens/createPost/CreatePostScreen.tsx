@@ -66,7 +66,11 @@ const DEFAULT_TEXT_POST_STYLE: TextPostStyle = {
   textColor: '#F8FAFC',
   fontStyle: 'normal',
   fontWeight: '400',
+  fontSize: 22,
 };
+const TEXT_SIZE_MIN = 14;
+const TEXT_SIZE_MAX = 36;
+const TEXT_SIZE_STEP = 2;
 const TEXT_POST_FONT_STYLE_OPTIONS: Array<{
   key: string;
   label: string;
@@ -99,6 +103,12 @@ const TEXT_POST_TEXT_COLOR_OPTIONS = [
   '#FDBA74',
 ];
 const PREVIEW_IMAGE_HEIGHT = 220;
+const COLOR_SWATCH_COUNT = 8;
+const COLOR_SWATCH_GAP = 10;
+const COLOR_ROW_WIDTH = Dimensions.get('window').width - 36; // sheet paddingHorizontal 18 * 2
+const COLOR_SWATCH_SIZE = Math.floor(
+  (COLOR_ROW_WIDTH - (COLOR_SWATCH_COUNT - 1) * COLOR_SWATCH_GAP) / COLOR_SWATCH_COUNT,
+);
 const FILTER_TRANSFORMATIONS: Record<Exclude<ImageFilterKey, 'original'>, string> = {
   sepia: 'e_sepia',
   mono: 'e_grayscale',
@@ -729,6 +739,8 @@ export const CreatePostScreen: React.FC = () => {
                           color: textPostStyle.textColor,
                           fontStyle: textPostStyle.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle,
                           fontWeight: textPostStyle.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight,
+                          fontSize: textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize,
+                          lineHeight: (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) * 1.5,
                         },
                         !caption.trim() && styles.textPostPreviewPlaceholderText,
                       ]}>
@@ -771,6 +783,43 @@ export const CreatePostScreen: React.FC = () => {
                         </Pressable>
                       );
                     })}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Text size</Text>
+                  <View style={styles.textSizeRow}>
+                    <Pressable
+                      onPress={() =>
+                        setTextPostStyle((current) => ({
+                          ...current,
+                          fontSize: Math.max(TEXT_SIZE_MIN, (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) - TEXT_SIZE_STEP),
+                        }))
+                      }
+                      disabled={(textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) <= TEXT_SIZE_MIN}
+                      style={[
+                        styles.textSizeButton,
+                        (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) <= TEXT_SIZE_MIN && styles.textSizeButtonDisabled,
+                      ]}>
+                      <Text style={styles.textSizeButtonLabel}>A−</Text>
+                    </Pressable>
+                    <Text style={styles.textSizeValue}>
+                      {textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        setTextPostStyle((current) => ({
+                          ...current,
+                          fontSize: Math.min(TEXT_SIZE_MAX, (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) + TEXT_SIZE_STEP),
+                        }))
+                      }
+                      disabled={(textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) >= TEXT_SIZE_MAX}
+                      style={[
+                        styles.textSizeButton,
+                        (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) >= TEXT_SIZE_MAX && styles.textSizeButtonDisabled,
+                      ]}>
+                      <Text style={styles.textSizeButtonLabel}>A+</Text>
+                    </Pressable>
                   </View>
                 </View>
 
@@ -1164,13 +1213,42 @@ const styles = StyleSheet.create({
   },
   colorOptionRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    gap: COLOR_SWATCH_GAP,
   },
   fontStyleOptionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
+  },
+  textSizeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  textSizeButton: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textSizeButtonDisabled: {
+    opacity: 0.35,
+  },
+  textSizeButtonLabel: {
+    color: Colors.text.primary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  textSizeValue: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '600',
+    minWidth: 28,
+    textAlign: 'center',
   },
   fontStyleChip: {
     minHeight: 40,
@@ -1203,9 +1281,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textPostColorSwatch: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: COLOR_SWATCH_SIZE,
+    height: COLOR_SWATCH_SIZE,
+    borderRadius: COLOR_SWATCH_SIZE / 2,
   },
   colorSwatchActive: {
     borderColor: Colors.white,
