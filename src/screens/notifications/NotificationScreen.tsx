@@ -148,11 +148,19 @@ const getNotificationContent = (type: ApiNotificationType | 'friend_request'): s
     case 'friend_request':
       return 'sent you a friend request.';
     case 'friend_accepted':
-      return 'accepted your friend request.';
+      return 'and you are now friends.';
     default:
       return 'interacted with you.';
   }
 };
+
+const INTERACTION_TYPES: ApiNotificationType[] = [
+  'like_post',
+  'like_comment',
+  'comment',
+  'comment_reply',
+  'comment_mention',
+];
 
 const renderIcon = (type: ApiNotificationType | 'friend_request') => {
   switch (type) {
@@ -247,12 +255,17 @@ export const NotificationScreen: React.FC = () => {
         .map(fromFriendRequest)
         .filter((item): item is DisplayNotification => Boolean(item));
 
-      const mappedActivity = notificationsResponse.items
-        // Filter out friend_request/friend_accepted from activity tab (shown separately)
-        .filter(item => item.type !== 'friend_request')
+      const acceptedFriendNotifications = notificationsResponse.items
+        .filter(item => item.type === 'friend_accepted')
         .map(toDisplayNotification);
 
-      setRequestItems(mappedRequests);
+      const mergedRequestItems = [...mappedRequests, ...acceptedFriendNotifications];
+
+      const mappedActivity = notificationsResponse.items
+        .filter(item => INTERACTION_TYPES.includes(item.type))
+        .map(toDisplayNotification);
+
+      setRequestItems(mergedRequestItems);
       setActivityItems(mappedActivity);
       setPendingFriendRequestCount(friendRequestsResponse.total || mappedRequests.length);
       const unreadCount = notificationsResponse.items.filter(i => !i.isRead).length;
@@ -321,6 +334,9 @@ export const NotificationScreen: React.FC = () => {
         try {
           await markNotificationRead(item.id);
           setActivityItems(prev =>
+            prev.map(n => (n.id === item.id ? {...n, isRead: true} : n)),
+          );
+          setRequestItems(prev =>
             prev.map(n => (n.id === item.id ? {...n, isRead: true} : n)),
           );
           decrementUnreadNotificationCount();
@@ -412,6 +428,14 @@ export const NotificationScreen: React.FC = () => {
                 onPress={() => item.requestId && handleRequestAction(item.requestId, 'reject')}
                 disabled={isProcessing}>
                 <Text style={styles.declineButtonText}>Decline</Text>
+              </TouchableOpacity>
+            </View>
+          ) : item.type === 'friend_accepted' ? (
+            <View style={styles.actionButtons}>
+              <TouchableOpacity
+                style={styles.acceptButton}
+                onPress={() => void handleItemPress(item)}>
+                <Text style={styles.acceptButtonText}>View Profile</Text>
               </TouchableOpacity>
             </View>
           ) : null}
