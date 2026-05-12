@@ -5,8 +5,9 @@ import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   FlatList,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -34,10 +35,14 @@ import {SocialAvatar} from './SocialAvatar';
 import {MentionSuggestionList} from './MentionSuggestionList';
 import {useMentionComposer} from '../../hooks/useMentionComposer';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {SCREEN_HEIGHT} from '../../global/constants';
+
+const {height: DEVICE_HEIGHT, width: DEVICE_WIDTH} = Dimensions.get('screen');
 
 const PREMIUM_BLUE = Colors.accent.blue;
 const PREMIUM_BLUE_LIGHT = Colors.accent.blueLight;
 const PREMIUM_BLUE_DARK = Colors.accent.blueDark;
+const KEYBOARD_COMPOSER_GAP = Platform.OS === 'android' ? 33 : 10;
 const COMMENT_QUICK_REACTIONS = [
   '\u2764\uFE0F',
   '\u{1F525}',
@@ -523,7 +528,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 }) => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
-  const {height: windowHeight, fontScale} = useWindowDimensions();
+  const {fontScale} = useWindowDimensions();
   const commentsListRef = useRef<FlatList<CommentItem>>(null);
   const firebaseUser = auth().currentUser;
   const [backendProfile, setBackendProfile] = useState<BackendUser | null>(() => getCachedProfile());
@@ -565,6 +570,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
   const [scrollTargetCommentId, setScrollTargetCommentId] = useState<string | null>(null);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   // ── Mention Composer ─────────────────────────────────────────────────────
   const {
@@ -577,6 +583,36 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     insertMention,
     clearComposer,
   } = useMentionComposer();
+
+  useEffect(() => {
+    const keyboardShowEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const keyboardHideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const handleKeyboardShow = (event: any) => {
+      const keyboardHeight = event?.endCoordinates?.height || 0;
+      setKeyboardOffset(Math.max(0, keyboardHeight - insets.bottom));
+    };
+
+    const handleKeyboardHide = () => {
+      setKeyboardOffset(0);
+    };
+
+    const showSubscription = Keyboard.addListener(
+      keyboardShowEvent,
+      handleKeyboardShow,
+    );
+    const hideSubscription = Keyboard.addListener(
+      keyboardHideEvent,
+      handleKeyboardHide,
+    );
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [insets.bottom]);
 
   useEffect(() => {
     if (!visible) {
@@ -1229,13 +1265,18 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const showDeleteAction =
     Boolean(menuComment && menuPermissions?.canDelete) ||
     Boolean(menuComment && isVideoCommentContext && !menuComment.isDeleted);
-  const isCompactComposer = windowHeight < 720 || fontScale >= 1.2;
+  const isCompactComposer = SCREEN_HEIGHT < 720 || fontScale >= 1.2;
   const sheetHeight = useMemo(() => {
-    const heightRatio = windowHeight < 700 || fontScale >= 1.25 ? 0.7 : 0.76;
+    const heightRatio = SCREEN_HEIGHT < 700 || fontScale >= 1.25 ? 0.7 : 0.76;
     const topClearance = Math.max(insets.top, 12) + 12;
 
-    return Math.min(windowHeight * heightRatio, windowHeight - topClearance);
-  }, [fontScale, insets.top, windowHeight]);
+    return Math.min(
+      SCREEN_HEIGHT * heightRatio,
+      SCREEN_HEIGHT - topClearance,
+    );
+  }, [fontScale, insets.top]);
+  const composerBottomOffset =
+    keyboardOffset > 0 ? keyboardOffset + KEYBOARD_COMPOSER_GAP : 0;
 
   return (
     <Modal
@@ -1244,14 +1285,13 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       onBackButtonPress={onClose}
       swipeDirection="down"
       onSwipeComplete={onClose}
+      deviceHeight={DEVICE_HEIGHT}
+      deviceWidth={DEVICE_WIDTH}
+      statusBarTranslucent
       style={styles.modal}
       backdropOpacity={0}
       backdropTransitionOutTiming={0}
-      propagateSwipe
-      avoidKeyboard>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboardWrap}>
+      propagateSwipe>
         <View style={[styles.sheet, {height: sheetHeight}]}>
           <View style={styles.handle} />
           <View style={styles.header}>
@@ -1283,7 +1323,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               contentContainerStyle={[
                 styles.commentsContent,
                 {
-                  paddingBottom: insets.bottom + (isCompactComposer ? 118 : 166),
+                  paddingBottom:
+                    insets.bottom +
+                    (isCompactComposer ? 118 : 166) +
+                    composerBottomOffset,
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -1338,7 +1381,14 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             />
           )}
 
-          <View style={[styles.composerWrap, {paddingBottom: Math.max(insets.bottom, 12)}]}>
+          <View
+            style={[
+              styles.composerWrap,
+              {
+                bottom: composerBottomOffset,
+                paddingBottom: Math.max(insets.bottom, 12),
+              },
+            ]}>
             <MentionSuggestionList
               suggestions={mentionSuggestions}
               searching={mentionSearching}
@@ -1432,7 +1482,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
 
       <Modal
         isVisible={Boolean(menuComment)}
@@ -1517,9 +1566,6 @@ const styles = StyleSheet.create({
   modal: {
     justifyContent: 'flex-end',
     margin: 0,
-  },
-  keyboardWrap: {
-    justifyContent: 'flex-end',
   },
   actionModal: {
     justifyContent: 'center',
