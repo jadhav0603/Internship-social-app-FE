@@ -144,12 +144,6 @@ export const SuggestedUsersRow: React.FC = () => {
 
     const load = async () => {
       try {
-        // Fetch suggested users as a proxy — the /friends/mutual endpoint needs a targetUserId.
-        // We instead hit the suggestions endpoint to get random suggested users.
-        const {fetchSuggestedUsers} = await import('../../api/socialApi').catch(
-          () => ({fetchSuggestedUsers: null}),
-        );
-
         // Fallback: fetch using the friends suggestions endpoint
         const auth = (await import('@react-native-firebase/auth')).default;
         const token = await auth().currentUser?.getIdToken();

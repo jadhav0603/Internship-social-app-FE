@@ -1,7 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import messaging from '@react-native-firebase/messaging';
-import {ActivityIndicator, Alert, AppState, StatusBar, StyleSheet, View} from 'react-native';
+import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
@@ -251,22 +250,6 @@ const App = () => {
       active = false;
       unsubscribe();
     };
-  }, []);
-
-  useEffect(() => {
-    const unsubscribe = messaging().onMessage(async remoteMessage => {
-      const messageType = remoteMessage.data?.type;
-      const title = remoteMessage.notification?.title || '';
-      const body = remoteMessage.notification?.body || '';
-
-      if (messageType !== 'chat_message' || (!title && !body)) {
-        return;
-      }
-
-      Alert.alert(title || 'New message', body || 'You received a new message.');
-    });
-
-    return unsubscribe;
   }, []);
 
   useEffect(() => {

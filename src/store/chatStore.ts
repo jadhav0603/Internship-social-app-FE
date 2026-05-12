@@ -1,25 +1,50 @@
 import {create} from 'zustand';
 
 type UnreadMap = Record<string, number>;
+type MutedMap = Record<string, boolean>;
 
-const getTotalUnread = (items: UnreadMap) =>
-  Object.values(items).reduce((sum, count) => sum + count, 0);
+const getTotalUnreadChats = (items: UnreadMap) =>
+  Object.values(items).reduce(
+    (sum, count) => sum + (Number(count) > 0 ? 1 : 0),
+    0,
+  );
 
 interface ChatStore {
+  activeConversationId: string | null;
   totalUnread: number;
   unreadByConversation: UnreadMap;
+  mutedByConversation: MutedMap;
+  setActiveConversationId: (conversationId: string | null) => void;
   setTotalUnread: (count: number) => void;
-  hydrateUnread: (items: Array<{id: string; unreadCount?: number | null}>) => void;
+  hydrateUnread: (
+    items: Array<{
+      id: string;
+      unreadCount?: number | null;
+      isMutedMessages?: boolean | null;
+    }>,
+  ) => void;
   upsertConversationUnread: (
     conversationId: string,
     unreadCount?: number | null,
+  ) => void;
+  upsertConversationPreferences: (
+    conversationId: string,
+    preferences: {
+      isMutedMessages?: boolean | null;
+    },
   ) => void;
   resetUnread: () => void;
 }
 
 export const useChatStore = create<ChatStore>(set => ({
+  activeConversationId: null,
   totalUnread: 0,
   unreadByConversation: {},
+  mutedByConversation: {},
+  setActiveConversationId: conversationId =>
+    set({
+      activeConversationId: conversationId,
+    }),
   setTotalUnread: count =>
     set(state => ({
       totalUnread: Math.max(0, count),
@@ -34,10 +59,15 @@ export const useChatStore = create<ChatStore>(set => ({
         acc[item.id] = Math.max(0, item.unreadCount || 0);
         return acc;
       }, {});
+      const mutedByConversation = items.reduce<MutedMap>((acc, item) => {
+        acc[item.id] = Boolean(item.isMutedMessages);
+        return acc;
+      }, {});
 
       return {
         unreadByConversation,
-        totalUnread: getTotalUnread(unreadByConversation),
+        mutedByConversation,
+        totalUnread: getTotalUnreadChats(unreadByConversation),
       };
     }),
   upsertConversationUnread: (conversationId, unreadCount) =>
@@ -49,12 +79,24 @@ export const useChatStore = create<ChatStore>(set => ({
 
       return {
         unreadByConversation,
-        totalUnread: getTotalUnread(unreadByConversation),
+        totalUnread: getTotalUnreadChats(unreadByConversation),
       };
     }),
+  upsertConversationPreferences: (conversationId, preferences) =>
+    set(state => ({
+      mutedByConversation:
+        preferences.isMutedMessages === undefined
+          ? state.mutedByConversation
+          : {
+              ...state.mutedByConversation,
+              [conversationId]: Boolean(preferences.isMutedMessages),
+            },
+    })),
   resetUnread: () =>
     set({
+      activeConversationId: null,
       totalUnread: 0,
       unreadByConversation: {},
+      mutedByConversation: {},
     }),
 }));
