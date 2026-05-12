@@ -66,7 +66,7 @@ export const postsApi = {
     return payload.data;
   },
   getUserPosts: async (token: string, identifier: string): Promise<Post[]> => {
-    const response = await fetch(`${API_BASE_URL}/posts/user/${encodeURIComponent(identifier)}`, {
+    const response = await fetch(`${API_BASE_URL}/posts?authorId=${encodeURIComponent(identifier)}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -83,7 +83,9 @@ export const postsApi = {
       throw new Error(payload.message || 'Unable to load posts.');
     }
 
-    return payload.data;
+    return Array.isArray(payload.data)
+      ? payload.data
+      : (payload.data as unknown as {posts?: Post[]}).posts || [];
   },
   getPostsFeed: async (
     token: string,

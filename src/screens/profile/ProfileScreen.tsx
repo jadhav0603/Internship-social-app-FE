@@ -1,4 +1,4 @@
-import auth from '@react-native-firebase/auth';
+import auth, {type FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {useFocusEffect, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
@@ -58,6 +58,55 @@ type ProfileRouteProp =
 
 const DEFAULT_PROFILE_BIO = "Hey there, I'm using SocialApp";
 
+const normalizePosts = (posts?: Post[] | null): Post[] =>
+  Array.isArray(posts) ? posts : [];
+
+const normalizeProfilePosts = (
+  posts?: BackendUser['profilePosts'] | null,
+): NonNullable<BackendUser['profilePosts']> =>
+  Array.isArray(posts) ? posts : [];
+
+const createFallbackProfile = ({
+  displayName,
+  email,
+  firebaseUid,
+  photoURL,
+  userId,
+}: {
+  displayName?: string;
+  email?: string | null;
+  firebaseUid?: string;
+  photoURL?: string | null;
+  userId?: string;
+}): BackendUser => {
+  const now = new Date().toISOString();
+  const resolvedDisplayName =
+    displayName?.trim() || email?.split('@')[0] || 'Profile';
+
+  return {
+    id: userId || firebaseUid || 'profile',
+    firebaseUid: firebaseUid || '',
+    email: email || '',
+    displayName: resolvedDisplayName,
+    photoURL: photoURL || '',
+    profileImage: photoURL || '',
+    googlePhotoURL: photoURL || '',
+    fcmToken: '',
+    provider: '',
+    emailVerified: false,
+    lastLoginAt: now,
+    bio: '',
+    profileStats: {
+      posts: 0,
+      friends: 0,
+    },
+    profileHighlights: [],
+    profilePosts: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+};
+
 const requestCameraPermission = async () => {
   if (Platform.OS !== 'android') {
     return true;
@@ -107,13 +156,21 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
-  const user = auth().currentUser;
+  const [authUser, setAuthUser] = useState<FirebaseAuthTypes.User | null>(
+    () => auth().currentUser,
+  );
+  const [authReady, setAuthReady] = useState(Boolean(auth().currentUser));
+  const user = authUser;
   const profileParams = route.params;
+  const profileUserId = profileParams?.userId;
+  const profileFirebaseUid = profileParams?.firebaseUid;
+  const profileDisplayName =
+    profileParams?.displayName || profileParams?.username || '';
   const profileIdentifier =
-    profileParams?.firebaseUid || profileParams?.userId || '';
+    profileFirebaseUid || profileUserId || '';
   const isOwnProfile = Boolean(
     !profileIdentifier ||
-      (profileParams?.firebaseUid && profileParams.firebaseUid === user?.uid),
+      (profileFirebaseUid && profileFirebaseUid === user?.uid),
   );
   const initialProfile = isOwnProfile ? getCachedProfile() : null;
 
@@ -131,6 +188,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   });
   const [resolvingFriendship, setResolvingFriendship] = useState(false);
   const [processingFriendAction, setProcessingFriendAction] = useState(false);
+
+  useEffect(() => {
+    const unsubscribe = auth().onAuthStateChanged(nextUser => {
+      setAuthUser(nextUser);
+      setAuthReady(true);
+    });
+
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     if (!isOwnProfile || !initialProfile) {
@@ -155,6 +221,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   );
 
   const loadProfile = useCallback(async () => {
+    if (!authReady) {
+      return;
+    }
+
     if (!user) {
       setMessage('No authenticated user found.');
       setLoadingProfile(false);
@@ -172,29 +242,93 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
     try {
       const token = await user.getIdToken();
-      const [nextProfile, nextPosts] = isOwnProfile
-        ? await Promise.all([getMyProfile(token), postsApi.getMyPosts(token)])
-        : await Promise.all([
-            getUserProfile(token, profileIdentifier),
-            postsApi.getUserPosts(token, profileIdentifier),
-          ]);
+      const loadOwnProfile = async () => {
+        const nextProfile = await getMyProfile(token);
+        let nextPosts: Post[] = [];
+
+        try {
+          nextPosts = normalizePosts(await postsApi.getMyPosts(token));
+        } catch {
+          nextPosts = [];
+        }
+
+        return {nextProfile, nextPosts};
+      };
+
+      const loadOtherProfile = async () => {
+        const identifiers = Array.from(
+          new Set(
+            [
+              profileUserId,
+              profileFirebaseUid,
+              profileIdentifier,
+            ].filter(Boolean),
+          ),
+        ) as string[];
+
+        let lastError: unknown = null;
+
+        for (const identifier of identifiers) {
+          try {
+            const nextProfile = await getUserProfile(token, identifier);
+            let nextPosts: Post[] = [];
+
+            try {
+              nextPosts = normalizePosts(await postsApi.getUserPosts(token, identifier));
+            } catch {
+              nextPosts = [];
+            }
+
+            return {nextProfile, nextPosts};
+          } catch (error) {
+            lastError = error;
+          }
+        }
+
+        throw lastError instanceof Error
+          ? lastError
+          : new Error('Unable to load profile.');
+      };
+
+      const {nextProfile, nextPosts} = isOwnProfile
+        ? await loadOwnProfile()
+        : await loadOtherProfile();
 
       setProfile(nextProfile);
-      setProfilePosts(nextPosts);
+      setProfilePosts(normalizePosts(nextPosts));
       setMessage(null);
 
       if (isOwnProfile) {
         setCachedProfile(nextProfile);
       }
-    } catch (error) {
-      setProfile(null);
+    } catch {
+      const fallbackProfile = createFallbackProfile({
+        displayName: isOwnProfile
+          ? user.displayName || user.email || 'Profile'
+          : profileDisplayName || 'Profile',
+        email: isOwnProfile ? user.email : '',
+        firebaseUid: isOwnProfile ? user.uid : profileFirebaseUid,
+        photoURL: isOwnProfile ? user.photoURL : '',
+        userId: profileUserId,
+      });
+
+      setProfile(fallbackProfile);
       setProfilePosts([]);
-      setMessage(error instanceof Error ? error.message : 'Unable to load profile.');
+      setMessage(null);
     } finally {
       setLoadingProfile(false);
       setRefreshingProfile(false);
     }
-  }, [initialProfile, isOwnProfile, profileIdentifier, user]);
+  }, [
+    initialProfile,
+    isOwnProfile,
+    profileFirebaseUid,
+    profileDisplayName,
+    profileIdentifier,
+    profileUserId,
+    authReady,
+    user,
+  ]);
 
   useEffect(() => {
     void loadProfile();
@@ -266,32 +400,54 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     profile?.displayName ||
     profileParams?.displayName ||
     'Profile';
+  const safeProfilePosts = normalizePosts(profilePosts);
+  const profilePayloadPosts = useMemo(
+    () => normalizeProfilePosts(profile?.profilePosts),
+    [profile?.profilePosts],
+  );
+  const profileHighlights = Array.isArray(profile?.profileHighlights)
+    ? profile.profileHighlights
+    : [];
   const stats = {
-    posts: profile?.profileStats?.posts || profilePosts.length,
+    posts: Math.max(
+      profile?.profileStats?.posts || 0,
+      safeProfilePosts.length,
+      profilePayloadPosts.length,
+    ),
     friends: profile?.profileStats?.friends || 0,
   };
-  const savedCount = profile?.profileHighlights?.length || 0;
+  const savedCount = profileHighlights.length;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
 
   const gridPosts = useMemo(
-    () =>
-      profilePosts.map(post => ({
+    () => {
+      const sourcePosts = safeProfilePosts.length > 0
+        ? safeProfilePosts
+        : profilePayloadPosts;
+
+      return sourcePosts.map(post => ({
         id: post.id,
-        image: post.thumbnailUrl || post.imageUrl || post.mediaUrl || '',
-        caption: post.caption,
+        image:
+          ('image' in post ? post.image : undefined) ||
+          post.thumbnailUrl ||
+          ('imageUrl' in post ? post.imageUrl : undefined) ||
+          post.mediaUrl ||
+          '',
+        caption: 'caption' in post ? post.caption : undefined,
         mediaUrl: post.mediaUrl,
         mediaType: post.mediaType,
         postType:
-          post.postType ||
+          ('postType' in post ? post.postType : undefined) ||
           (post.mediaType === 'video'
             ? 'video'
             : post.mediaType === 'image'
               ? 'image'
               : 'text'),
         thumbnailUrl: post.thumbnailUrl,
-        textStyle: post.textStyle,
-      })),
-    [profilePosts],
+        textStyle: 'textStyle' in post ? post.textStyle : undefined,
+      }));
+    },
+    [profilePayloadPosts, safeProfilePosts],
   );
 
   const handleSignOut = useCallback(async () => {
@@ -575,7 +731,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     );
   }
 
-  if (!loadingProfile && !refreshingProfile && !profile) {
+  if (!loadingProfile && !refreshingProfile && !profile && !isOwnProfile) {
     return renderStateScreen(
       'Profile unavailable',
       message || 'Unable to load this profile right now.',

@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import Animated, {
   useAnimatedScrollHandler,
+  useAnimatedStyle,
   useSharedValue,
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -21,13 +22,19 @@ import {FeedHeader} from '../../components/feed/FeedHeader';
 import {PostCard} from '../../components/feed/PostCard';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
+import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
-import {StoriesRow} from '../../components/stories/StoriesRow';
-import {MOCK_STORIES} from '../../data/mockData';
 import {NAV} from '../../global/constants';
 import {useFeed} from '../../hooks/useFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
-import {ensureChatSocketConnected, subscribeToChatSocketEvent, subscribeToChatSocketLifecycle, syncUnreadConversations, type ConversationUpdatePayload, type RealtimeMessagePayload} from '../../services/chatmessaging/chatSocketManager';
+import {
+  ensureChatSocketConnected,
+  subscribeToChatSocketEvent,
+  subscribeToChatSocketLifecycle,
+  syncUnreadConversations,
+  type ConversationUpdatePayload,
+  type RealtimeMessagePayload,
+} from '../../services/chatmessaging/chatSocketManager';
 import {CHAT_SOCKET_EVENTS} from '../../services/chatmessaging/socketEvents';
 import {fetchIncomingFriendRequestCount} from '../../services/friends';
 import {useChatStore} from '../../store/chatStore';
@@ -49,27 +56,20 @@ const getActiveMediaUrl = (post?: Post) => {
 };
 
 type ListHeaderComponentProps = {
-  onMessengerPress: () => void;
-  onHeartPress: () => void;
-  heartUnreadCount: number;
   topInset: number;
+  headerHeight: number;
 };
+
+const HEADER_HEIGHT = 56;
 
 const ListHeaderComponent = React.memo(
   ({
-    onMessengerPress,
-    onHeartPress,
-    heartUnreadCount,
     topInset,
+    headerHeight,
   }: ListHeaderComponentProps) => (
-    <View style={[styles.listHeader, {paddingTop: topInset}]}>
-      <FeedHeader
-        onSendPress={onMessengerPress}
-        onHeartPress={onHeartPress}
-        heartUnreadCount={heartUnreadCount}
-      />
-      <StoriesRow stories={MOCK_STORIES} />
-      <View style={styles.separator} />
+    <View>
+      <View style={[styles.listHeaderSpacer, {height: topInset + headerHeight + 10}]} />
+      <UserDiscoverRow />
     </View>
   ),
 );
@@ -83,10 +83,12 @@ const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
 );
 
 export const HomeScreen: React.FC = () => {
-  const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const listRef = useRef<Animated.FlatList<Post>>(null);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
+  const lastScrollY = useSharedValue(0);
+  const isHeaderVisible = useSharedValue(1);
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
   const {hydrateUnread, upsertConversationUnread, resetUnread} = useChatStore();
@@ -111,17 +113,29 @@ export const HomeScreen: React.FC = () => {
 
   useEffect(() => {
     loadFeed();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [loadFeed]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('tabPress' as never, () => {
+      if (!navigation.isFocused()) {
+        return;
+      }
+
+      listRef.current?.scrollToOffset({offset: 0, animated: true});
+      setTimeout(() => {
+        refreshFeed();
+      }, 150);
+    });
+
+    return unsubscribe;
+  }, [navigation, refreshFeed]);
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
 
       const loadFriendRequestCount = async () => {
-        const currentUser = auth().currentUser;
-
-        if (!currentUser) {
+        if (!auth().currentUser) {
           if (active) {
             setPendingFriendRequestCount(0);
           }
@@ -153,8 +167,7 @@ export const HomeScreen: React.FC = () => {
 
     const hydrateUnreadState = async () => {
       try {
-        const currentUser = auth().currentUser;
-        if (!currentUser) {
+        if (!auth().currentUser) {
           resetUnread();
           return;
         }
@@ -216,16 +229,39 @@ export const HomeScreen: React.FC = () => {
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
-      scrollY.value = event.contentOffset.y;
+      const currentY = event.contentOffset.y;
+      const diff = currentY - lastScrollY.value;
+
+      scrollY.value = currentY;
+
+      if (diff > 5 && currentY > HEADER_HEIGHT) {
+        isHeaderVisible.value = 0;
+      } else if (diff < -5) {
+        isHeaderVisible.value = 1;
+      }
+
+      lastScrollY.value = currentY;
+    },
+    onEndDrag: () => {
+      isHeaderVisible.value = 1;
+    },
+    onMomentumEnd: () => {
+      isHeaderVisible.value = 1;
     },
   });
 
+  const headerAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY:
+          isHeaderVisible.value === 1 ? 0 : -HEADER_HEIGHT - insets.top,
+      },
+    ],
+    opacity: isHeaderVisible.value,
+  }));
+
   const onViewableItemsChanged = useRef(
     ({viewableItems}: {viewableItems: ViewToken[]}) => {
-      if (!viewableItems.length) {
-        return;
-      }
-
       const focusedItem = viewableItems.find(item => item.isViewable);
       const nextVisible = (focusedItem || viewableItems[0])?.item as
         | Post
@@ -241,7 +277,7 @@ export const HomeScreen: React.FC = () => {
 
   const handleOpenProfileFromPost = useCallback(
     (post: Post) => {
-      const targetFirebaseUid = post.user.firebaseUid;
+      const targetFirebaseUid = post.user?.firebaseUid;
       const currentFirebaseUid = auth().currentUser?.uid;
 
       if (
@@ -254,9 +290,9 @@ export const HomeScreen: React.FC = () => {
       }
 
       navigation.navigate('UserProfile', {
-        userId: post.user.id,
+        userId: post.user?.id,
         firebaseUid: targetFirebaseUid,
-        displayName: post.user.displayName || post.user.username,
+        displayName: post.user?.displayName || post.user?.username,
       });
     },
     [navigation],
@@ -278,7 +314,6 @@ export const HomeScreen: React.FC = () => {
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
-
   const onEndReached = useCallback(() => {
     loadMore();
   }, [loadMore]);
@@ -305,24 +340,15 @@ export const HomeScreen: React.FC = () => {
   );
 
   const bottomPad = NAV.height + NAV.bottomOffset + 12 + insets.bottom;
-
   const listHeader = useMemo(
     () => (
       <ListHeaderComponent
-        onMessengerPress={handleMessengerPress}
-        onHeartPress={handleHeartPress}
-        heartUnreadCount={pendingFriendRequestCount}
         topInset={insets.top}
+        headerHeight={HEADER_HEIGHT}
       />
     ),
-    [
-      handleHeartPress,
-      handleMessengerPress,
-      insets.top,
-      pendingFriendRequestCount,
-    ],
+    [insets.top],
   );
-
   const listFooter = useMemo(
     () => <ListFooterComponent loading={isLoading && posts.length > 0} />,
     [isLoading, posts.length],
@@ -330,24 +356,28 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      {/* <DynamicBackground /> */}
-      <StatusBar
-        translucent
-        backgroundColor="transparent"
-        barStyle="light-content"
-      />
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+
+      <Animated.View
+        style={[
+          styles.headerContainer,
+          {paddingTop: insets.top},
+          headerAnimatedStyle,
+        ]}>
+        <FeedHeader
+          onSendPress={handleMessengerPress}
+          onHeartPress={handleHeartPress}
+          heartUnreadCount={pendingFriendRequestCount}
+        />
+      </Animated.View>
 
       {isLoading && posts.length === 0 ? (
-        <View style={[styles.skeletonWrapper, {paddingTop: insets.top}]}>
-          <FeedHeader
-            onSendPress={handleMessengerPress}
-            onHeartPress={handleHeartPress}
-            heartUnreadCount={pendingFriendRequestCount}
-          />
+        <View style={[styles.skeletonWrapper, {paddingTop: insets.top + HEADER_HEIGHT}]}>
           <FeedSkeleton />
         </View>
       ) : (
         <Animated.FlatList
+          ref={listRef}
           data={posts}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
@@ -402,20 +432,22 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#0D0D0F',
   },
+  headerContainer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+    backgroundColor: 'rgba(13,13,15,0.85)',
+  },
   skeletonWrapper: {
     flex: 1,
   },
   listContent: {
     paddingHorizontal: 0,
   },
-  listHeader: {
-    marginBottom: 6,
-  },
-  separator: {
-    marginHorizontal: 16,
-    height: 0.5,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    marginBottom: 8,
+  listHeaderSpacer: {
+    width: '100%',
   },
   footer: {
     paddingVertical: 20,

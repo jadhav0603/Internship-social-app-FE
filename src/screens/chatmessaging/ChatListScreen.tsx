@@ -318,8 +318,8 @@ const ChatListScreen = ({
             </Pressable>
           </View>
 
-          {showSearch ? (
-            <View style={styles.searchContainer}>
+          <View style={styles.searchContainer}>
+            {showSearch ? (
               <View style={styles.searchInner}>
                 <SearchIcon color="rgba(255,255,255,0.5)" />
                 <TextInput
@@ -332,15 +332,15 @@ const ChatListScreen = ({
                   autoFocus
                 />
               </View>
+            ) : null}
 
-              <View style={styles.filterRow}>
-                <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
-                <FilterTab type="recent" label="Recent" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
-                <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
-                <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
-              </View>
+            <View style={styles.filterRow}>
+              <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
+              <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+              <FilterTab type="recent" label="Recent" activeFilter={activeFilter} onPress={setActiveFilter} />
+              <FilterTab type="friends" label="People" activeFilter={activeFilter} onPress={setActiveFilter} />
             </View>
-          ) : null}
+          </View>
 
           {loading || actionLoading ? (
             <View style={styles.loadingWrap}>

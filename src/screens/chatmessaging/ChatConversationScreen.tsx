@@ -28,7 +28,7 @@ import {errorCodes, isErrorWithCode, pick, types} from '@react-native-documents/
 import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Circle, Line, Path, Polyline, Rect} from 'react-native-svg';
+import Svg, {Circle, Line, Path} from 'react-native-svg';
 import {
   type ChatAttachment,
   type ChatConversationSummary,
@@ -376,10 +376,6 @@ const MessageBubble = memo(
                   attachment.width && attachment.height
                     ? attachment.width / attachment.height
                     : 1;
-                const messageImageStyle = {
-                  aspectRatio:
-                    aspectRatio > 0.6 && aspectRatio < 1.8 ? aspectRatio : 1,
-                };
 
                 return (
                   <Pressable

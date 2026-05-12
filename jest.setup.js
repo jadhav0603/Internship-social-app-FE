@@ -7,10 +7,15 @@ jest.mock('@react-navigation/native', () => {
     NavigationContainer: ({children}) => React.createElement(React.Fragment, null, children),
     useIsFocused: () => true,
     useNavigation: () => ({
+      addListener: jest.fn(() => jest.fn()),
       navigate: jest.fn(),
       goBack: jest.fn(),
+      isFocused: jest.fn(() => true),
     }),
-    useIsFocused: () => true,
+    useFocusEffect: callback => {
+      const cleanup = callback();
+      return typeof cleanup === 'function' ? cleanup : undefined;
+    },
     useRoute: () => ({
       name: 'Home',
     }),
@@ -84,15 +89,11 @@ jest.mock('react-native-reanimated', () => {
   return {
     __esModule: true,
     default: {
-      createAnimatedComponent: jest.fn((Component) => Component),
       FlatList: MockFlatList,
       Image: ReactNative.Image,
       View: ReactNative.View,
       createAnimatedComponent: Component => Component,
     },
-    FadeIn: {},
-    FadeInDown: {},
-    Layout: {},
     Easing: {
       ease: jest.fn(),
       out: jest.fn((easing) => easing),
@@ -123,7 +124,7 @@ jest.mock('react-native-image-picker', () => ({
   launchImageLibrary: jest.fn(() => Promise.resolve({didCancel: false, assets: []})),
 }));
 
-jest.mock('react-native-fast-image', () => {
+jest.mock('@d11/react-native-fast-image', () => {
   const React = require('react');
   const ReactNative = require('react-native');
 
@@ -160,16 +161,6 @@ jest.mock('react-native-modal', () => {
 });
 
 jest.mock('react-native-linear-gradient', () => {
-  const ReactNative = require('react-native');
-  return ReactNative.View;
-});
-
-jest.mock('react-native-image-picker', () => ({
-  launchCamera: jest.fn(() => Promise.resolve({assets: []})),
-  launchImageLibrary: jest.fn(() => Promise.resolve({assets: []})),
-}));
-
-jest.mock('react-native-modal', () => {
   const ReactNative = require('react-native');
   return ReactNative.View;
 });
@@ -242,6 +233,7 @@ jest.mock('@react-native-google-signin/google-signin', () => ({
 jest.mock('@react-native-firebase/messaging', () => {
   const messagingInstance = {
     getToken: jest.fn(() => Promise.resolve('test-fcm-token')),
+    onMessage: jest.fn(() => jest.fn()),
     onTokenRefresh: jest.fn(() => jest.fn()),
     registerDeviceForRemoteMessages: jest.fn(() => Promise.resolve()),
     requestPermission: jest.fn(() => Promise.resolve(1)),

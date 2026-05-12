@@ -25,16 +25,30 @@ const CommentIcon = () => (
   <Svg width={23} height={23} viewBox="0 0 24 24" fill="none">
     <Path
       d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-      stroke={Colors.text.secondary} strokeWidth={1.8}
-      strokeLinecap="round" strokeLinejoin="round"
+      stroke={Colors.text.secondary}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
     />
   </Svg>
 );
 
 const ShareIcon = () => (
   <Svg width={23} height={23} viewBox="0 0 24 24" fill="none">
-    <Path d="M22 2L11 13" stroke={Colors.text.secondary} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M22 2L15 22l-4-9-9-4 20-7z" stroke={Colors.text.secondary} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    <Path
+      d="M22 2L11 13"
+      stroke={Colors.text.secondary}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M22 2L15 22l-4-9-9-4 20-7z"
+      stroke={Colors.text.secondary}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </Svg>
 );
 
@@ -45,19 +59,23 @@ const BookmarkIcon: React.FC<{ filled: boolean }> = ({ filled }) => (
       fill={filled ? Colors.accent.purple : 'none'}
       stroke={filled ? Colors.accent.purple : Colors.text.secondary}
       strokeWidth={filled ? 0 : 1.8}
-      strokeLinecap="round" strokeLinejoin="round"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     />
   </Svg>
 );
 
 // ── Animated Like button ───────────────────────
-const LikeButton: React.FC<{ isLiked: boolean; onPress: () => void }> = ({ isLiked, onPress }) => {
+const LikeButton: React.FC<{ isLiked: boolean; onPress: () => void }> = ({
+  isLiked,
+  onPress,
+}) => {
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePress = useCallback(() => {
     Animated.sequence([
       Animated.spring(scale, { toValue: 1.35, useNativeDriver: true } as any),
-      Animated.spring(scale, { toValue: 1,    useNativeDriver: true } as any),
+      Animated.spring(scale, { toValue: 1, useNativeDriver: true } as any),
     ]).start();
     onPress();
   }, [scale, onPress]);
@@ -73,40 +91,42 @@ const LikeButton: React.FC<{ isLiked: boolean; onPress: () => void }> = ({ isLik
 
 // ── Main PostActions ────────────────────────────
 interface PostActionsProps {
-  isLiked:      boolean;
+  isLiked: boolean;
   isBookmarked: boolean;
-  likesCount:   number;
+  likesCount: number;
   commentsCount: number;
-  onLike:       () => void;
-  onComment:    () => void;
-  onShare:      () => void;
-  onBookmark:   () => void;
+  onLike: () => void;
+  onComment: () => void;
+  onShare: () => void;
+  onBookmark: () => void;
 }
 
-export const PostActions: React.FC<PostActionsProps> = React.memo(({
-  isLiked, isBookmarked, onLike, onComment, onShare, onBookmark,
-}) => (
-  <View style={styles.container}>
-    <View style={styles.leftRow}>
-      <LikeButton isLiked={isLiked} onPress={onLike} />
-      <TouchableOpacity onPress={onComment} hitSlop={10} activeOpacity={0.7}>
-        <CommentIcon />
-      </TouchableOpacity>
-      <TouchableOpacity onPress={onShare} hitSlop={10} activeOpacity={0.7}>
-        <ShareIcon />
+export const PostActions: React.FC<PostActionsProps> = React.memo(
+  ({ isLiked, isBookmarked, onLike, onComment, onShare, onBookmark }) => (
+    <View style={styles.container}>
+      <View style={styles.leftRow}>
+        <LikeButton isLiked={isLiked} onPress={onLike} />
+        <TouchableOpacity onPress={onComment} hitSlop={10} activeOpacity={0.7}>
+          <CommentIcon />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onShare} hitSlop={10} activeOpacity={0.7}>
+          <ShareIcon />
+        </TouchableOpacity>
+      </View>
+      <TouchableOpacity onPress={onBookmark} hitSlop={10} activeOpacity={0.7}>
+        <BookmarkIcon filled={isBookmarked} />
       </TouchableOpacity>
     </View>
-    <TouchableOpacity onPress={onBookmark} hitSlop={10} activeOpacity={0.7}>
-      <BookmarkIcon filled={isBookmarked} />
-    </TouchableOpacity>
-  </View>
-));
+  ),
+);
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row', alignItems: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14, paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   leftRow: { flexDirection: 'row', alignItems: 'center', gap: 20 },
 });

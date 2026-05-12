@@ -17,6 +17,16 @@ type ApiEnvelope<T> = {
   data: T;
 };
 
+type UserDirectoryResponse = {
+  items: Array<{
+    id: string;
+    firebaseUid?: string;
+    displayName?: string;
+    email?: string;
+    photoURL?: string;
+  }>;
+};
+
 const socialClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15_000,
@@ -155,6 +165,22 @@ export const socialApi = {
     return data;
   },
 
+  getProfiles: async () => {
+    const data = await unwrap<UserDirectoryResponse>(
+      socialClient.get('/friends/directory', {
+        params: {limit: 30},
+      }),
+    );
+
+    return data.items.map(item => ({
+      id: item.id,
+      firebaseUid: item.firebaseUid,
+      username: item.displayName || item.email || 'Unknown user',
+      displayName: item.displayName || item.email || 'Unknown user',
+      avatarUrl: item.photoURL || '',
+      isVerified: false,
+    }));
+  },
   /**
    * Search users for @mention autocomplete.
    * @param query  The text typed after '@'

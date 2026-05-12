@@ -1,4 +1,4 @@
-import React, {memo, useCallback} from 'react';
+import React, {memo, useCallback, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Extrapolation,
@@ -41,6 +41,7 @@ interface PostCardProps {
 
 export const PostCard: React.FC<PostCardProps> = memo(
   ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
+    const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
@@ -48,17 +49,26 @@ export const PostCard: React.FC<PostCardProps> = memo(
         ? post.media?.secureUrl || post.mediaUrl || ''
         : post.media?.secureUrl || post.imageUrl || post.mediaUrl || '';
     const posterUri =
-      post.media?.thumbnailUrl || post.thumbnailUrl || post.imageUrl || resolvedMediaUrl;
+      post.media?.thumbnailUrl ||
+      post.thumbnailUrl ||
+      post.imageUrl ||
+      resolvedMediaUrl;
     const mediaUri = resolvedMediaUrl;
     const hasMedia = mediaUri.trim().length > 0;
     const caption = post.caption || '';
     const isTextOnlyPost = !hasMedia && caption.trim().length > 0;
-    const shouldPlayVideo = resolvedMediaType === 'video' && activePostUrl === mediaUri;
+    const shouldPlayVideo =
+      resolvedMediaType === 'video' && activePostUrl === mediaUri;
     const textPostBackgroundColor =
       post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
-    const textPostColor = post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
-    const textPostFontStyle = post.textStyle?.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle;
-    const textPostFontWeight = post.textStyle?.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight;
+    const textPostColor =
+      post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
+    const textPostFontStyle =
+      post.textStyle?.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle;
+    const textPostFontWeight =
+      post.textStyle?.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight;
+    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
+
     const handleLike = useCallback(() => {
       void onLike(post.id);
     }, [onLike, post.id]);
@@ -74,10 +84,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const handleLikesPress = useCallback(() => {
       onLikesPress?.(post);
     }, [onLikesPress, post]);
+
     const handlePressProfile = useCallback(() => {
       onPressProfile?.(post);
     }, [onPressProfile, post]);
-    const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const animatedStyle = useAnimatedStyle(() => {
       if (!scrollY) {
@@ -102,8 +112,9 @@ export const PostCard: React.FC<PostCardProps> = memo(
           <PostHeader
             post={post}
             onMenuPress={() => {}}
-            onPressProfile={onPressProfile ? handlePressProfile : undefined}
+            onProfilePress={handlePressProfile}
           />
+
           {hasMedia ? (
             <PostImage
               uri={mediaUri}
@@ -115,8 +126,14 @@ export const PostCard: React.FC<PostCardProps> = memo(
           ) : null}
 
           {isTextOnlyPost ? (
-            <View style={[styles.textPostBody, {backgroundColor: textPostBackgroundColor}]}>
+            <Pressable
+              onPress={() => setIsExpanded(!isExpanded)}
+              style={[
+                styles.textPostBody,
+                {backgroundColor: textPostBackgroundColor},
+              ]}>
               <Text
+                numberOfLines={isExpanded ? undefined : 2}
                 style={[
                   styles.textPostContent,
                   {
@@ -125,9 +142,14 @@ export const PostCard: React.FC<PostCardProps> = memo(
                     fontWeight: textPostFontWeight,
                   },
                 ]}>
-                {post.caption}
+                {caption}
               </Text>
-            </View>
+              {!isExpanded && caption.length > 40 ? (
+                <Text style={[styles.readMoreText, styles.textPostReadMore]}>
+                  Tap to read more
+                </Text>
+              ) : null}
+            </Pressable>
           ) : null}
 
           <PostActions
@@ -147,7 +169,9 @@ export const PostCard: React.FC<PostCardProps> = memo(
                 disabled={!onLikesPress}
                 onPress={handleLikesPress}
                 style={styles.metricPressable}>
-                <Text style={styles.likes}>{formatCompactCount(post.likesCount)} likes</Text>
+                <Text style={styles.likes}>
+                  {formatCompactCount(post.likesCount)} likes
+                </Text>
               </Pressable>
 
               <Pressable
@@ -161,18 +185,33 @@ export const PostCard: React.FC<PostCardProps> = memo(
             </View>
 
             {!isTextOnlyPost && caption ? (
-              <Text style={styles.caption} numberOfLines={3}>
+              <View>
                 <Text
-                  style={styles.captionUser}
-                  onPress={onPressProfile ? handlePressProfile : undefined}>
-                  {post.user.username}{' '}
+                  style={styles.caption}
+                  numberOfLines={isExpanded ? undefined : 2}>
+                  <Text
+                    style={styles.captionUser}
+                    onPress={onPressProfile ? handlePressProfile : undefined}>
+                    {post.user.username}{' '}
+                  </Text>
+                  {caption}
                 </Text>
-                {post.caption}
-              </Text>
+                {caption.length > 60 ? (
+                  <Pressable
+                    onPress={() => setIsExpanded(!isExpanded)}
+                    style={styles.readMorePressable}>
+                    <Text style={styles.readMoreText}>
+                      {isExpanded ? 'Show less' : '... read more'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
 
             {post.commentsCount > 0 ? (
-              <Pressable disabled={!onCommentPress} onPress={handleCommentPress}>
+              <Pressable
+                disabled={!onCommentPress}
+                onPress={handleCommentPress}>
                 <Text style={styles.viewComments}>View all comments</Text>
               </Pressable>
             ) : null}
@@ -194,7 +233,8 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
     prevProps.post.likesCount === nextProps.post.likesCount &&
     prevProps.post.commentsCount === nextProps.post.commentsCount &&
     prevProps.post.caption === nextProps.post.caption &&
-    prevProps.post.textStyle?.backgroundColor === nextProps.post.textStyle?.backgroundColor &&
+    prevProps.post.textStyle?.backgroundColor ===
+      nextProps.post.textStyle?.backgroundColor &&
     prevProps.post.textStyle?.textColor === nextProps.post.textStyle?.textColor &&
     prevProps.post.textStyle?.fontStyle === nextProps.post.textStyle?.fontStyle &&
     prevProps.post.textStyle?.fontWeight === nextProps.post.textStyle?.fontWeight &&
@@ -228,6 +268,10 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
     lineHeight: 34,
     textAlign: 'center',
+  },
+  textPostReadMore: {
+    marginTop: 10,
+    fontSize: Fonts.size.sm,
   },
   captionArea: {
     paddingHorizontal: 14,
@@ -269,5 +313,14 @@ const styles = StyleSheet.create({
     color: Colors.text.muted,
     fontSize: Fonts.size.xs,
     marginTop: 2,
+  },
+  readMorePressable: {
+    marginTop: -2,
+    alignSelf: 'flex-start',
+  },
+  readMoreText: {
+    color: '#3897f0',
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.semibold,
   },
 });
