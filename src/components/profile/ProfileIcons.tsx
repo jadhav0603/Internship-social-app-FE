@@ -29,7 +29,7 @@ export const SignOutIcon = () => (
 );
 
 export const BackIcon = () => (
-  <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
     <Path
       d="M15 18l-6-6 6-6"
       stroke={Colors.text.primary}
@@ -40,8 +40,20 @@ export const BackIcon = () => (
   </Svg>
 );
 
+export const ShareIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M16 6l-4-4-4 4M12 2v13"
+      stroke={Colors.text.primary}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 export const SettingsIcon = () => (
-  <Svg width={19} height={19} viewBox="0 0 24 24" fill="none">
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
     <Path
       d="M12 8.8A3.2 3.2 0 1 0 12 15.2A3.2 3.2 0 1 0 12 8.8z"
       stroke={Colors.text.primary}

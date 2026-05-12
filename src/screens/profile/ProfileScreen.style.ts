@@ -5,7 +5,7 @@ import {Colors, Fonts, Glass, spacing} from '../../theme';
 export const profileScreenStyles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.bg.primary,
+    backgroundColor: '#000000',
   },
   absoluteFill: {
     position: 'absolute',
@@ -23,13 +23,12 @@ export const profileScreenStyles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: HEADER.height + 28,
+    height: 90,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    overflow: 'hidden',
-    zIndex: 10,
+    zIndex: 100,
   },
   headerActions: {
     flexDirection: 'row',
@@ -44,7 +43,10 @@ export const profileScreenStyles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   headerIconButton: {
-    ...Glass.iconButton,
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerSpacer: {
     width: 44,
