@@ -1,11 +1,10 @@
 import auth, {type FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {useFocusEffect, useNavigation, useRoute, type RouteProp} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {BlurView} from '@react-native-community/blur';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  Alert,
+  Modal,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -17,10 +16,11 @@ import {
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {BackIcon, SettingsIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -95,7 +95,6 @@ const createFallbackProfile = ({
     email: email || '',
     displayName: resolvedDisplayName,
     photoURL: photoURL || '',
-    profileImage: photoURL || '',
     googlePhotoURL: photoURL || '',
     fcmToken: '',
     provider: '',
@@ -158,6 +157,54 @@ const inferStateFromError = (
   return currentState;
 };
 
+const CameraPickerIcon: React.FC = () => (
+  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4.5 8.5C4.5 7.67 5.17 7 6 7H8.1L9.3 5.5H14.7L15.9 7H18C18.83 7 19.5 7.67 19.5 8.5V17C19.5 17.83 18.83 18.5 18 18.5H6C5.17 18.5 4.5 17.83 4.5 17V8.5Z"
+      stroke={Colors.accent.purpleLight}
+      strokeWidth="1.8"
+      strokeLinejoin="round"
+      fill="none"
+    />
+    <Circle
+      cx="12"
+      cy="12.5"
+      r="2.5"
+      stroke={Colors.accent.purpleLight}
+      strokeWidth="1.8"
+    />
+  </Svg>
+);
+
+const GalleryPickerIcon: React.FC = () => (
+  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+    <Rect
+      x="4.5"
+      y="5.5"
+      width="15"
+      height="13"
+      rx="2.5"
+      stroke={Colors.accent.purpleLight}
+      strokeWidth="1.8"
+      fill="none"
+    />
+    <Path
+      d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
+      stroke={Colors.accent.purpleLight}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    />
+    <Path
+      d="M9 9.25H9.01"
+      stroke={Colors.accent.purpleLight}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
@@ -189,6 +236,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [imageSourceTarget, setImageSourceTarget] = useState<'avatar' | 'cover' | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
     state: 'not_friends',
   });
@@ -444,9 +492,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const avatarLetter = firstName.charAt(0).toUpperCase();
   const profileImage =
-    profile?.profileImage ||
-    profile?.googlePhotoURL ||
     profile?.photoURL ||
+    profile?.googlePhotoURL ||
     user?.photoURL ||
     '';
   const coverImage = profile?.coverImg || '';
@@ -588,7 +635,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           token,
           target === 'cover'
             ? {coverImg: nextImageUrl}
-            : {profileImage: nextImageUrl},
+            : {photoURL: nextImageUrl},
         );
 
         setProfile(updatedProfile);
@@ -606,7 +653,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         setUploadingCover(false);
       }
     },
-    [isOwnProfile, user],
+    [isOwnProfile, profile, user],
   );
 
   const promptForImageSource = useCallback(
@@ -615,23 +662,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      Alert.alert(
-        target === 'cover' ? 'Update cover image' : 'Update profile picture',
-        'Choose how you want to add the image.',
-        [
-          {text: 'Cancel', style: 'cancel'},
-          {
-            text: 'Gallery',
-            onPress: () => void handlePickPhoto(target, 'gallery'),
-          },
-          {
-            text: 'Camera',
-            onPress: () => void handlePickPhoto(target, 'camera'),
-          },
-        ],
-      );
+      setImageSourceTarget(target);
     },
-    [handlePickPhoto, isOwnProfile],
+    [isOwnProfile],
+  );
+
+  const closeImageSourceModal = useCallback(() => {
+    setImageSourceTarget(null);
+  }, []);
+
+  const handleSelectImageSource = useCallback(
+    async (source: 'camera' | 'gallery') => {
+      if (!imageSourceTarget) {
+        return;
+      }
+
+      const target = imageSourceTarget;
+      closeImageSourceModal();
+      await handlePickPhoto(target, source);
+    },
+    [closeImageSourceModal, handlePickPhoto, imageSourceTarget],
   );
 
   const handleMessageUser = useCallback(() => {
@@ -714,6 +764,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
         await respondToFriendRequest(friendshipState.requestId, 'accept');
         setFriendshipState({state: 'friends'});
+        setMessage('Friend request accepted. You can message now.');
         return;
       }
 
@@ -722,10 +773,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       if (request.status === 'accepted') {
         setFriendshipState({state: 'friends'});
+        setMessage('You are now friends.');
         return;
       }
 
       setFriendshipState({state: 'outgoing_pending', requestId: request.id});
+      setMessage('Friend request sent.');
     } catch (error) {
       const fallbackMessage =
         error instanceof Error
@@ -776,12 +829,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         barStyle="light-content"
       />
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-        <BlurView
-          style={styles.absoluteFill}
-          blurType="dark"
-          blurAmount={15}
-          reducedTransparencyFallbackColor="#0D0D0F"
-        />
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
@@ -824,6 +871,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      <LinearGradient
+        colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
+        style={styles.absoluteFill}
+        pointerEvents="none"
+      />
 
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
         {isOwnProfile ? (
@@ -844,6 +896,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               onPress={() => navigation.navigate('Settings')}>
               <SettingsIcon />
             </TouchableOpacity>
+
           </View>
         ) : (
           <View style={styles.headerSpacer} />
@@ -939,8 +992,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               navigation.navigate('Posts', {
                 initialPostId: postId,
                 filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
-                userId: isOwnProfile ? undefined : profile?.id,
-                firebaseUid: isOwnProfile ? undefined : profile?.firebaseUid,
+                userId: profile?.id,
+                firebaseUid: profile?.firebaseUid,
                 title: profile?.displayName || 'Posts',
                 displayName: profile?.displayName,
               })
@@ -949,13 +1002,72 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         </View>
       </ScrollView>
 
-      {/* ─── Unfriend Confirmation Modal ─────────────── */}
+      <Modal
+        visible={Boolean(imageSourceTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={closeImageSourceModal}>
+        <View style={styles.popupOverlay}>
+          <Pressable style={styles.popupBackdrop} onPress={closeImageSourceModal} />
+          <View style={styles.popupSheet}>
+            <View style={styles.popupHandle} />
+            <View style={styles.popupHeader}>
+              <View>
+                <Text style={styles.popupEyebrow}>Choose Source</Text>
+                <Text style={styles.popupTitle}>
+                  {imageSourceTarget === 'cover' ? 'Update cover photo' : 'Update profile picture'}
+                </Text>
+                <Text style={styles.popupSubtitle}>
+                  Pick how you want to add the image.
+                </Text>
+              </View>
+              <Pressable
+                hitSlop={10}
+                onPress={closeImageSourceModal}
+                style={styles.popupCloseButton}>
+                <Text style={styles.popupCloseButtonText}>X</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.popupActionRow}>
+              <Pressable
+                style={styles.popupActionButton}
+                onPress={() => void handleSelectImageSource('gallery')}>
+                <View style={styles.popupActionContent}>
+                  <GalleryPickerIcon />
+                  <Text style={styles.popupActionText}>Gallery</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                style={styles.popupActionButton}
+                onPress={() => void handleSelectImageSource('camera')}>
+                <View style={styles.popupActionContent}>
+                  <CameraPickerIcon />
+                  <Text style={styles.popupActionText}>Camera</Text>
+                </View>
+              </Pressable>
+            </View>
+
+            <Pressable style={styles.popupCancelButton} onPress={closeImageSourceModal}>
+              <LinearGradient
+                colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.02)']}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={styles.popupCancelButtonGradient}>
+                <Text style={styles.popupCancelText}>Cancel</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
       {showUnfriendModal ? (
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIconWrap}>
               <View style={styles.modalIconBg}>
-                <Text style={styles.modalIconText}>✕</Text>
+                <Text style={styles.modalIconText}>X</Text>
               </View>
             </View>
             <Text style={styles.modalTitle}>Unfriend</Text>
@@ -976,12 +1088,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               <TouchableOpacity
                 style={[
                   styles.modalConfirmBtn,
-                  processingUnfriend && styles.modalConfirmBtnDisabled,
+                  processingUnfriend ? styles.modalConfirmBtnDisabled : null,
                 ]}
                 onPress={() => void handleConfirmUnfriend()}
                 disabled={processingUnfriend}>
                 {processingUnfriend ? (
-                  <ActivityIndicator color="#fff" size="small" />
+                  <ActivityIndicator color={Colors.text.primary} size="small" />
                 ) : (
                   <Text style={styles.modalConfirmText}>Unfriend</Text>
                 )}
