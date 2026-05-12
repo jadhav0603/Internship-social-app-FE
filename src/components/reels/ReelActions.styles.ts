@@ -68,6 +68,17 @@ export const styles = StyleSheet.create({
   caption: {
     color: '#fff',
     fontSize: 14,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  captionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'nowrap',
+    justifyContent: 'flex-start',
+    minWidth: 0,
+    width: '100%',
+    maxWidth: '100%',
   },
   captionPressable: {
     alignSelf: 'flex-start',
@@ -77,6 +88,8 @@ export const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.72)',
     fontSize: 12,
     fontWeight: '600',
+    marginLeft: 6,
+    flexShrink: 0,
   },
   rightContainer: {
     alignItems: 'center',

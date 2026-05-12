@@ -204,6 +204,17 @@ export const ReelsScreen = () => {
   const activeVisibleReelId = activeVisibleReel?.id;
   const activeVisibleReelIsLiked = activeVisibleReel?.isLiked ?? false;
   const activeVisibleReelLikes = activeVisibleReel?.likesCount ?? 0;
+  const activeVisibleReelFallbackRef = useRef({
+    isLiked: activeVisibleReelIsLiked,
+    likesCount: activeVisibleReelLikes,
+  });
+
+  useEffect(() => {
+    activeVisibleReelFallbackRef.current = {
+      isLiked: activeVisibleReelIsLiked,
+      likesCount: activeVisibleReelLikes,
+    };
+  }, [activeVisibleReelIsLiked, activeVisibleReelLikes]);
 
   // ─── Interaction Handlers ───────────────────────────────────────────────
   const applyLikeResult = useCallback((reelId: string, response: any, fallbackLiked: boolean, fallbackLikes: number) => {
@@ -226,9 +237,13 @@ export const ReelsScreen = () => {
 
   useEffect(() => {
     if (activeVisibleReelId) {
-      refreshReelLikes(activeVisibleReelId, activeVisibleReelIsLiked, activeVisibleReelLikes);
+      refreshReelLikes(
+        activeVisibleReelId,
+        activeVisibleReelFallbackRef.current.isLiked,
+        activeVisibleReelFallbackRef.current.likesCount,
+      );
     }
-  }, [activeVisibleReelId, activeVisibleReelIsLiked, activeVisibleReelLikes, refreshReelLikes]);
+  }, [activeVisibleReelId, refreshReelLikes]);
 
   const handleLike = useCallback(async (reelId: string, isLiked: boolean, currentLikes: number) => {
     const nextLiked = !isLiked;

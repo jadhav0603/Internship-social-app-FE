@@ -67,10 +67,11 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
           ) : null}
         </View>
         <TouchableOpacity activeOpacity={0.8} onPress={onCaptionPress} style={styles.captionPressable}>
-          <Text style={styles.caption} numberOfLines={2} ellipsizeMode="tail">
-            {caption}
-            {caption.trim().length > 80 ? <Text style={styles.seeMoreInline}> See more</Text> : null}
-          </Text>
+          <View style={styles.captionRow}>
+            <Text style={styles.caption} numberOfLines={1} ellipsizeMode="tail">
+              {caption}
+            </Text>
+          </View>
         </TouchableOpacity>
       </View>
 
