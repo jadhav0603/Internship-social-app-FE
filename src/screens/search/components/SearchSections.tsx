@@ -1,5 +1,6 @@
 import React, {memo} from 'react';
 import {Pressable, Text, View} from 'react-native';
+import type LottieViewType from 'lottie-react-native';
 
 import {
   SearchResultsByType,
@@ -15,6 +16,10 @@ import {HighlightedText} from './HighlightedText';
 import {RecentSearchList} from './RecentSearchList';
 import {SearchFadeImage} from './SearchFadeImage';
 import styles from './searchSections.styles';
+
+const noResultsAnimation = require('../../../assets/animations/cat ye purple.json');
+const LottieView = require('lottie-react-native/lib/commonjs/index.js')
+  .default as typeof LottieViewType;
 
 const SectionTitle = memo(({title}: {title: string}) => (
   <Text style={styles.sectionTitle}>{title}</Text>
@@ -181,6 +186,51 @@ const EmptyStateCard = memo(
   ),
 );
 
+const NoResultsStateCard = memo(
+  ({
+    description,
+    query,
+    title,
+  }: {
+    description: string;
+    query?: string;
+    title: string;
+  }) => (
+    <View style={[styles.card, styles.noResultsCard]}>
+      <View style={styles.noResultsBackdrop} />
+      <View style={styles.noResultsHeader}>
+        <View style={styles.noResultsEyebrow}>
+          <View style={styles.noResultsEyebrowDot} />
+          <Text style={styles.noResultsEyebrowText}>Search</Text>
+        </View>
+      </View>
+
+      <View style={styles.noResultsAnimationShell}>
+        <LottieView
+          autoPlay
+          loop
+          resizeMode="contain"
+          source={noResultsAnimation}
+          style={styles.noResultsAnimation}
+        />
+      </View>
+
+      <View style={styles.noResultsContent}>
+        <Text style={styles.noResultsTitle}>{title}</Text>
+        <Text style={styles.noResultsText}>{description}</Text>
+
+        {query ? (
+          <View style={styles.noResultsQueryPill}>
+            <Text numberOfLines={1} style={styles.noResultsQueryText}>
+              {`"${query}"`}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  ),
+);
+
 const ErrorStateCard = memo(
   ({
     onRetry,
@@ -316,9 +366,10 @@ const ForYouResults = memo(
     if (!hasAnyResult) {
       return (
         <View style={styles.container}>
-          <EmptyStateCard
+          <NoResultsStateCard
             title="No results found"
             description="Try another keyword, handle, tag, or place."
+            query={highlightQuery}
           />
         </View>
       );
@@ -464,9 +515,10 @@ const AccountsResults = memo(
             ))}
           </View>
         ) : (
-          <EmptyStateCard
+          <NoResultsStateCard
             title="No accounts found"
             description="Try searching with a full handle or creator name."
+            query={highlightQuery}
           />
         )}
       </View>
@@ -496,9 +548,10 @@ const PostsResults = memo(
             />
           </View>
         ) : (
-          <EmptyStateCard
+          <NoResultsStateCard
             title="No posts found"
             description="Try broader keywords or switch back to For You."
+            query={highlightQuery}
           />
         )}
       </View>
@@ -562,9 +615,10 @@ const PlacesResults = memo(
             ))}
           </View>
         ) : (
-          <EmptyStateCard
+          <NoResultsStateCard
             title="No places found"
             description="Try a city, neighborhood, landmark, or venue name."
+            query={highlightQuery}
           />
         )}
       </View>
@@ -606,9 +660,10 @@ const TagsResults = memo(
             ))}
           </View>
         ) : (
-          <EmptyStateCard
+          <NoResultsStateCard
             title="No tags found"
             description="Try a topic, hashtag, or trending phrase."
+            query={highlightQuery}
           />
         )}
       </View>
@@ -733,9 +788,10 @@ const SearchResultsContentComponent = ({
   if (getResultCountForTab(results, activeTab) === 0) {
     return (
       <View style={styles.container}>
-        <EmptyStateCard
+        <NoResultsStateCard
           title="No results found"
           description={`No results found for "${query}".`}
+          query={query}
         />
       </View>
     );

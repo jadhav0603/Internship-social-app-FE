@@ -5,21 +5,24 @@ import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   FlatList,
-  KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Modal from 'react-native-modal';
 import Svg, {Path} from 'react-native-svg';
 import {socialApi} from '../../api/socialApi';
-import {getCachedProfile} from '../../services/profile';
+import {getCachedProfile, getMyProfile, setCachedProfile} from '../../services/profile';
+import {type BackendUser} from '../../services/backendAuth';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Spacing} from '../../theme/spacing';
@@ -32,10 +35,32 @@ import {SocialAvatar} from './SocialAvatar';
 import {MentionSuggestionList} from './MentionSuggestionList';
 import {useMentionComposer} from '../../hooks/useMentionComposer';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {SCREEN_HEIGHT} from '../../global/constants';
+
+const {height: DEVICE_HEIGHT, width: DEVICE_WIDTH} = Dimensions.get('screen');
 
 const PREMIUM_BLUE = Colors.accent.blue;
 const PREMIUM_BLUE_LIGHT = Colors.accent.blueLight;
 const PREMIUM_BLUE_DARK = Colors.accent.blueDark;
+const KEYBOARD_COMPOSER_GAP = Platform.OS === 'android' ? 33 : 10;
+const COMMENT_QUICK_REACTIONS = [
+  '\u2764\uFE0F',
+  '\u{1F525}',
+  '\u{1F44D}',
+  '\u{1F64C}',
+  '\u{1F44F}',
+  '\u{1F389}',
+  '\u{1F60D}',
+  '\u{1F602}',
+  '\u{1F62E}',
+  '\u{1F970}',
+  '\u{1F914}',
+  '\u{1F4AF}',
+  '\u{1F64F}',
+  '\u{1F4AA}',
+  '\u{1F604}',
+  '\u{1F979}',
+];
 const QUICK_REACTION_EMOJIS = ['❤️', '🙌', '🔥', '👏', '🥹', '😍', '😮', '😂'];
 
 
@@ -69,6 +94,11 @@ type CommentRowProps = {
   highlightedCommentId?: string | null;
   isReply?: boolean;
   replyState?: ReplyThreadState;
+  currentUserId?: string;
+  currentFirebaseUid?: string;
+  currentUserEmail?: string;
+  currentUserName?: string;
+  canModeratePostComments?: boolean;
   isBusy: (commentId: string) => boolean;
   onReply: (comment: CommentItem) => void;
   onToggleLike: (comment: CommentItem) => void;
@@ -79,6 +109,42 @@ type CommentRowProps = {
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+const DEFAULT_COMMENT_PERMISSIONS = {
+  canEdit: false,
+  canDelete: false,
+  canModerate: false,
+  canReply: true,
+};
+
+const getEffectiveCommentPermissions = (
+  comment: CommentItem,
+  currentUserId?: string,
+  currentFirebaseUid?: string,
+  currentUserEmail?: string,
+  currentUserName?: string,
+  canModeratePostComments: boolean = false,
+) => {
+  const permissions = comment.permissions || DEFAULT_COMMENT_PERMISSIONS;
+  const normalizedCurrentEmail = currentUserEmail?.trim().toLowerCase();
+  const normalizedAuthorEmail = comment.author?.email?.trim().toLowerCase();
+  const normalizedCurrentName = currentUserName?.trim().toLowerCase();
+  const normalizedAuthorName = comment.author?.displayName?.trim().toLowerCase();
+  const isOwnComment =
+    Boolean(currentUserId && comment.author?.id === currentUserId) ||
+    Boolean(currentFirebaseUid && comment.author?.firebaseUid === currentFirebaseUid) ||
+    Boolean(normalizedCurrentEmail && normalizedAuthorEmail === normalizedCurrentEmail) ||
+    Boolean(normalizedCurrentName && normalizedAuthorName === normalizedCurrentName);
+  const canManageOwnComment = isOwnComment && !comment.isDeleted;
+  const canModerateComment = canModeratePostComments && !comment.isDeleted;
+
+  return {
+    ...permissions,
+    canEdit: permissions.canEdit || canManageOwnComment,
+    canDelete: permissions.canDelete || canManageOwnComment || canModerateComment,
+    canModerate: permissions.canModerate || canModerateComment,
+  };
+};
 
 const CloseIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -91,8 +157,11 @@ const CloseIcon = () => (
   </Svg>
 );
 
-const HeartIcon: React.FC<{filled: boolean}> = ({filled}) => (
-  <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+const HeartIcon: React.FC<{filled: boolean; size?: number}> = ({
+  filled,
+  size = 18,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
       fill={filled ? Colors.like : 'none'}
@@ -104,8 +173,8 @@ const HeartIcon: React.FC<{filled: boolean}> = ({filled}) => (
   </Svg>
 );
 
-const MoreIcon = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+const MoreIcon: React.FC<{size?: number}> = ({size = 17}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path
       d="M12 5a1.5 1.5 0 1 0 0 .001M12 12a1.5 1.5 0 1 0 0 .001M12 19a1.5 1.5 0 1 0 0 .001"
       stroke={Colors.text.secondary}
@@ -249,6 +318,11 @@ const CommentRow: React.FC<CommentRowProps> = ({
   highlightedCommentId,
   isReply = false,
   replyState,
+  currentUserId,
+  currentFirebaseUid,
+  currentUserEmail,
+  currentUserName,
+  canModeratePostComments,
   isBusy,
   onReply,
   onToggleLike,
@@ -259,8 +333,19 @@ const CommentRow: React.FC<CommentRowProps> = ({
 }) => {
   const visibleText = comment.text;
   const timeLabel = formatRelativeTime(comment.createdAt);
+  const permissions = getEffectiveCommentPermissions(
+    comment,
+    currentUserId,
+    currentFirebaseUid,
+    currentUserEmail,
+    currentUserName,
+    canModeratePostComments,
+  );
   const hasMenu =
-    comment.permissions.canDelete || comment.permissions.canModerate || comment.permissions.canEdit;
+    permissions.canReply ||
+    permissions.canDelete ||
+    permissions.canModerate ||
+    permissions.canEdit;
 
   return (
     <View style={[styles.commentShell, isReply ? styles.replyShell : null]}>
@@ -271,7 +356,7 @@ const CommentRow: React.FC<CommentRowProps> = ({
           <SocialAvatar
             name={comment.author?.displayName || 'User'}
             uri={comment.author?.photoURL}
-            size={isReply ? 34 : 42}
+            size={isReply ? 30 : 38}
           />
         </Pressable>
 
@@ -302,11 +387,32 @@ const CommentRow: React.FC<CommentRowProps> = ({
               ) : null}
             </View>
 
-            {hasMenu ? (
-              <Pressable style={styles.menuButton} onPress={() => onOpenMenu(comment)}>
-                <MoreIcon />
+            <View style={styles.commentHeaderActions}>
+              <Pressable
+                disabled={isBusy(comment.id)}
+                onPress={() => onToggleLike(comment)}
+                hitSlop={6}
+                style={[
+                  styles.commentLikeButtonTop,
+                  comment.isLiked ? styles.commentLikeButtonTopActive : null,
+                ]}>
+                <HeartIcon filled={comment.isLiked} size={15} />
+                {comment.likesCount > 0 ? (
+                  <Text style={styles.commentLikeCount} maxFontSizeMultiplier={1.1}>
+                    {formatCompactCount(comment.likesCount)}
+                  </Text>
+                ) : null}
               </Pressable>
-            ) : null}
+
+              {hasMenu ? (
+                <Pressable
+                  hitSlop={6}
+                  style={styles.menuButton}
+                  onPress={() => onOpenMenu(comment)}>
+                  <MoreIcon size={16} />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
 
           {comment.replyingTo?.user?.displayName ? (
@@ -339,9 +445,9 @@ const CommentRow: React.FC<CommentRowProps> = ({
 
           <View style={styles.commentFooterRow}>
             <View style={styles.commentFooterLeft}>
-              {comment.permissions.canReply ? (
+              {permissions.canReply ? (
                 <Pressable onPress={() => onReply(comment)}>
-                  <Text style={styles.commentActionText}>Reply</Text>
+                  <Text style={styles.commentActionText} maxFontSizeMultiplier={1.15}>Reply</Text>
                 </Pressable>
               ) : null}
 
@@ -355,18 +461,6 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 </Pressable>
               ) : null}
             </View>
-
-            <Pressable
-              disabled={isBusy(comment.id)}
-              onPress={() => onToggleLike(comment)}
-              style={styles.commentLikeButton}>
-              <HeartIcon filled={comment.isLiked} />
-              {comment.likesCount > 0 ? (
-                <Text style={styles.commentLikeCount}>
-                  {formatCompactCount(comment.likesCount)}
-                </Text>
-              ) : null}
-            </Pressable>
           </View>
 
           {!isReply && replyState?.loaded && replyState.items.length > 0 ? (
@@ -377,6 +471,11 @@ const CommentRow: React.FC<CommentRowProps> = ({
                   comment={reply}
                   highlightedCommentId={highlightedCommentId}
                   isReply
+                  currentUserId={currentUserId}
+                  currentFirebaseUid={currentFirebaseUid}
+                  currentUserEmail={currentUserEmail}
+                  currentUserName={currentUserName}
+                  canModeratePostComments={canModeratePostComments}
                   isBusy={isBusy}
                   onReply={onReply}
                   onToggleLike={onToggleLike}
@@ -429,18 +528,29 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 }) => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
+  const {fontScale} = useWindowDimensions();
   const commentsListRef = useRef<FlatList<CommentItem>>(null);
-  const cachedProfile = getCachedProfile();
   const firebaseUser = auth().currentUser;
+  const [backendProfile, setBackendProfile] = useState<BackendUser | null>(() => getCachedProfile());
+  const resolvedProfile = backendProfile || getCachedProfile();
   const postId = post?.id;
   const currentUserName =
-    cachedProfile?.displayName ||
+    resolvedProfile?.displayName ||
     firebaseUser?.displayName ||
     firebaseUser?.email?.split('@')[0] ||
     'You';
+  const currentUserEmail = resolvedProfile?.email || firebaseUser?.email || '';
+  const canModeratePostComments =
+    Boolean(resolvedProfile?.id && post?.user?.id === resolvedProfile.id) ||
+    Boolean(firebaseUser?.uid && post?.user?.firebaseUid === firebaseUser.uid) ||
+    Boolean(
+      currentUserName &&
+        post?.user?.displayName &&
+        post.user.displayName.trim().toLowerCase() === currentUserName.trim().toLowerCase(),
+    );
   const currentUserAvatar =
-    cachedProfile?.profileImage ||
-    cachedProfile?.photoURL ||
+    resolvedProfile?.profileImage ||
+    resolvedProfile?.photoURL ||
     firebaseUser?.photoURL ||
     '';
 
@@ -454,11 +564,13 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
   const [replyTarget, setReplyTarget] = useState<ReplyTargetState | null>(null);
+  const [editTarget, setEditTarget] = useState<CommentItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [menuComment, setMenuComment] = useState<CommentItem | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
   const [scrollTargetCommentId, setScrollTargetCommentId] = useState<string | null>(null);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   // ── Mention Composer ─────────────────────────────────────────────────────
   const {
@@ -471,6 +583,72 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     insertMention,
     clearComposer,
   } = useMentionComposer();
+
+  useEffect(() => {
+    const keyboardShowEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const keyboardHideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const handleKeyboardShow = (event: any) => {
+      const keyboardHeight = event?.endCoordinates?.height || 0;
+      setKeyboardOffset(Math.max(0, keyboardHeight - insets.bottom));
+    };
+
+    const handleKeyboardHide = () => {
+      setKeyboardOffset(0);
+    };
+
+    const showSubscription = Keyboard.addListener(
+      keyboardShowEvent,
+      handleKeyboardShow,
+    );
+    const hideSubscription = Keyboard.addListener(
+      keyboardHideEvent,
+      handleKeyboardHide,
+    );
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [insets.bottom]);
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+
+    const cached = getCachedProfile();
+
+    if (cached) {
+      setBackendProfile(cached);
+      return;
+    }
+
+    let cancelled = false;
+
+    const hydrateCurrentUser = async () => {
+      const token = await auth().currentUser?.getIdToken();
+
+      if (!token) {
+        return;
+      }
+
+      const profile = await getMyProfile(token);
+
+      if (!cancelled) {
+        setCachedProfile(profile);
+        setBackendProfile(profile);
+      }
+    };
+
+    hydrateCurrentUser().catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible]);
 
   const markBusy = useCallback((commentId: string, busy: boolean) => {
     setBusyCommentIds(current => {
@@ -622,11 +800,14 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       setPendingFocusCommentId(null);
       setHighlightedCommentId(null);
       setScrollTargetCommentId(null);
+      setReplyTarget(null);
+      setEditTarget(null);
       return;
     }
 
     clearComposer();
     setReplyTarget(null);
+    setEditTarget(null);
     setReplyThreads({});
     setBusyCommentIds({});
     setHighlightedCommentId(null);
@@ -768,12 +949,26 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
 
   const handleReply = useCallback((comment: CommentItem) => {
+    setEditTarget(null);
+    clearComposer();
     setReplyTarget({
       id: comment.id,
       parentId: comment.parentId || comment.id,
       name: comment.author?.displayName || 'User',
     });
-  }, []);
+  }, [clearComposer]);
+
+  const handleEdit = useCallback((comment: CommentItem) => {
+    setReplyTarget(null);
+    setEditTarget(comment);
+    onComposerTextChange(comment.originalText || comment.text);
+  }, [onComposerTextChange]);
+
+  const handleCancelComposerMode = useCallback(() => {
+    setReplyTarget(null);
+    setEditTarget(null);
+    clearComposer();
+  }, [clearComposer]);
 
   const handleToggleCommentLike = useCallback(
     async (comment: CommentItem) => {
@@ -961,7 +1156,20 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     try {
       const mentionedUserIds = mentionedUsers.map(user => user.id);
 
-      if (replyTarget) {
+      if (editTarget) {
+        const response = await socialApi.updateComment(
+          editTarget.id,
+          trimmedText,
+          mentionedUserIds.length > 0 ? mentionedUserIds : editTarget.mentionedUserIds,
+        );
+        const nextComment = response.comment;
+
+        if (editTarget.parentId) {
+          patchReplyThreadComment(editTarget.parentId, editTarget.id, () => nextComment);
+        } else {
+          patchTopLevelComment(editTarget.id, () => nextComment);
+        }
+      } else if (replyTarget) {
         const response = await socialApi.replyToComment(
           replyTarget.id,
           trimmedText,
@@ -1008,9 +1216,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
       clearComposer();
       setReplyTarget(null);
+      setEditTarget(null);
     } catch (actionError) {
       Alert.alert(
-        'Unable to add comment',
+        editTarget ? 'Unable to edit comment' : 'Unable to add comment',
         actionError instanceof Error ? actionError.message : 'Please try again.',
       );
     } finally {
@@ -1019,8 +1228,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   }, [
     composerText,
     onPostUpdate,
+    patchReplyThreadComment,
     patchTopLevelComment,
     post,
+    editTarget,
     replyTarget,
     submitting,
     clearComposer,
@@ -1031,6 +1242,41 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     const count = post?.commentsCount || comments.length;
     return `${formatCompactCount(count)} comment${count === 1 ? '' : 's'}`;
   }, [comments.length, post?.commentsCount]);
+  const isVideoCommentContext =
+    post?.postType === 'video' ||
+    post?.mediaType === 'video' ||
+    post?.media?.resourceType === 'video';
+  const menuPermissions = menuComment
+    ? getEffectiveCommentPermissions(
+        menuComment,
+        resolvedProfile?.id,
+        firebaseUser?.uid,
+        currentUserEmail,
+        currentUserName,
+        canModeratePostComments,
+      )
+    : null;
+  const showEditAction =
+    Boolean(menuComment && menuPermissions?.canEdit) ||
+    Boolean(menuComment && isVideoCommentContext && !menuComment.isDeleted);
+  const showModerateAction =
+    Boolean(menuComment && menuPermissions?.canModerate && !menuComment.parentId) ||
+    Boolean(menuComment && isVideoCommentContext && !menuComment.parentId && !menuComment.isDeleted);
+  const showDeleteAction =
+    Boolean(menuComment && menuPermissions?.canDelete) ||
+    Boolean(menuComment && isVideoCommentContext && !menuComment.isDeleted);
+  const isCompactComposer = SCREEN_HEIGHT < 720 || fontScale >= 1.2;
+  const sheetHeight = useMemo(() => {
+    const heightRatio = SCREEN_HEIGHT < 700 || fontScale >= 1.25 ? 0.7 : 0.76;
+    const topClearance = Math.max(insets.top, 12) + 12;
+
+    return Math.min(
+      SCREEN_HEIGHT * heightRatio,
+      SCREEN_HEIGHT - topClearance,
+    );
+  }, [fontScale, insets.top]);
+  const composerBottomOffset =
+    keyboardOffset > 0 ? keyboardOffset + KEYBOARD_COMPOSER_GAP : 0;
 
   return (
     <Modal
@@ -1039,23 +1285,24 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       onBackButtonPress={onClose}
       swipeDirection="down"
       onSwipeComplete={onClose}
+      deviceHeight={DEVICE_HEIGHT}
+      deviceWidth={DEVICE_WIDTH}
+      statusBarTranslucent
       style={styles.modal}
-      propagateSwipe
-      avoidKeyboard>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboardWrap}>
-        <View style={styles.sheet}>
+      backdropOpacity={0}
+      backdropTransitionOutTiming={0}
+      propagateSwipe>
+        <View style={[styles.sheet, {height: sheetHeight}]}>
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={styles.headerSpacer} />
-            <Text style={styles.title}>Comments</Text>
+            <Text style={styles.title} maxFontSizeMultiplier={1.2}>Comments</Text>
             <Pressable style={styles.closeButton} onPress={onClose}>
               <CloseIcon />
             </Pressable>
           </View>
 
-          <Text style={styles.subtitle}>{commentTitle}</Text>
+          <Text style={styles.subtitle} maxFontSizeMultiplier={1.2}>{commentTitle}</Text>
 
           {loading ? (
             <View style={styles.stateWrap}>
@@ -1076,7 +1323,10 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               contentContainerStyle={[
                 styles.commentsContent,
                 {
-                  paddingBottom: insets.bottom + 208,
+                  paddingBottom:
+                    insets.bottom +
+                    (isCompactComposer ? 118 : 166) +
+                    composerBottomOffset,
                 },
               ]}
               showsVerticalScrollIndicator={false}
@@ -1099,6 +1349,11 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
                   comment={item}
                   highlightedCommentId={highlightedCommentId}
                   replyState={replyThreads[item.id]}
+                  currentUserId={resolvedProfile?.id}
+                  currentFirebaseUid={firebaseUser?.uid}
+                  currentUserEmail={currentUserEmail}
+                  currentUserName={currentUserName}
+                  canModeratePostComments={canModeratePostComments}
                   isBusy={commentId => Boolean(busyCommentIds[commentId])}
                   onReply={handleReply}
                   onToggleLike={handleToggleCommentLike}
@@ -1126,7 +1381,14 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             />
           )}
 
-          <View style={[styles.composerWrap, {paddingBottom: Math.max(insets.bottom, 12)}]}>
+          <View
+            style={[
+              styles.composerWrap,
+              {
+                bottom: composerBottomOffset,
+                paddingBottom: Math.max(insets.bottom, 12),
+              },
+            ]}>
             <MentionSuggestionList
               suggestions={mentionSuggestions}
               searching={mentionSearching}
@@ -1134,10 +1396,17 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               onSelect={insertMention}
             />
 
-            {replyTarget ? (
+            {editTarget ? (
+              <View style={styles.replyBanner}>
+                <Text style={styles.replyBannerText}>Editing comment</Text>
+                <Pressable onPress={handleCancelComposerMode}>
+                  <Text style={styles.replyBannerAction}>Cancel</Text>
+                </Pressable>
+              </View>
+            ) : replyTarget ? (
               <View style={styles.replyBanner}>
                 <Text style={styles.replyBannerText}>Replying to {replyTarget.name}</Text>
-                <Pressable onPress={() => setReplyTarget(null)}>
+                <Pressable onPress={handleCancelComposerMode}>
                   <Text style={styles.replyBannerAction}>Cancel</Text>
                 </Pressable>
               </View>
@@ -1148,32 +1417,52 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.quickEmojiContent}>
-                {QUICK_REACTION_EMOJIS.map(emoji => (
-                  <Pressable
-                    key={emoji}
-                    onPress={() => handleQuickEmojiPress(emoji)}
-                    style={({pressed}) => [
-                      styles.quickEmojiChip,
-                      pressed ? styles.quickEmojiChipPressed : null,
-                    ]}>
-                    <Text style={styles.quickEmojiText}>{emoji}</Text>
-                  </Pressable>
-                ))}
+                {COMMENT_QUICK_REACTIONS
+                  .slice(0, QUICK_REACTION_EMOJIS.length + 8)
+                  .map(emoji => (
+                    <Pressable
+                      key={emoji}
+                      onPress={() => handleQuickEmojiPress(emoji)}
+                      style={({pressed}) => [
+                        styles.quickEmojiChip,
+                        isCompactComposer ? styles.quickEmojiChipCompact : null,
+                        pressed ? styles.quickEmojiChipPressed : null,
+                      ]}>
+                      <Text
+                        style={[
+                          styles.quickEmojiText,
+                          isCompactComposer ? styles.quickEmojiTextCompact : null,
+                        ]}
+                        maxFontSizeMultiplier={1.05}>
+                        {emoji}
+                      </Text>
+                    </Pressable>
+                  ))}
               </ScrollView>
             </View>
 
             <View style={styles.composerRow}>
-              <SocialAvatar name={currentUserName} uri={currentUserAvatar} size={38} />
+              <SocialAvatar name={currentUserName} uri={currentUserAvatar} size={34} />
 
               <View style={styles.inputShell}>
                 <TextInput
                   value={composerText}
                   onChangeText={onComposerTextChange}
-                  placeholder={replyTarget ? `Reply to ${replyTarget.name}` : 'Join the conversation...'}
+                  placeholder={
+                    editTarget
+                      ? 'Edit your comment...'
+                      : replyTarget
+                        ? `Reply to ${replyTarget.name}`
+                        : 'Join the conversation...'
+                  }
                   placeholderTextColor="rgba(255,255,255,0.34)"
                   multiline
+                  blurOnSubmit={true}
+                  onSubmitEditing={handleSubmit}
+                  returnKeyType="send"
                   maxLength={1000}
                   style={styles.input}
+                  maxFontSizeMultiplier={1.2}
                 />
               </View>
 
@@ -1193,7 +1482,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
 
       <Modal
         isVisible={Boolean(menuComment)}
@@ -1202,12 +1490,40 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         style={styles.actionModal}
         animationIn="fadeIn"
         animationOut="fadeOut"
-        backdropOpacity={0.4}
+        backdropOpacity={0}
         useNativeDriver>
         <View style={styles.actionSheet}>
           <Text style={styles.actionTitle}>Comment actions</Text>
 
-          {menuComment?.permissions.canModerate && !menuComment.parentId ? (
+          {menuComment && menuPermissions?.canReply ? (
+            <Pressable
+              style={styles.actionSheetButton}
+              onPress={() => {
+                const activeComment = menuComment;
+                setMenuComment(null);
+                if (activeComment) {
+                  handleReply(activeComment);
+                }
+              }}>
+              <Text style={styles.actionSheetButtonText}>Reply</Text>
+            </Pressable>
+          ) : null}
+
+          {showEditAction ? (
+            <Pressable
+              style={styles.actionSheetButton}
+              onPress={() => {
+                const activeComment = menuComment;
+                setMenuComment(null);
+                if (activeComment) {
+                  handleEdit(activeComment);
+                }
+              }}>
+              <Text style={styles.actionSheetButtonText}>Edit comment</Text>
+            </Pressable>
+          ) : null}
+
+          {showModerateAction ? (
             <Pressable
               style={styles.actionSheetButton}
               onPress={() => {
@@ -1218,12 +1534,12 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
                 }
               }}>
               <Text style={styles.actionSheetButtonText}>
-                {menuComment.isPinned ? 'Unpin comment' : 'Pin comment'}
+                {menuComment?.isPinned ? 'Unpin comment' : 'Pin comment'}
               </Text>
             </Pressable>
           ) : null}
 
-          {menuComment?.permissions.canDelete ? (
+          {showDeleteAction ? (
             <Pressable
               style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
               onPress={() => {
@@ -1251,36 +1567,37 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     margin: 0,
   },
-  keyboardWrap: {
-    justifyContent: 'flex-end',
-  },
   actionModal: {
     justifyContent: 'center',
     margin: 0,
     paddingHorizontal: 32,
   },
   sheet: {
-    height: '86%',
-    backgroundColor: '#17191D',
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
+    backgroundColor: '#15171B',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.10)',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: -8},
+    shadowOpacity: 0.28,
+    shadowRadius: 18,
+    elevation: 16,
   },
   handle: {
     alignSelf: 'center',
-    width: 52,
-    height: 5,
+    width: 46,
+    height: 3,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    marginTop: 10,
+    backgroundColor: 'rgba(255,255,255,0.30)',
+    marginTop: 7,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.base,
-    paddingTop: 14,
+    paddingTop: 10,
   },
   headerSpacer: {
     width: 36,
@@ -1289,47 +1606,52 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'center',
     color: Colors.text.primary,
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: Fonts.weight.semibold,
   },
   subtitle: {
     paddingHorizontal: Spacing.base,
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: 4,
+    paddingBottom: 4,
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
   },
   closeButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
   },
   commentsContent: {
     paddingHorizontal: Spacing.base,
-    paddingTop: 4,
+    paddingTop: 0,
   },
   commentShell: {
-    paddingVertical: 12,
+    paddingVertical: 7,
   },
   replyShell: {
-    paddingTop: 12,
+    paddingTop: 8,
     paddingBottom: 0,
   },
   commentRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 10,
   },
   commentContent: {
     flex: 1,
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginHorizontal: -10,
-    marginVertical: -8,
+    borderRadius: 14,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    marginHorizontal: -8,
+    marginVertical: -6,
+    backgroundColor: 'rgba(255,255,255,0.025)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.035)',
   },
   highlightedCommentContent: {
     backgroundColor: 'rgba(79,124,255,0.12)',
@@ -1338,26 +1660,32 @@ const styles = StyleSheet.create({
   },
   commentHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 8,
+  },
+  commentHeaderActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    marginTop: -2,
   },
   commentHeaderCopy: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    columnGap: 8,
-    rowGap: 6,
+    columnGap: 6,
+    rowGap: 4,
     flex: 1,
   },
   commentAuthor: {
     color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
+    fontSize: Fonts.size.base,
     fontWeight: Fonts.weight.semibold,
   },
   commentTime: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
   },
   metaPill: {
     paddingHorizontal: 8,
@@ -1382,16 +1710,17 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.medium,
   },
   menuButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.035)',
   },
   replyingToText: {
-    marginTop: 6,
+    marginTop: 4,
     color: PREMIUM_BLUE_LIGHT,
-    fontSize: Fonts.size.sm,
+    fontSize: Fonts.size.xs,
     fontWeight: Fonts.weight.medium,
   },
   replyingToLink: {
@@ -1399,10 +1728,10 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
   },
   commentText: {
-    marginTop: 6,
+    marginTop: 4,
     color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    lineHeight: 24,
+    fontSize: Fonts.size.base,
+    lineHeight: 19,
   },
   mentionText: {
     color: PREMIUM_BLUE_LIGHT,
@@ -1422,7 +1751,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   commentFooterRow: {
-    marginTop: 10,
+    marginTop: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1431,38 +1760,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 16,
+    gap: 12,
   },
   commentActionText: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.semibold,
   },
-  commentLikeButton: {
+  commentLikeButtonTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    gap: 3,
+    minHeight: 24,
+    minWidth: 26,
+    paddingHorizontal: 6,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.035)',
+  },
+  commentLikeButtonTopActive: {
+    backgroundColor: 'rgba(255,59,92,0.10)',
   },
   commentLikeCount: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
-    minWidth: 18,
+    fontSize: Fonts.size.xs,
+    minWidth: 12,
     textAlign: 'right',
   },
   repliesWrap: {
-    marginTop: 10,
-    marginLeft: 6,
-    paddingLeft: 14,
+    marginTop: 8,
+    marginLeft: 4,
+    paddingLeft: 12,
     borderLeftWidth: 1,
     borderLeftColor: 'rgba(255,255,255,0.08)',
   },
   inlineLoader: {
-    marginTop: 10,
+    marginTop: 8,
     alignItems: 'flex-start',
   },
   inlineActionButton: {
     alignSelf: 'flex-start',
-    marginTop: 8,
+    marginTop: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
@@ -1474,13 +1812,13 @@ const styles = StyleSheet.create({
     fontWeight: Fonts.weight.semibold,
   },
   moreRepliesButton: {
-    marginTop: 10,
+    marginTop: 8,
     alignSelf: 'flex-start',
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
   moreRepliesText: {
     color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.semibold,
   },
   composerWrap: {
@@ -1489,41 +1827,49 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     overflow: 'visible',
-    paddingTop: 12,
+    paddingTop: 8,
     paddingHorizontal: Spacing.base,
-    backgroundColor: 'rgba(16,18,24,0.985)',
+    backgroundColor: 'rgba(18,20,25,0.99)',
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopColor: 'rgba(255,255,255,0.10)',
   },
   quickEmojiWrap: {
-    marginBottom: 12,
+    marginBottom: 7,
   },
   quickEmojiContent: {
-    gap: 10,
+    gap: 8,
     paddingRight: 8,
   },
   quickEmojiChip: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.04)',
     borderWidth: 1,
-    borderColor: 'rgba(79,124,255,0.16)',
+    borderColor: 'rgba(255,255,255,0.07)',
+  },
+  quickEmojiChipCompact: {
+    width: 29,
+    height: 29,
+    borderRadius: 14.5,
   },
   quickEmojiChipPressed: {
     backgroundColor: 'rgba(79,124,255,0.14)',
     borderColor: 'rgba(79,124,255,0.28)',
   },
   quickEmojiText: {
-    fontSize: 24,
+    fontSize: 18,
+  },
+  quickEmojiTextCompact: {
+    fontSize: 16,
   },
   replyBanner: {
-    marginBottom: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
+    marginBottom: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 12,
     backgroundColor: 'rgba(79,124,255,0.12)',
     flexDirection: 'row',
     alignItems: 'center',
@@ -1535,7 +1881,7 @@ const styles = StyleSheet.create({
   replyBannerText: {
     flex: 1,
     color: Colors.text.primary,
-    fontSize: Fonts.size.base,
+    fontSize: Fonts.size.sm,
     fontWeight: Fonts.weight.medium,
   },
   replyBannerAction: {
@@ -1544,38 +1890,41 @@ const styles = StyleSheet.create({
   },
   composerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 10,
+    alignItems: 'center',
+    gap: 8,
   },
   inputShell: {
     flex: 1,
-    minHeight: 52,
-    maxHeight: 120,
-    borderRadius: 28,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    backgroundColor: 'rgba(255,255,255,0.045)',
+    minHeight: 40,
+    maxHeight: 86,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(79,124,255,0.14)',
+    borderColor: 'rgba(255,255,255,0.08)',
+    justifyContent: 'center',
   },
   input: {
     color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    lineHeight: 22,
-    maxHeight: 96,
+    fontSize: Fonts.size.base,
+    lineHeight: 19,
+    maxHeight: 70,
+    paddingTop: 0,
+    paddingBottom: 0,
   },
   sendButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: PREMIUM_BLUE,
     shadowColor: PREMIUM_BLUE_DARK,
     shadowOffset: {width: 0, height: 8},
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 6,
   },
   sendButtonDisabled: {
     opacity: 0.45,
