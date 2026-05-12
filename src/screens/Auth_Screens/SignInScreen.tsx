@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Dimensions,
@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { DotLottie } from '@lottiefiles/dotlottie-react-native';
+import { DotLottie, Mode } from '@lottiefiles/dotlottie-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AuthActionButton from '../../components/auth/AuthActionButton';
 import PasswordVisibilityIcon from '../../components/auth/PasswordVisibilityIcon';
@@ -27,6 +27,7 @@ const { width } = Dimensions.get('window');
 const googleLogo = require('../../assets/images/auth/g logo.png');
 const appLogo = require('../../assets/images/auth/app logo.png');
 const signInHoverAnimation = require('../../assets/images/sign in hover.lottie');
+const resetPasswordAnimation = require('../../assets/animations/resetpaassword.lottie');
 
 type SignInScreenProps = {
   onEmailSignIn: (email: string, password: string) => Promise<void>;
@@ -49,11 +50,31 @@ const SignInScreen = ({
   const [password, setPassword] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isResetModalVisible, setIsResetModalVisible] = useState(false);
+  const [shouldRenderResetAnimation, setShouldRenderResetAnimation] =
+    useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [loadingAction, setLoadingAction] = useState<
     'email' | 'google' | 'reset' | 'resendVerification' | null
   >(null);
+
+  useEffect(() => {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+    if (isResetModalVisible) {
+      timeoutId = setTimeout(() => {
+        setShouldRenderResetAnimation(true);
+      }, 16);
+    } else {
+      setShouldRenderResetAnimation(false);
+    }
+
+    return () => {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
+    };
+  }, [isResetModalVisible]);
 
   const handleEmailSignIn = async () => {
     const emailError = validateEmail(email);
@@ -257,6 +278,20 @@ const SignInScreen = ({
                 <Text style={styles.modalClose}>Close</Text>
               </Pressable>
             </View>
+            {shouldRenderResetAnimation ? (
+              <DotLottie
+                source={resetPasswordAnimation}
+                autoplay
+                loop
+                playMode={Mode.FORWARD}
+                segment={[6, 204]}
+                speed={0.95}
+                useFrameInterpolation
+                style={styles.resetAnimation}
+              />
+            ) : (
+              <View style={styles.resetAnimationPlaceholder} />
+            )}
 
             {resetMessage ? (
               <Text style={styles.message}>{resetMessage}</Text>
@@ -361,6 +396,20 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.48,
     shadowRadius: 32,
     elevation: 16,
+  },
+  resetAnimation: {
+    width: 160,
+    height: 160,
+    alignSelf: 'center',
+    marginTop: -10,
+    marginBottom: 6,
+  },
+  resetAnimationPlaceholder: {
+    width: 160,
+    height: 160,
+    alignSelf: 'center',
+    marginTop: -10,
+    marginBottom: 6,
   },
   modalHeader: {
     flexDirection: 'row',
