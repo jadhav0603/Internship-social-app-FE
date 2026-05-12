@@ -826,12 +826,26 @@ export const CreatePostScreen: React.FC = () => {
                     <View style={styles.previewShot}>
                       {renderImagePreview()}
                     </View>
+                  ) : resourceType === 'video' && media.uri.trim() ? (
+                    <View style={styles.previewShot}>
+                      <Image
+                        source={{ uri: media.uri.trim() }}
+                        style={styles.previewImage}
+                        resizeMode="cover"
+                      />
+                      {isUploading && (
+                        <View style={styles.videoUploadOverlay}>
+                          <ActivityIndicator color={Colors.accent.purple} size="small" />
+                          <Text style={styles.videoUploadText}>Uploading video…</Text>
+                        </View>
+                      )}
+                    </View>
                   ) : (
                     <LinearGradient
                       colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
                       style={styles.previewPlaceholder}>
                       <Text style={styles.previewTitle}>
-                        {resourceType === 'video' ? 'Video ready for upload' : 'Image preview'}
+                        {resourceType === 'video' ? 'Select a video' : 'Select an image'}
                       </Text>
                       <Text style={styles.previewMeta}>
                         {media.name.trim() || 'Add media below to prepare the upload'}
@@ -1098,6 +1112,18 @@ const styles = StyleSheet.create({
   previewImage: {
     width: '100%',
     height: 220,
+  },
+  videoUploadOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    gap: 8,
+  },
+  videoUploadText: {
+    color: Colors.text.primary,
+    fontSize: 13,
+    fontWeight: '600',
   },
   previewPlaceholder: {
     minHeight: 180,
