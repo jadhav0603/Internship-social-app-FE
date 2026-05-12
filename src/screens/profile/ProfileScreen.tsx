@@ -20,7 +20,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -28,9 +28,12 @@ import {HEADER, NAV} from '../../global/constants';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type BackendUser} from '../../services/backendAuth';
 import {
+  fetchMutualFriends,
+  type MutualFriendUser,
   resolveFriendshipState,
   respondToFriendRequest,
   sendFriendRequest,
+  unfriendUser,
   type FriendshipState,
 } from '../../services/friends';
 import {launchCamera, launchImageLibrary} from '../../services/mediaPicker';
@@ -46,6 +49,8 @@ import {
 import {Colors, spacing} from '../../theme';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
+import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
+import {useNotificationStore} from '../../store/notificationStore';
 
 type ProfileScreenProps = {
   onSignOut: () => Promise<void>;
@@ -188,6 +193,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   });
   const [resolvingFriendship, setResolvingFriendship] = useState(false);
   const [processingFriendAction, setProcessingFriendAction] = useState(false);
+  const [showUnfriendModal, setShowUnfriendModal] = useState(false);
+  const [processingUnfriend, setProcessingUnfriend] = useState(false);
+  const [mutualFriends, setMutualFriends] = useState<MutualFriendUser[]>([]);
+  const [mutualFriendsTotal, setMutualFriendsTotal] = useState(0);
+  const setHasSentFriendRequest = useNotificationStore(
+    s => s.setHasSentFriendRequest,
+  );
+  const hasSentFriendRequest = useNotificationStore(
+    s => s.hasSentFriendRequest,
+  );
 
   useEffect(() => {
     const unsubscribe = auth().onAuthStateChanged(nextUser => {
@@ -360,6 +375,34 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       void syncFriendshipState();
     }, [isOwnProfile, profile?.id, syncFriendshipState]),
   );
+
+  // Fetch mutual friends for non-own profiles after profile loads
+  useEffect(() => {
+    if (isOwnProfile || !profile?.id) {
+      setMutualFriends([]);
+      setMutualFriendsTotal(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadMutual = async () => {
+      try {
+        const result = await fetchMutualFriends(profile.id, 1, 5);
+        if (!cancelled) {
+          setMutualFriends(result.items);
+          setMutualFriendsTotal(result.total);
+        }
+      } catch {
+        // non-critical — silently ignore
+      }
+    };
+
+    void loadMutual();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOwnProfile, profile?.id]);
 
   useEffect(() => {
     if (isOwnProfile) {
@@ -610,7 +653,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
 
     if (friendshipState.state === 'friends') {
-      return 'Message';
+      return 'Unfriend';
     }
 
     return 'Add Friend';
@@ -631,8 +674,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       return;
     }
 
+    // Friends → show unfriend confirmation modal
     if (friendshipState.state === 'friends') {
-      handleMessageUser();
+      setShowUnfriendModal(true);
       return;
     }
 
@@ -651,20 +695,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
         await respondToFriendRequest(friendshipState.requestId, 'accept');
         setFriendshipState({state: 'friends'});
-        setMessage('Friend request accepted. You can message now.');
         return;
       }
 
       const request = await sendFriendRequest(profile.id);
+      setHasSentFriendRequest(true);
 
       if (request.status === 'accepted') {
         setFriendshipState({state: 'friends'});
-        setMessage('You are now friends.');
         return;
       }
 
       setFriendshipState({state: 'outgoing_pending', requestId: request.id});
-      setMessage('Friend request sent.');
     } catch (error) {
       const fallbackMessage =
         error instanceof Error
@@ -682,8 +724,30 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     isOwnProfile,
     navigation,
     profile?.id,
+    setHasSentFriendRequest,
     syncFriendshipState,
   ]);
+
+  const handleConfirmUnfriend = useCallback(async () => {
+    if (!profile?.id) {
+      return;
+    }
+
+    setProcessingUnfriend(true);
+    try {
+      await unfriendUser(profile.id);
+      setFriendshipState({state: 'not_friends'});
+      setMutualFriends([]);
+      setMutualFriendsTotal(0);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : 'Unable to unfriend right now.',
+      );
+    } finally {
+      setProcessingUnfriend(false);
+      setShowUnfriendModal(false);
+    }
+  }, [profile?.id]);
 
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
     <SafeAreaView style={styles.screen}>
@@ -741,19 +805,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-      <LinearGradient
-        colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
-        style={styles.absoluteFill}
-        pointerEvents="none"
-      />
 
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-        <BlurView
-          style={styles.absoluteFill}
-          blurType="dark"
-          blurAmount={15}
-          reducedTransparencyFallbackColor="#0D0D0F"
-        />
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
@@ -771,17 +824,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               activeOpacity={0.7}
               onPress={() => navigation.navigate('Settings')}>
               <SettingsIcon />
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.headerIconButton, signingOut ? styles.buttonDisabled : null]}
-              activeOpacity={0.7}
-              onPress={() => void handleSignOut()}
-              disabled={signingOut}>
-              {signingOut ? (
-                <ActivityIndicator color={Colors.text.primary} size="small" />
-              ) : (
-                <SignOutIcon />
-              )}
             </TouchableOpacity>
           </View>
         ) : (
@@ -833,7 +875,33 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           onPressHero={
             isOwnProfile ? () => promptForImageSource('cover') : undefined
           }
+          onPressFriendsCount={() => {
+            navigation.navigate('FriendsList', {
+              userId: isOwnProfile ? undefined : profile?.id,
+              type: 'friends',
+              title: isOwnProfile ? 'Your Friends' : `${profile?.displayName}'s Friends`,
+            });
+          }}
+          mutualFriendsData={
+            !isOwnProfile && mutualFriendsTotal > 0
+              ? {mutualFriends, totalCount: mutualFriendsTotal}
+              : undefined
+          }
+          onPressMutualFriends={() => {
+            navigation.navigate('FriendsList', {
+              userId: profile?.id,
+              type: 'mutual',
+              title: 'Mutual Friends',
+            });
+          }}
         />
+
+        {/* Suggested Users */}
+        {!isOwnProfile && (friendshipState.state === 'outgoing_pending' || hasSentFriendRequest) ? (
+          <View style={{ paddingTop: spacing.md }}>
+            <SuggestedUsersRow />
+          </View>
+        ) : null}
 
         {message ? (
           <ProfileMessageBanner
@@ -861,6 +929,48 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           />
         </View>
       </ScrollView>
+
+      {/* ─── Unfriend Confirmation Modal ─────────────── */}
+      {showUnfriendModal ? (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconWrap}>
+              <View style={styles.modalIconBg}>
+                <Text style={styles.modalIconText}>✕</Text>
+              </View>
+            </View>
+            <Text style={styles.modalTitle}>Unfriend</Text>
+            <Text style={styles.modalBody}>
+              Are you sure you want to remove{' '}
+              <Text style={styles.modalHighlight}>
+                {profile?.displayName || 'this user'}
+              </Text>{' '}
+              from your friends?
+            </Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setShowUnfriendModal(false)}
+                disabled={processingUnfriend}>
+                <Text style={styles.modalCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modalConfirmBtn,
+                  processingUnfriend && styles.modalConfirmBtnDisabled,
+                ]}
+                onPress={() => void handleConfirmUnfriend()}
+                disabled={processingUnfriend}>
+                {processingUnfriend ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Text style={styles.modalConfirmText}>Unfriend</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 };

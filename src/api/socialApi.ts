@@ -134,6 +134,14 @@ export const socialApi = {
       }),
     ),
 
+  updateComment: (commentId: string, text: string, mentionedUserIds: string[] = []) =>
+    unwrap<{comment: CommentItem}>(
+      socialClient.patch(`/comments/${commentId}`, {
+        text,
+        mentionedUserIds,
+      }),
+    ),
+
   toggleCommentLike: async (commentId: string): Promise<ToggleLikeResponse> => {
     const data = await unwrap<{action: 'liked' | 'unliked'; likeSummary: ToggleLikeResponse['likeSummary']}>(
       socialClient.post(`/comments/${commentId}/like`),
