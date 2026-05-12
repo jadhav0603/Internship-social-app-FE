@@ -16,10 +16,7 @@ const ItemSeparator = () => <View style={styles.separator} />;
 export const StoriesRow: React.FC<StoriesRowProps> = ({ stories }) => {
   const renderItem: ListRenderItem<Story> = useCallback(
     ({ item }) => (
-      <StoryCircle
-        story={item}
-        onPress={(s) => console.log('Open story:', s.user.username)}
-      />
+      <StoryCircle story={item} onPress={() => {}} />
     ),
     [],
   );

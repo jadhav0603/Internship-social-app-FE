@@ -305,16 +305,8 @@ const ForYouResults = memo(
     onPressPlace: (placeId: string) => void;
     onPressPost: (postId: string) => void;
     onPressTag: (tagId: string) => void;
-    results: SearchResultsByType;
+  results: SearchResultsByType;
   }) => {
-    console.log('[search][frontend] Rendering ForYou results.', {
-      highlightQuery,
-      accountsCount: results.accounts.length,
-      postsCount: results.posts.length,
-      placesCount: results.places.length,
-      tagsCount: results.tags.length,
-    });
-
     const hasAnyResult =
       results.accounts.length > 0 ||
       results.posts.length > 0 ||
@@ -447,14 +439,8 @@ const AccountsResults = memo(
   }: {
     highlightQuery: string;
     onPressAccount: (accountId: string) => void;
-    results: SearchResultsByType;
+  results: SearchResultsByType;
   }) => {
-    console.log('[search][frontend] Rendering account results.', {
-      highlightQuery,
-      count: results.accounts.length,
-      ids: results.accounts.map(account => account.id),
-    });
-
     return (
       <View style={styles.container}>
         {results.accounts.length > 0 ? (
@@ -496,14 +482,8 @@ const PostsResults = memo(
   }: {
     highlightQuery: string;
     onPressPost: (postId: string) => void;
-    results: SearchResultsByType;
+  results: SearchResultsByType;
   }) => {
-    console.log('[search][frontend] Rendering post results.', {
-      highlightQuery,
-      count: results.posts.length,
-      ids: results.posts.map(post => post.id),
-    });
-
     return (
       <View style={styles.container}>
         {results.posts.length > 0 ? (
@@ -534,14 +514,8 @@ const PlacesResults = memo(
   }: {
     highlightQuery: string;
     onPressPlace: (placeId: string) => void;
-    results: SearchResultsByType;
+  results: SearchResultsByType;
   }) => {
-    console.log('[search][frontend] Rendering place results.', {
-      highlightQuery,
-      count: results.places.length,
-      ids: results.places.map(place => place.id),
-    });
-
     return (
       <View style={styles.container}>
         {results.places.length > 0 ? (
@@ -606,14 +580,8 @@ const TagsResults = memo(
   }: {
     highlightQuery: string;
     onPressTag: (tagId: string) => void;
-    results: SearchResultsByType;
+  results: SearchResultsByType;
   }) => {
-    console.log('[search][frontend] Rendering tag results.', {
-      highlightQuery,
-      count: results.tags.length,
-      ids: results.tags.map(tag => tag.id),
-    });
-
     return (
       <View style={styles.container}>
         {results.tags.length > 0 ? (
@@ -671,19 +639,6 @@ const SearchResultsContentComponent = ({
   query: string;
   results: SearchResultsByType;
 }) => {
-  console.log('[search][frontend] SearchResultsContent render.', {
-    activeTab,
-    canSearch,
-    error,
-    query,
-    counts: {
-      accounts: results.accounts.length,
-      posts: results.posts.length,
-      places: results.places.length,
-      tags: results.tags.length,
-    },
-  });
-
   if (!canSearch) {
     return (
       <View style={styles.container}>
