@@ -5,7 +5,7 @@ import {Colors, Fonts, Glass, spacing} from '../../theme';
 export const profileScreenStyles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: Colors.bg.primary,
+    backgroundColor: '#000000',
   },
   absoluteFill: {
     position: 'absolute',
@@ -23,13 +23,12 @@ export const profileScreenStyles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: HEADER.height + 28,
+    height: 90,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    overflow: 'hidden',
-    zIndex: 10,
+    zIndex: 100,
   },
   headerActions: {
     flexDirection: 'row',
@@ -44,7 +43,10 @@ export const profileScreenStyles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   headerIconButton: {
-    ...Glass.iconButton,
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerSpacer: {
     width: 44,
@@ -177,4 +179,94 @@ export const profileScreenStyles = StyleSheet.create({
     fontSize: Fonts.size.base,
     fontWeight: Fonts.weight.bold,
   },
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 22,
+    backgroundColor: Colors.bg.secondary,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+  },
+  modalIconWrap: {
+    marginBottom: spacing.md,
+  },
+  modalIconBg: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,107,107,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,107,107,0.32)',
+  },
+  modalIconText: {
+    color: '#FF6B6B',
+    fontSize: Fonts.size.lg,
+    fontWeight: Fonts.weight.bold,
+  },
+  modalTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xl,
+    fontWeight: Fonts.weight.bold,
+    marginBottom: spacing.xs,
+  },
+  modalBody: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+    lineHeight: 22,
+    textAlign: 'center',
+    marginBottom: spacing.lg,
+  },
+  modalHighlight: {
+    color: Colors.text.primary,
+    fontWeight: Fonts.weight.bold,
+  },
+  modalActions: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  modalCancelBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.glass.surface,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+  },
+  modalCancelText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+    fontWeight: Fonts.weight.bold,
+  },
+  modalConfirmBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FF6B6B',
+  },
+  modalConfirmBtnDisabled: {
+    opacity: 0.7,
+  },
+  modalConfirmText: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.base,
+    fontWeight: Fonts.weight.bold,
+  },
 });
+

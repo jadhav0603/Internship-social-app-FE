@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────
 //  PostImage — Full-width post image with fade overlay
 // ─────────────────────────────────────────────
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   View, Image, ActivityIndicator, StyleSheet, Dimensions, Pressable,
 } from 'react-native';
@@ -10,6 +10,7 @@ import Video from 'react-native-video';
 import Svg, { Path, Line } from 'react-native-svg';
 import { Colors }    from '../../theme/colors';
 import { Gradients } from '../../theme/gradients';
+import { DoubleTapToLike } from '../common/DoubleTapToLike';
 
 interface PostImageProps {
   uri:          string;
@@ -17,6 +18,8 @@ interface PostImageProps {
   mediaType?: 'image' | 'video';
   posterUri?: string;
   shouldPlay?: boolean;
+  isLiked?: boolean;
+  onLike?: () => void;
 }
 
 const SCREEN_W = Dimensions.get('window').width;
@@ -70,28 +73,16 @@ const SoundIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
   </Svg>
 );
 
-const PlayIcon: React.FC = () => (
-  <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M9 7L18 12L9 17V7Z"
-      stroke={Colors.text.primary}
-      strokeWidth={2.4}
-      strokeLinejoin="round"
-      strokeLinecap="round"
-      fill={Colors.text.primary}
-    />
-  </Svg>
-);
-
 export const PostImage: React.FC<PostImageProps> = ({
   uri,
   aspectRatio = 1,
   mediaType = 'image',
   posterUri,
   shouldPlay = false,
+  isLiked,
+  onLike,
 }) => {
   const [loading, setLoading] = useState(true);
-  const [isPausedByUser, setIsPausedByUser] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
   const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
@@ -99,72 +90,55 @@ export const PostImage: React.FC<PostImageProps> = ({
   const isVideo = mediaType === 'video' ;
   const fallbackImageUri = posterUri || uri;
 
-  useEffect(() => {
-    if (!shouldPlay) {
-      setIsPausedByUser(false);
-    }
-  }, [shouldPlay]);
-
-  const isPaused = !shouldPlay || isPausedByUser;
-
-  const handleVideoPress = () => {
-    setIsPausedByUser((prev) => !prev);
-  };
-
   const handleSoundPress = () => {
     setIsMuted((prev) => !prev);
   };
 
   return (
     <View style={[styles.wrapper, { height: imageHeight }]}>
-      {isVideo ? (
-        <>
-          <Video
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-            useTextureView
-            resizeMode="cover"
-            repeat
-            paused={isPaused}
-            muted={isMuted}
-            controls={false}
-            ignoreSilentSwitch="ignore"
-            playInBackground={false}
-            playWhenInactive={false}
-            poster={posterUri}
-            posterResizeMode="cover"
-            onLoadStart={() => setLoading(true)}
-            onLoad={() => setLoading(false)}
-            onError={() => setLoading(false)}
-          />
-          <Pressable
-            style={styles.videoTapLayer}
-            onPress={handleVideoPress}
-            pointerEvents="box-none">
-            {isPaused ? (
-              <View pointerEvents="none" style={styles.playBadge}>
-                <PlayIcon />
-              </View>
-            ) : null}
-          </Pressable>
+      <DoubleTapToLike
+        isLiked={isLiked}
+        onLike={onLike}
+      >
+        {isVideo ? (
+          <>
+            <Video
+              source={{ uri }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+              useTextureView
+              resizeMode="cover"
+              repeat
+              paused={!shouldPlay}
+              muted={isMuted}
+              controls={false}
+              ignoreSilentSwitch="ignore"
+              playInBackground={false}
+              playWhenInactive={false}
+              poster={posterUri}
+              posterResizeMode="cover"
+              onLoadStart={() => setLoading(true)}
+              onLoad={() => setLoading(false)}
+              onError={() => setLoading(false)}
+            />
 
-          <Pressable
-            style={styles.soundButton}
-            onPress={handleSoundPress}
-            accessibilityRole="button"
-            accessibilityLabel={isMuted ? 'Sound off' : 'Sound on'}>
-            <SoundIcon muted={isMuted} />
-          </Pressable>
-        </>
-      ) : (
-        <Image
-          source={{ uri: fallbackImageUri }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          onLoad={() => setLoading(false)}
-        />
-      )}
+            <Pressable
+              style={styles.soundButton}
+              onPress={handleSoundPress}
+              accessibilityRole="button"
+              accessibilityLabel={isMuted ? 'Sound off' : 'Sound on'}>
+              <SoundIcon muted={isMuted} />
+            </Pressable>
+          </>
+        ) : (
+          <Image
+            source={{ uri: fallbackImageUri }}
+            style={StyleSheet.absoluteFill}
+            resizeMode="cover"
+            onLoad={() => setLoading(false)}
+          />
+        )}
+      </DoubleTapToLike>
 
       {loading && (
         <View style={styles.loadingOverlay}>
@@ -202,25 +176,6 @@ const styles = StyleSheet.create({
     left:     0,
     right:    0,
     height:   80,
-  },
-
-  videoTapLayer: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1,
-    elevation: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  playBadge: {
-    marginTop: 300,
-    minWidth: 76,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0,0,0,0.55)',
   },
 
   soundButton: {

@@ -17,6 +17,12 @@ export type PostsRouteParams = {
   displayName?: string;
 } | undefined;
 
+export type FriendsListRouteParams = {
+  userId?: string;
+  type: 'friends' | 'mutual';
+  title?: string;
+};
+
 export type SearchResultsSource = 'tag' | 'location';
 
 export type SearchResultsRouteParams = {

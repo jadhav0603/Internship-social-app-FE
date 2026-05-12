@@ -3,6 +3,7 @@ import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {Colors} from '../../theme';
 import {profileHeroStyles as styles} from './ProfileHero.style';
+import {MutualFriendsRow, type MutualFriendsRowProps} from './MutualFriendsRow';
 
 type ProfileHeroProps = {
   displayName: string;
@@ -31,6 +32,9 @@ type ProfileHeroProps = {
   onSecondaryAction?: () => void;
   onTertiaryAction?: () => void;
   onPressHero?: () => void;
+  onPressFriendsCount?: () => void;
+  mutualFriendsData?: Omit<MutualFriendsRowProps, 'onPress'>;
+  onPressMutualFriends?: () => void;
 };
 
 export const ProfileHero: React.FC<ProfileHeroProps> = ({
@@ -56,6 +60,9 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   canEditProfilePhoto = true,
   canEditCoverImage = true,
   onPressHero,
+  onPressFriendsCount,
+  mutualFriendsData,
+  onPressMutualFriends,
 }) => {
   return (
     <View style={styles.heroSection}>
@@ -119,15 +126,25 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
               <Text style={styles.statValue}>{postsCount}</Text>
               <Text style={styles.statLabel}>Posts</Text>
             </View>
-            <View style={styles.statItem}>
+            <Pressable style={styles.statItem} onPress={onPressFriendsCount}>
               <Text style={styles.statValue}>{friendsCount}</Text>
               <Text style={styles.statLabel}>Friends</Text>
-            </View>
+            </Pressable>
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{savedCount}</Text>
               <Text style={styles.statLabel}>Saved</Text>
             </View>
           </View>
+
+          {mutualFriendsData?.totalCount ? (
+            <View style={{ marginBottom: 12 }}>
+              <MutualFriendsRow
+                mutualFriends={mutualFriendsData.mutualFriends}
+                totalCount={mutualFriendsData.totalCount}
+                onPress={onPressMutualFriends}
+              />
+            </View>
+          ) : null}
 
           <View style={styles.actionRow}>
             <Pressable

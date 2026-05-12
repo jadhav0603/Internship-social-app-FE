@@ -80,21 +80,21 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const postsRef = useRef<Post[]>([]);
-  const nextCursorRef = useRef<string | null>(null);
   const loadingMoreRef = useRef(false);
+  const nextCursorRef = useRef<string | null>(null);
+  const postsRef = useRef<Post[]>([]);
 
   useEffect(() => {
-    postsRef.current = posts;
-  }, [posts]);
+    loadingMoreRef.current = loadingMore;
+  }, [loadingMore]);
 
   useEffect(() => {
     nextCursorRef.current = nextCursor;
   }, [nextCursor]);
 
   useEffect(() => {
-    loadingMoreRef.current = loadingMore;
-  }, [loadingMore]);
+    postsRef.current = posts;
+  }, [posts]);
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
@@ -123,6 +123,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
           return;
         }
 
+        loadingMoreRef.current = true;
         setLoadingMore(true);
       } else {
         setLoading(true);
@@ -130,23 +131,29 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
       try {
         const token = await user.getIdToken();
-        const requestParams = buildPostFeedParams(
-          source,
-          mode === 'loadMore' ? nextCursorRef.current : null,
+        const response = await postsApi.getPostsFeed(
+          token,
+          buildPostFeedParams(
+            source,
+            mode === 'loadMore' ? nextCursorRef.current : null,
+          ),
         );
-        const response =
-          source.type === 'profile'
-            ? await postsApi.getPostsCollection(token, requestParams)
-            : await postsApi.getPostsFeed(token, requestParams);
         const orderedPosts = movePostToFront(
           response.posts,
           source.type === 'profile' ? undefined : mode === 'loadMore' ? undefined : source.postId,
         );
 
-        setPosts(currentPosts =>
-          mode === 'loadMore' ? mergePostsById(currentPosts, orderedPosts) : orderedPosts,
-        );
+        setPosts(currentPosts => {
+          const nextPosts =
+            mode === 'loadMore'
+              ? mergePostsById(currentPosts, orderedPosts)
+              : orderedPosts;
+
+          postsRef.current = nextPosts;
+          return nextPosts;
+        });
         setNextCursor(response.nextCursor);
+        nextCursorRef.current = response.nextCursor;
         setMessage(null);
       } catch (error) {
         if (mode !== 'loadMore' || postsRef.current.length === 0) {
@@ -156,6 +163,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         setLoading(false);
         setRefreshing(false);
         setLoadingMore(false);
+        loadingMoreRef.current = false;
       }
     },
     [source, user],
