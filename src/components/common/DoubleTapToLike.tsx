@@ -30,6 +30,7 @@ export interface DoubleTapToLikeProps {
   onLike?: () => void;
   onSingleTap?: () => void;
   onDoubleTap?: () => void;
+  fillContainer?: boolean;
   children: React.ReactNode;
 }
 
@@ -38,6 +39,7 @@ export const DoubleTapToLike: React.FC<DoubleTapToLikeProps> = ({
   onLike,
   onSingleTap,
   onDoubleTap,
+  fillContainer = true,
   children,
 }) => {
   const [hearts, setHearts] = useState<FloatingHeart[]>([]);
@@ -76,7 +78,11 @@ export const DoubleTapToLike: React.FC<DoubleTapToLikeProps> = ({
   };
 
   return (
-    <GestureHandlerRootView style={styles.container}>
+    <GestureHandlerRootView
+      style={[
+        styles.container,
+        fillContainer ? styles.fillContainer : styles.contentContainer,
+      ]}>
       <TapGestureHandler
         onHandlerStateChange={onSingleTapEvent}
         waitFor={doubleTapRef}
@@ -86,7 +92,7 @@ export const DoubleTapToLike: React.FC<DoubleTapToLikeProps> = ({
           onHandlerStateChange={onDoubleTapEvent}
           numberOfTaps={2}
         >
-          <View style={styles.content}>
+          <View style={fillContainer ? styles.fillContent : styles.content}>
             {children}
           </View>
         </TapGestureHandler>
@@ -145,9 +151,17 @@ export const DoubleTapToLike: React.FC<DoubleTapToLikeProps> = ({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
+  },
+  fillContainer: {
     height: '100%',
   },
+  contentContainer: {
+    alignSelf: 'stretch',
+  },
   content: {
+    width: '100%',
+  },
+  fillContent: {
     flex: 1,
   },
   heartContainer: {
