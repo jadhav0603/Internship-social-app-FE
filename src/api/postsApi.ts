@@ -126,4 +126,40 @@ export const postsApi = {
       nextCursor: payload.data.nextCursor || null,
     };
   },
+  getPostsCollection: async (
+    token: string,
+    params: PostFeedQueryParams = {},
+  ): Promise<{posts: Post[]; nextCursor: string | null}> => {
+    const searchParams = new URLSearchParams();
+
+    if (params.authorId) searchParams.set('authorId', params.authorId);
+    if (params.cursor) searchParams.set('cursor', params.cursor);
+    if (typeof params.limit === 'number') searchParams.set('limit', String(params.limit));
+    if (params.location) searchParams.set('location', params.location);
+    if (params.postId) searchParams.set('postId', params.postId);
+    if (params.tag) searchParams.set('tag', params.tag);
+
+    const query = searchParams.toString();
+    const response = await fetch(`${API_BASE_URL}/posts${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const payload = await readJsonResponse<PostFeedResponse>(
+      response,
+      'The posts endpoint returned an unexpected response. Check backend availability.',
+    );
+
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(payload.message || 'Unable to load posts.');
+    }
+
+    return {
+      posts: payload.data.posts || [],
+      nextCursor: payload.data.nextCursor || null,
+    };
+  },
 };

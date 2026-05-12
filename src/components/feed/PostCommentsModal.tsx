@@ -439,8 +439,8 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     firebaseUser?.email?.split('@')[0] ||
     'You';
   const currentUserAvatar =
-    cachedProfile?.profileImage ||
     cachedProfile?.photoURL ||
+    cachedProfile?.googlePhotoURL ||
     firebaseUser?.photoURL ||
     '';
 

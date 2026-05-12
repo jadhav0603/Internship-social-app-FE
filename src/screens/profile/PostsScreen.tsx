@@ -1,5 +1,5 @@
 import {useRoute, type RouteProp} from '@react-navigation/native';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
@@ -52,9 +52,8 @@ export const PostsScreen: React.FC = () => {
     return {
       type: 'profile',
       userId: profileOwnerId,
-      postId: params?.initialPostId,
     };
-  }, [params?.initialPostId, params?.source, profileOwnerId]);
+  }, [params?.source, profileOwnerId]);
 
   const {
     handleBookmark,
@@ -113,58 +112,97 @@ export const PostsScreen: React.FC = () => {
     }
   }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
 
+  const emptyText = useMemo(
+    () =>
+      params?.filter === 'videos'
+        ? 'Video posts will appear here in the same feed layout.'
+        : params?.filter === 'images'
+          ? 'Image posts will appear here in the same feed layout.'
+          : 'Posts will appear here when they are available.',
+    [params?.filter],
+  );
+
+  const emptyTitle = useMemo(
+    () =>
+      params?.filter === 'videos'
+        ? 'No videos yet'
+        : params?.filter === 'images'
+          ? 'No images yet'
+          : 'No posts yet',
+    [params?.filter],
+  );
+
+  const loadingText = useMemo(
+    () => (params?.source === 'post' ? 'Loading post' : 'Loading posts'),
+    [params?.source],
+  );
+
+  const title = useMemo(() => params?.title || 'Posts', [params?.title]);
+
+  const handleCommentPress = useCallback((post: Post) => {
+    setCommentsPost(post);
+  }, []);
+
+  const handleLikesPress = useCallback((post: Post) => {
+    setLikesPost(post);
+  }, []);
+
+  const handleCloseComments = useCallback(() => {
+    setCommentsPost(null);
+    setPendingFocusCommentId(null);
+  }, []);
+
+  const handleFocusHandled = useCallback(() => {
+    setPendingFocusCommentId(null);
+  }, []);
+
+  const handleCommentsPostUpdate = useCallback(
+    (postId: string, updater: (post: Post) => Post) => {
+      updatePostById(postId, updater);
+      setCommentsPost(current => (current?.id === postId ? updater(current) : current));
+      setLikesPost(current => (current?.id === postId ? updater(current) : current));
+    },
+    [updatePostById],
+  );
+
+  const handleCloseLikes = useCallback(() => {
+    setLikesPost(null);
+  }, []);
+
   return (
     <>
       <PostFeedList
-        emptyText={
-          params?.filter === 'videos'
-            ? 'Video posts will appear here in the same feed layout.'
-            : params?.filter === 'images'
-              ? 'Image posts will appear here in the same feed layout.'
-            : 'Posts will appear here when they are available.'
-        }
-        emptyTitle={
-          params?.filter === 'videos'
-            ? 'No videos yet'
-            : params?.filter === 'images'
-              ? 'No images yet'
-              : 'No posts yet'
-        }
+        emptyText={emptyText}
+        emptyTitle={emptyTitle}
         loading={loading}
         loadingMore={loadingMore}
-        loadingText={params?.source === 'post' ? 'Loading post' : 'Loading posts'}
+        loadingText={loadingText}
         message={message}
         onBookmark={handleBookmark}
-        onCommentPress={post => setCommentsPost(post)}
+        onCommentPress={handleCommentPress}
         onLike={handleLike}
-        onLikesPress={post => setLikesPost(post)}
+        onLikesPress={handleLikesPress}
         onLoadMore={handleLoadMore}
         onRefresh={handleRefresh}
         posts={filteredPosts}
         refreshing={refreshing}
-        title={params?.title || 'Posts'}
+        title={title}
+        initialPostId={params?.initialPostId}
       />
 
       <PostCommentsModal
         visible={Boolean(commentsPost)}
         post={commentsPost}
         focusCommentId={pendingFocusCommentId}
-        onClose={() => {
-          setCommentsPost(null);
-          setPendingFocusCommentId(null);
-        }}
-        onFocusHandled={() => setPendingFocusCommentId(null)}
-        onPostUpdate={(postId, updater) => {
-          updatePostById(postId, updater);
-          setCommentsPost(current => (current?.id === postId ? updater(current) : current));
-          setLikesPost(current => (current?.id === postId ? updater(current) : current));
-        }}
+        onClose={handleCloseComments}
+        onFocusHandled={handleFocusHandled}
+        onPostUpdate={handleCommentsPostUpdate}
       />
 
       <PostLikesModal
         visible={Boolean(likesPost)}
         post={likesPost}
-        onClose={() => setLikesPost(null)}
+        onClose={handleCloseLikes}
       />
     </>
   );

@@ -47,7 +47,6 @@ const buildPostFeedParams = (
     return {
       ...baseParams,
       authorId: source.userId,
-      postId: !cursor ? source.postId : undefined,
     };
   }
 
@@ -131,13 +130,17 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
       try {
         const token = await user.getIdToken();
-        const response = await postsApi.getPostsFeed(
-          token,
-          buildPostFeedParams(source, mode === 'loadMore' ? nextCursorRef.current : null),
+        const requestParams = buildPostFeedParams(
+          source,
+          mode === 'loadMore' ? nextCursorRef.current : null,
         );
+        const response =
+          source.type === 'profile'
+            ? await postsApi.getPostsCollection(token, requestParams)
+            : await postsApi.getPostsFeed(token, requestParams);
         const orderedPosts = movePostToFront(
           response.posts,
-          mode === 'loadMore' ? undefined : source.postId,
+          source.type === 'profile' ? undefined : mode === 'loadMore' ? undefined : source.postId,
         );
 
         setPosts(currentPosts =>
