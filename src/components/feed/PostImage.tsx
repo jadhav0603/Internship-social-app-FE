@@ -90,8 +90,6 @@ export const PostImage: React.FC<PostImageProps> = ({
   const isVideo = mediaType === 'video' ;
   const fallbackImageUri = posterUri || uri;
 
-  const isPaused = !shouldPlay;
-
   const handleSoundPress = () => {
     setIsMuted((prev) => !prev);
   };
@@ -101,7 +99,6 @@ export const PostImage: React.FC<PostImageProps> = ({
       <DoubleTapToLike
         isLiked={isLiked}
         onLike={onLike}
-        onSingleTap={isVideo ? handleVideoPress : undefined}
       >
         {isVideo ? (
           <>
@@ -112,7 +109,7 @@ export const PostImage: React.FC<PostImageProps> = ({
               useTextureView
               resizeMode="cover"
               repeat
-              paused={isPaused}
+              paused={!shouldPlay}
               muted={isMuted}
               controls={false}
               ignoreSilentSwitch="ignore"
@@ -124,14 +121,6 @@ export const PostImage: React.FC<PostImageProps> = ({
               onLoad={() => setLoading(false)}
               onError={() => setLoading(false)}
             />
-            
-            {isPaused ? (
-              <View pointerEvents="none" style={styles.videoTapLayer}>
-                <View style={styles.playBadge}>
-                  <PlayIcon />
-                </View>
-              </View>
-            ) : null}
 
             <Pressable
               style={styles.soundButton}
