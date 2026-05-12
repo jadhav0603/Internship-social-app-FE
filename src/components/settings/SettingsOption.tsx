@@ -61,6 +61,20 @@ const OptionIcon: React.FC<{iconKey: SettingsOptionConfig['iconKey']}> = ({iconK
     );
   }
 
+  if (iconKey === 'favourite') {
+    return (
+      <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <Path
+          d="M12 20.5l-1.2-1.1C6.1 15.2 3 12.4 3 8.9A4.9 4.9 0 0 1 7.9 4 5.3 5.3 0 0 1 12 6.1 5.3 5.3 0 0 1 16.1 4 4.9 4.9 0 0 1 21 8.9c0 3.5-3.1 6.3-7.8 10.5L12 20.5z"
+          stroke={Colors.text.primary}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    );
+  }
+
   if (iconKey === 'clock') {
     return (
       <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
