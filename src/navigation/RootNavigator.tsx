@@ -12,7 +12,7 @@ import {HomeScreen} from '../screens/home/HomeScreen';
 import {SearchScreen} from '../screens/search/SearchScreen';
 import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
-import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
+import {EditProfileScreen} from '../screens/settings/EditProfileScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
 import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';

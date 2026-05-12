@@ -1,6 +1,6 @@
 import auth from '@react-native-firebase/auth';
 import {useFocusEffect} from '@react-navigation/native';
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {postsApi} from '../api/postsApi';
 import {PostFeedSourceConfig} from '../navigation/routeParams';
 import {type Post} from '../types';
@@ -81,9 +81,34 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const postsRef = useRef<Post[]>([]);
+  const nextCursorRef = useRef<string | null>(null);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
+
+  useEffect(() => {
+    nextCursorRef.current = nextCursor;
+  }, [nextCursor]);
+
+  useEffect(() => {
+    loadingMoreRef.current = loadingMore;
+  }, [loadingMore]);
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
+      if (source.type === 'profile' && !source.userId?.trim()) {
+        setPosts([]);
+        setNextCursor(null);
+        setMessage('Unable to load posts for this profile.');
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+        return;
+      }
+
       if (!user) {
         setMessage('No authenticated user found.');
         setLoading(false);
@@ -95,7 +120,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
       if (mode === 'refresh') {
         setRefreshing(true);
       } else if (mode === 'loadMore') {
-        if (!nextCursor || loadingMore) {
+        if (!nextCursorRef.current || loadingMoreRef.current) {
           return;
         }
 
@@ -108,7 +133,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         const token = await user.getIdToken();
         const response = await postsApi.getPostsFeed(
           token,
-          buildPostFeedParams(source, mode === 'loadMore' ? nextCursor : null),
+          buildPostFeedParams(source, mode === 'loadMore' ? nextCursorRef.current : null),
         );
         const orderedPosts = movePostToFront(
           response.posts,
@@ -121,7 +146,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         setNextCursor(response.nextCursor);
         setMessage(null);
       } catch (error) {
-        if (mode !== 'loadMore' || posts.length === 0) {
+        if (mode !== 'loadMore' || postsRef.current.length === 0) {
           setMessage(error instanceof Error ? error.message : 'Unable to load posts.');
         }
       } finally {
@@ -130,7 +155,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         setLoadingMore(false);
       }
     },
-    [loadingMore, nextCursor, posts.length, source, user],
+    [source, user],
   );
 
   useFocusEffect(
