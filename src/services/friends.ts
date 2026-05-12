@@ -112,6 +112,13 @@ export const respondToFriendRequest = async (requestId: string, action: 'accept'
   return data.request;
 };
 
+export const cancelOutgoingFriendRequest = async (requestId: string): Promise<void> => {
+  await callFriendsApi<null>(`/friends/requests/${requestId}`, {
+    method: 'DELETE',
+    allowNullData: true,
+  });
+};
+
 export const fetchIncomingFriendRequests = (page = 1, limit = 20) =>
   callFriendsApi<PaginatedFriendRequests>(withPagination('/friends/requests/incoming', page, limit));
 
@@ -247,4 +254,3 @@ export const fetchFriendList = (userId?: string, page = 1, limit = 20) => {
   }
   return callFriendsApi<PaginatedMutualFriends>(url);
 };
-
