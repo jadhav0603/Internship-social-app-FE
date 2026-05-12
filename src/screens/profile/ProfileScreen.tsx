@@ -5,7 +5,6 @@ import {BlurView} from '@react-native-community/blur';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
-  Alert,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -19,6 +18,7 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
+import {showAlert} from '../../components/common/ThemedAlert';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -560,7 +560,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
-      Alert.alert(
+      showAlert(
         target === 'cover' ? 'Update cover image' : 'Update profile picture',
         'Choose how you want to add the image.',
         [
