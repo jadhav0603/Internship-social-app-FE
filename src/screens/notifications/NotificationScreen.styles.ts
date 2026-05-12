@@ -29,6 +29,17 @@ export const styles = StyleSheet.create({
   headerSpacer: {
     width: 40,
   },
+  markAllBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+  },
+  markAllText: {
+    color: Colors.accent.purple,
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.medium,
+  },
   chipsContainer: {
     paddingVertical: 12,
     borderBottomWidth: 0.5,

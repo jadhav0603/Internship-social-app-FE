@@ -63,8 +63,9 @@ const getAuthToken = async () => {
 const callFriendsApi = async <T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PATCH';
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
     body?: Record<string, unknown>;
+    allowNullData?: boolean;
   } = {},
 ): Promise<T> => {
   const token = await getAuthToken();
@@ -79,11 +80,15 @@ const callFriendsApi = async <T>(
 
   const payload = (await response.json()) as ApiEnvelope<T>;
 
-  if (!response.ok || !payload.success || payload.data === undefined) {
+  if (!response.ok || !payload.success) {
     throw new Error(payload.message || 'Unable to complete friend request action.');
   }
 
-  return payload.data;
+  if (!options.allowNullData && payload.data === undefined) {
+    throw new Error(payload.message || 'Unable to complete friend request action.');
+  }
+
+  return payload.data as T;
 };
 
 const withPagination = (path: string, page: number, limit: number) =>
@@ -205,3 +210,41 @@ export const fetchIncomingFriendRequestCount = async () => {
   const response = await fetchIncomingFriendRequests(1, 1);
   return Math.max(0, response.total || 0);
 };
+
+export const unfriendUser = async (friendUserId: string): Promise<void> => {
+  await callFriendsApi<null>(`/friends/${friendUserId}`, {
+    method: 'DELETE',
+    allowNullData: true,
+  });
+};
+
+export type MutualFriendUser = {
+  id: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+};
+
+export type PaginatedMutualFriends = {
+  items: MutualFriendUser[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export const fetchMutualFriends = (targetUserId: string, page = 1, limit = 10) =>
+  callFriendsApi<PaginatedMutualFriends>(
+    withPagination(`/friends/mutual/${targetUserId}`, page, limit),
+  );
+
+export const fetchFriendList = (userId?: string, page = 1, limit = 20) => {
+  let url = `/friends/list-friends`;
+  if (userId) {
+    url += `?userId=${userId}`;
+    url = withPagination(url, page, limit).replace('?page=', '&page=');
+  } else {
+    url = withPagination(url, page, limit);
+  }
+  return callFriendsApi<PaginatedMutualFriends>(url);
+};
+
