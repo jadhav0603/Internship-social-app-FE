@@ -1407,6 +1407,9 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
                   }
                   placeholderTextColor="rgba(255,255,255,0.34)"
                   multiline
+                  blurOnSubmit={true}
+                  onSubmitEditing={handleSubmit}
+                  returnKeyType="send"
                   maxLength={1000}
                   style={styles.input}
                   maxFontSizeMultiplier={1.2}
