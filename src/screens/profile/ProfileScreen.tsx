@@ -28,6 +28,7 @@ import {HEADER, NAV} from '../../global/constants';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type BackendUser} from '../../services/backendAuth';
 import {
+  cancelOutgoingFriendRequest,
   fetchMutualFriends,
   type MutualFriendUser,
   resolveFriendshipState,
@@ -220,11 +221,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     profileParams?.displayName || profileParams?.username || '';
   const profileIdentifier =
     profileFirebaseUid || profileUserId || '';
-  const isOwnProfile = Boolean(
+  const isOwnProfileFromRoute = Boolean(
     !profileIdentifier ||
       (profileFirebaseUid && profileFirebaseUid === user?.uid),
   );
-  const initialProfile = isOwnProfile ? getCachedProfile() : null;
+  const initialProfile = isOwnProfileFromRoute ? getCachedProfile() : null;
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
@@ -245,6 +246,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [processingUnfriend, setProcessingUnfriend] = useState(false);
   const [mutualFriends, setMutualFriends] = useState<MutualFriendUser[]>([]);
   const [mutualFriendsTotal, setMutualFriendsTotal] = useState(0);
+  const isOwnProfile = useMemo(() => {
+    if (isOwnProfileFromRoute) {
+      return true;
+    }
+
+    if (profile?.firebaseUid && user?.uid && profile.firebaseUid === user.uid) {
+      return true;
+    }
+
+    return false;
+  }, [isOwnProfileFromRoute, profile?.firebaseUid, user?.uid]);
   const setHasSentFriendRequest = useNotificationStore(
     s => s.setHasSentFriendRequest,
   );
@@ -695,7 +707,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
 
     if (friendshipState.state === 'outgoing_pending') {
-      return 'Requested';
+      return 'Cancel Request';
     }
 
     if (friendshipState.state === 'incoming_pending') {
@@ -711,8 +723,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const isPrimaryActionDisabled =
     (!isOwnProfile && resolvingFriendship) ||
-    processingFriendAction ||
-    (!isOwnProfile && friendshipState.state === 'outgoing_pending');
+    processingFriendAction;
 
   const handlePrimaryAction = useCallback(async () => {
     if (isOwnProfile) {
@@ -731,6 +742,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
 
     if (friendshipState.state === 'outgoing_pending') {
+      if (!friendshipState.requestId) {
+        await syncFriendshipState();
+        return;
+      }
+
+      await cancelOutgoingFriendRequest(friendshipState.requestId);
+      setFriendshipState({state: 'not_friends'});
+      setHasSentFriendRequest(false);
       return;
     }
 
