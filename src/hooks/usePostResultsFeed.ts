@@ -1,6 +1,6 @@
 import auth from '@react-native-firebase/auth';
 import {useFocusEffect} from '@react-navigation/native';
-import {useCallback, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {postsApi} from '../api/postsApi';
 import {PostFeedSourceConfig} from '../navigation/routeParams';
 import {type Post} from '../types';
@@ -81,6 +81,21 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const loadingMoreRef = useRef(false);
+  const nextCursorRef = useRef<string | null>(null);
+  const postsRef = useRef<Post[]>([]);
+
+  useEffect(() => {
+    loadingMoreRef.current = loadingMore;
+  }, [loadingMore]);
+
+  useEffect(() => {
+    nextCursorRef.current = nextCursor;
+  }, [nextCursor]);
+
+  useEffect(() => {
+    postsRef.current = posts;
+  }, [posts]);
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
@@ -95,10 +110,11 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
       if (mode === 'refresh') {
         setRefreshing(true);
       } else if (mode === 'loadMore') {
-        if (!nextCursor || loadingMore) {
+        if (!nextCursorRef.current || loadingMoreRef.current) {
           return;
         }
 
+        loadingMoreRef.current = true;
         setLoadingMore(true);
       } else {
         setLoading(true);
@@ -108,29 +124,40 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         const token = await user.getIdToken();
         const response = await postsApi.getPostsFeed(
           token,
-          buildPostFeedParams(source, mode === 'loadMore' ? nextCursor : null),
+          buildPostFeedParams(
+            source,
+            mode === 'loadMore' ? nextCursorRef.current : null,
+          ),
         );
         const orderedPosts = movePostToFront(
           response.posts,
           mode === 'loadMore' ? undefined : source.postId,
         );
 
-        setPosts(currentPosts =>
-          mode === 'loadMore' ? mergePostsById(currentPosts, orderedPosts) : orderedPosts,
-        );
+        setPosts(currentPosts => {
+          const nextPosts =
+            mode === 'loadMore'
+              ? mergePostsById(currentPosts, orderedPosts)
+              : orderedPosts;
+
+          postsRef.current = nextPosts;
+          return nextPosts;
+        });
         setNextCursor(response.nextCursor);
+        nextCursorRef.current = response.nextCursor;
         setMessage(null);
       } catch (error) {
-        if (mode !== 'loadMore' || posts.length === 0) {
+        if (mode !== 'loadMore' || postsRef.current.length === 0) {
           setMessage(error instanceof Error ? error.message : 'Unable to load posts.');
         }
       } finally {
         setLoading(false);
         setRefreshing(false);
         setLoadingMore(false);
+        loadingMoreRef.current = false;
       }
     },
-    [loadingMore, nextCursor, posts.length, source, user],
+    [source, user],
   );
 
   useFocusEffect(
