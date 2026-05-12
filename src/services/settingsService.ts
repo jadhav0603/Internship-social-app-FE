@@ -21,6 +21,16 @@ export type BlockedAccount = {
   blockedAt: string;
 };
 
+export type FavouriteAccount = {
+  id: string;
+  accountId?: string;
+  firebaseUid?: string;
+  username: string;
+  displayName?: string;
+  email?: string;
+  favouritedAt: string;
+};
+
 export type BlockAccountSuggestion = {
   id: string;
   username: string;
@@ -29,6 +39,8 @@ export type BlockAccountSuggestion = {
   photoURL: string;
   isFriend: boolean;
 };
+
+export type FavouriteAccountSuggestion = BlockAccountSuggestion;
 
 export type TimeManagementSettings = {
   dailyLimitMinutes: number;
@@ -86,6 +98,7 @@ type BackendSettingsData = {
       darkMode?: boolean;
     };
     blockedAccounts?: BackendBlockedAccount[];
+    favouriteAccounts?: BackendFavouriteAccount[];
     timeManagement?: TimeManagementSettings;
     createdAt?: string;
     updatedAt?: string;
@@ -102,6 +115,16 @@ type BackendBlockedAccount = {
   blockedAt?: string;
 };
 
+type BackendFavouriteAccount = {
+  id?: string;
+  accountId?: string;
+  firebaseUid?: string;
+  username?: string;
+  displayName?: string;
+  email?: string;
+  favouritedAt?: string;
+};
+
 type BackendBlockAccountSuggestion = {
   id?: string;
   username?: string;
@@ -109,6 +132,23 @@ type BackendBlockAccountSuggestion = {
   email?: string;
   photoURL?: string;
   isFriend?: boolean;
+};
+
+type BackendSearchSuggestionUser = {
+  id?: string;
+  _id?: string;
+  username?: string;
+  displayName?: string;
+  email?: string;
+  photoURL?: string;
+  bio?: string;
+};
+
+type BackendSearchSuggestionsPayload = {
+  data?: {
+    users?: BackendSearchSuggestionUser[];
+  };
+  users?: BackendSearchSuggestionUser[];
 };
 
 type TimeManagementData = {
@@ -207,10 +247,12 @@ const callSettingsApi = async <TData = undefined, TBody extends Record<string, u
 ): Promise<BackendResponse<TData>> => {
   const token = await getAuthToken();
   const baseUrlCandidates = buildApiBaseUrlCandidates();
-  let response: Response | null = null;
+  let successfulResponse: BackendResponse<TData> | null = null;
+  let lastResponseError: Error | null = null;
   let lastNetworkError: unknown = null;
 
   for (const baseUrl of baseUrlCandidates) {
+    let response: Response | null = null;
     try {
       response = await fetch(`${baseUrl}${path}`, {
         method,
@@ -220,48 +262,65 @@ const callSettingsApi = async <TData = undefined, TBody extends Record<string, u
         },
         body: body ? JSON.stringify(body) : undefined,
       });
-      cachedWorkingApiBaseUrl = baseUrl;
-      break;
     } catch (networkError: unknown) {
       lastNetworkError = networkError;
       if (__DEV__) {
         const detail = networkError instanceof Error ? networkError.message : String(networkError);
         console.warn(`[Settings API] network error for ${method} ${baseUrl}${path}: ${detail}`);
       }
+      continue;
     }
-  }
 
-  if (!response) {
-    const detail = lastNetworkError instanceof Error ? lastNetworkError.message : 'Network request failed.';
-    if (__DEV__) {
-      console.warn(
-        `[Settings API] could not reach settings service. Tried: ${baseUrlCandidates.join(', ')}. ${detail}`,
-      );
+    const raw = await response.text();
+    let payload: BackendResponse<TData> | null = null;
+
+    try {
+      payload = JSON.parse(raw) as BackendResponse<TData>;
+    } catch {
+      const snippet = raw.trim().slice(0, 80);
+      if (__DEV__) {
+        console.warn(
+          `[Settings API] non-JSON response for ${method} ${baseUrl}${path} (${response.status}):`,
+          snippet || '<empty>',
+        );
+      }
+      continue;
     }
-    throw new Error('Could not reach settings service. Please check backend connection.');
-  }
 
-  const raw = await response.text();
-  let payload: BackendResponse<TData> | null = null;
-
-  try {
-    payload = JSON.parse(raw) as BackendResponse<TData>;
-  } catch {
-    const snippet = raw.trim().slice(0, 80);
-    if (__DEV__) {
-      console.warn(
-        `[Settings API] non-JSON response for ${method} ${path} (${response.status}):`,
-        snippet || '<empty>',
-      );
+    if (response.ok && payload.success) {
+      cachedWorkingApiBaseUrl = baseUrl;
+      successfulResponse = payload;
+      break;
     }
-    throw new Error('Could not reach settings service. Please check backend connection.');
+
+    const responseError = new Error(payload.message || `Settings request failed (${response.status}).`);
+    const isRouteNotFound =
+      response.status === 404 ||
+      /route not found/i.test(responseError.message);
+
+    if (isRouteNotFound) {
+      continue;
+    }
+
+    lastResponseError = responseError;
+    break;
   }
 
-  if (!response.ok || !payload.success) {
-    throw new Error(payload.message || `Settings request failed (${response.status}).`);
+  if (successfulResponse) {
+    return successfulResponse;
   }
 
-  return payload;
+  if (lastResponseError) {
+    throw lastResponseError;
+  }
+
+  const detail = lastNetworkError instanceof Error ? lastNetworkError.message : 'Network request failed.';
+  if (__DEV__) {
+    console.warn(
+      `[Settings API] could not reach settings service. Tried: ${baseUrlCandidates.join(', ')}. ${detail}`,
+    );
+  }
+  throw new Error('Could not reach settings service. Please check backend connection.');
 };
 
 const expectData = <TData>(payload: BackendResponse<TData>, fallbackMessage: string): TData => {
@@ -269,6 +328,42 @@ const expectData = <TData>(payload: BackendResponse<TData>, fallbackMessage: str
     throw new Error(payload.message || fallbackMessage);
   }
   return payload.data;
+};
+
+const callFavouritesApi = async <
+  TData = undefined,
+  TBody extends Record<string, unknown> | undefined = undefined,
+>(
+  pathSuffix: string,
+  method: 'GET' | 'PUT' | 'POST' | 'DELETE',
+  body?: TBody,
+): Promise<BackendResponse<TData>> => {
+  const isRouteNotFoundError = (error: unknown): boolean =>
+    error instanceof Error && /route not found/i.test(error.message);
+
+  try {
+    return await callSettingsApi<TData, TBody>(`/settings/favourites${pathSuffix}`, method, body);
+  } catch (favouritesError: unknown) {
+    if (isRouteNotFoundError(favouritesError)) {
+      cachedWorkingApiBaseUrl = null;
+      try {
+        return await callSettingsApi<TData, TBody>(`/settings/favourites${pathSuffix}`, method, body);
+      } catch {
+        // Continue to US spelling fallback.
+      }
+    }
+
+    try {
+      return await callSettingsApi<TData, TBody>(`/settings/favorites${pathSuffix}`, method, body);
+    } catch (favoritesError: unknown) {
+      if (isRouteNotFoundError(favoritesError)) {
+        cachedWorkingApiBaseUrl = null;
+        return callSettingsApi<TData, TBody>(`/settings/favorites${pathSuffix}`, method, body);
+      }
+
+      throw favoritesError;
+    }
+  }
 };
 
 const mapBlockedAccounts = (
@@ -291,6 +386,26 @@ const mapBlockedAccounts = (
     }));
 };
 
+const mapFavouriteAccounts = (
+  favouriteAccounts?: BackendFavouriteAccount[],
+): FavouriteAccount[] => {
+  if (!Array.isArray(favouriteAccounts)) {
+    return [];
+  }
+
+  return favouriteAccounts
+    .filter(account => account?.id && account?.username)
+    .map(account => ({
+      id: account.id as string,
+      accountId: account.accountId,
+      firebaseUid: account.firebaseUid,
+      username: account.username as string,
+      displayName: account.displayName || account.username,
+      email: account.email || '',
+      favouritedAt: account.favouritedAt || new Date().toISOString(),
+    }));
+};
+
 const mapBlockSuggestions = (
   suggestions?: BackendBlockAccountSuggestion[],
 ): BlockAccountSuggestion[] => {
@@ -308,6 +423,70 @@ const mapBlockSuggestions = (
       photoURL: (item.photoURL || '') as string,
       isFriend: Boolean(item.isFriend),
     }));
+};
+
+const mapSearchFallbackSuggestions = (
+  users?: BackendSearchSuggestionUser[],
+  limit: number = 12,
+): BlockAccountSuggestion[] => {
+  if (!Array.isArray(users)) {
+    return [];
+  }
+
+  return users
+    .map(user => {
+      const id = (user.id || user._id || '').trim();
+      const displayName = (user.displayName || '').trim();
+      const email = (user.email || '').trim();
+      const rawUsername = (user.username || displayName || email.split('@')[0] || 'user').trim();
+      const username = rawUsername.replace(/^@+/, '') || 'user';
+
+      if (!id || (!displayName && !username && !email)) {
+        return null;
+      }
+
+      return {
+        id,
+        username,
+        displayName: displayName || username || email || 'User',
+        email,
+        photoURL: (user.photoURL || '').trim(),
+        isFriend: false,
+      } as BlockAccountSuggestion;
+    })
+    .filter((entry): entry is BlockAccountSuggestion => Boolean(entry))
+    .slice(0, limit);
+};
+
+const loadSuggestionFallbackFromSearch = async (
+  query: string,
+  limit: number,
+): Promise<BlockAccountSuggestion[]> => {
+  const q = query.trim();
+  if (!q) {
+    return [];
+  }
+
+  try {
+    const params = new URLSearchParams({
+      q,
+      page: '1',
+      limit: String(limit),
+      persistRecent: 'false',
+    });
+    const payload = await callSettingsApi<BackendSearchSuggestionsPayload>(
+      `/search?${params.toString()}`,
+      'GET',
+    );
+    const users = Array.isArray(payload.data?.users)
+      ? payload.data?.users
+      : Array.isArray(payload.users)
+        ? payload.users
+        : [];
+    return mapSearchFallbackSuggestions(users, limit);
+  } catch {
+    return [];
+  }
 };
 
 const normalizeTimeManagement = (timeManagement?: TimeManagementSettings): TimeManagementSettings => {
@@ -493,12 +672,21 @@ export const loadBlockAccountSuggestions = async (
     limit: String(safeLimit),
   });
 
-  const payload = await callSettingsApi<BackendBlockAccountSuggestion[]>(
-    `/settings/blocked/suggestions?${params.toString()}`,
-    'GET',
-  );
-  const data = expectData(payload, 'Could not load account suggestions.');
-  return mapBlockSuggestions(data);
+  try {
+    const payload = await callSettingsApi<BackendBlockAccountSuggestion[]>(
+      `/settings/blocked/suggestions?${params.toString()}`,
+      'GET',
+    );
+    const data = expectData(payload, 'Could not load account suggestions.');
+    const mapped = mapBlockSuggestions(data);
+    if (mapped.length > 0 || !q) {
+      return mapped;
+    }
+  } catch {
+    // Fall through to global-search fallback below.
+  }
+
+  return loadSuggestionFallbackFromSearch(q, safeLimit);
 };
 
 export const blockAccount = async (username: string): Promise<void> => {
@@ -534,6 +722,75 @@ export const unblockAccount = async (accountId: string): Promise<void> => {
   }
 
   await callSettingsApi(`/settings/blocked/${encodeURIComponent(accountId)}`, 'DELETE');
+};
+
+export const loadFavouriteAccounts = async (): Promise<FavouriteAccount[]> => {
+  const payload = await callFavouritesApi<BackendFavouriteAccount[]>('', 'GET');
+  const data = expectData(payload, 'Could not load favourite accounts.');
+  return mapFavouriteAccounts(data);
+};
+
+export const loadFavouriteAccountSuggestions = async (
+  query: string,
+  limit: number = 12,
+): Promise<FavouriteAccountSuggestion[]> => {
+  const safeLimit = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 25) : 12;
+  const q = query.trim();
+  const params = new URLSearchParams({
+    q,
+    limit: String(safeLimit),
+  });
+
+  try {
+    const payload = await callFavouritesApi<BackendBlockAccountSuggestion[]>(
+      `/suggestions?${params.toString()}`,
+      'GET',
+    );
+    const data = expectData(payload, 'Could not load account suggestions.');
+    const mapped = mapBlockSuggestions(data);
+    if (mapped.length > 0 || !q) {
+      return mapped;
+    }
+  } catch {
+    // Fall back to blocked-search pipeline below.
+  }
+
+  return loadBlockAccountSuggestions(q, safeLimit);
+};
+
+export const favouriteAccount = async (username: string): Promise<void> => {
+  const cleaned = username.trim().replace(/^@+/, '');
+
+  if (!cleaned) {
+    throw new Error('Enter an account name to add.');
+  }
+
+  if (cleaned.length > 80) {
+    throw new Error('Name must be at most 80 characters.');
+  }
+
+  await callFavouritesApi('', 'POST', {
+    name: cleaned,
+  });
+};
+
+export const favouriteAccountById = async (accountId: string): Promise<void> => {
+  const cleanedId = accountId.trim();
+  if (!cleanedId) {
+    throw new Error('Account id is required.');
+  }
+
+  await callFavouritesApi('', 'POST', {
+    accountId: cleanedId,
+  });
+};
+
+export const unfavouriteAccount = async (accountId: string): Promise<void> => {
+  if (!accountId.trim()) {
+    throw new Error('Favourite account id is required.');
+  }
+
+  await callFavouritesApi(`/${encodeURIComponent(accountId)}`, 'DELETE');
 };
 
 export const loadTimeManagementSettings = async (): Promise<TimeManagementSettings> => {

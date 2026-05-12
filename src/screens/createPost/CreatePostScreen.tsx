@@ -339,7 +339,7 @@ export const CreatePostScreen: React.FC = () => {
       setError(message);
 
       if (response.errorCode === 'permission') {
-        Alert.alert('Permission needed', message);
+        showAlert('Permission needed', message);
       }
       return;
     }
@@ -420,7 +420,7 @@ export const CreatePostScreen: React.FC = () => {
       const granted = await requestAndroidPermission(permission);
       if (!granted) {
         setError('Camera permission is required to capture media.');
-        Alert.alert('Permission needed', 'Allow camera access to capture media.');
+        showAlert('Permission needed', 'Allow camera access to capture media.');
         return false;
       }
     }

@@ -70,7 +70,6 @@ export const updateMyProfile = (
     displayName?: string;
     bio?: string;
     photoURL?: string;
-    profileImage?: string;
     coverImg?: string;
   },
 ) => profileApi.updateMyProfile(token, body);

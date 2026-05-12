@@ -14,7 +14,6 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Svg, {Line, Path} from 'react-native-svg';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {
-  fetchMutualFriends,
   type MutualFriendUser,
   sendFriendRequest,
 } from '../../services/friends';
@@ -137,6 +136,7 @@ export const SuggestedUsersRow: React.FC = () => {
   const [users, setUsers] = useState<SuggestedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
+  const [sendingUserId, setSendingUserId] = useState<string | null>(null);
   const sendingRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -144,7 +144,6 @@ export const SuggestedUsersRow: React.FC = () => {
 
     const load = async () => {
       try {
-        // Fallback: fetch using the friends suggestions endpoint
         const auth = (await import('@react-native-firebase/auth')).default;
         const token = await auth().currentUser?.getIdToken();
         if (!token) return;
@@ -178,6 +177,7 @@ export const SuggestedUsersRow: React.FC = () => {
     async (userId: string) => {
       if (sendingRef.current.has(userId)) return;
       sendingRef.current.add(userId);
+      setSendingUserId(userId);
 
       // Optimistic UI
       setUsers(prev =>
@@ -187,12 +187,14 @@ export const SuggestedUsersRow: React.FC = () => {
       try {
         await sendFriendRequest(userId);
         setHasSentFriendRequest(true);
+        setUsers(prev => prev.filter(u => u.id !== userId));
       } catch {
         // Revert on failure
         setUsers(prev =>
           prev.map(u => (u.id === userId ? {...u, sent: false} : u)),
         );
       } finally {
+        setSendingUserId(current => (current === userId ? null : current));
         sendingRef.current.delete(userId);
       }
     },
@@ -236,7 +238,7 @@ export const SuggestedUsersRow: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {loading ? (
+      {loading || Boolean(sendingUserId) ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={Colors.accent.purple} size="small" />
         </View>

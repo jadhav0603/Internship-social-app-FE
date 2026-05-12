@@ -1,7 +1,6 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   AppState,
   AppStateStatus,
   Dimensions,
@@ -17,10 +16,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import AuthActionButton from '../../components/auth/AuthActionButton';
 import PasswordVisibilityIcon from '../../components/auth/PasswordVisibilityIcon';
-import {colors, spacing} from '../../theme';
+import { colors, spacing } from '../../theme';
 import {
   getPasswordRequirementStatuses,
   getPasswordStrength,
@@ -29,24 +28,33 @@ import {
   validatePasswordConfirmation,
   validateRequiredPassword,
 } from '../../utils/authValidation';
+import { showAlert } from '../../components/common/ThemedAlert';
 
-const {width} = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 const googleLogo = require('../../assets/images/auth/g logo.png');
+const appLogo = require('../../assets/images/auth/app logo.png');
 
 type SignUpScreenProps = {
-  onEmailSignUp: (name: string, email: string, password: string) => Promise<void>;
-  onEmailVerificationComplete: (email: string, password: string) => Promise<void>;
+  onEmailSignUp: (
+    name: string,
+    email: string,
+    password: string,
+  ) => Promise<void>;
+  onEmailVerificationComplete: (
+    email: string,
+    password: string,
+  ) => Promise<void>;
   onResendVerificationEmail: (
     email: string,
     password: string,
-  ) => Promise<{alreadyVerified: boolean}>;
+  ) => Promise<{ alreadyVerified: boolean }>;
   onGoogleSignUp: () => Promise<void>;
   onOpenSignIn: () => void;
 };
 
 const showValidationAlert = (message: string) => {
-  Alert.alert('Validation Error', message);
+  showAlert('Validation Error', message);
 };
 
 const isAlreadyRegisteredError = (message: string) =>
@@ -66,14 +74,18 @@ const SignUpScreen = ({
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
+  const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] =
+    useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [isVerificationModalVisible, setIsVerificationModalVisible] = useState(false);
+  const [isVerificationModalVisible, setIsVerificationModalVisible] =
+    useState(false);
   const [resendCooldown, setResendCooldown] = useState(60);
   const [loadingAction, setLoadingAction] = useState<
     'email' | 'google' | 'resendVerification' | 'verifyEmail' | null
   >(null);
-  const verificationCheckTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const verificationCheckTimeoutRef = useRef<ReturnType<
+    typeof setTimeout
+  > | null>(null);
   const passwordStrength = getPasswordStrength(password);
   const passwordRequirements = getPasswordRequirementStatuses(password).filter(
     requirement => !requirement.met,
@@ -127,7 +139,10 @@ const SignUpScreen = ({
       return;
     }
 
-    const confirmPasswordError = validatePasswordConfirmation(password, confirmPassword);
+    const confirmPasswordError = validatePasswordConfirmation(
+      password,
+      confirmPassword,
+    );
     if (confirmPasswordError) {
       showValidationAlert(confirmPasswordError);
       return;
@@ -137,12 +152,16 @@ const SignUpScreen = ({
     setMessage(null);
     try {
       await onEmailSignUp(name, email, password);
-      setMessage('Verification email sent. We will sign you in automatically once it is confirmed.');
+      setMessage(
+        'Verification email sent. We will sign you in automatically once it is confirmed.',
+      );
       setResendCooldown(60);
       setIsVerificationModalVisible(true);
     } catch (error) {
       const errorMessage =
-        error instanceof Error ? error.message : 'Unable to create your account.';
+        error instanceof Error
+          ? error.message
+          : 'Unable to create your account.';
 
       if (isAlreadyRegisteredError(errorMessage)) {
         showValidationAlert('This email is already registered.');
@@ -185,7 +204,11 @@ const SignUpScreen = ({
         setResendCooldown(60);
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to resend verification email.');
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to resend verification email.',
+      );
     } finally {
       setLoadingAction(null);
     }
@@ -197,7 +220,9 @@ const SignUpScreen = ({
     try {
       await onGoogleSignUp();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Google sign-up failed.');
+      setMessage(
+        error instanceof Error ? error.message : 'Google sign-up failed.',
+      );
     } finally {
       setLoadingAction(null);
     }
@@ -231,7 +256,12 @@ const SignUpScreen = ({
     } finally {
       setLoadingAction(null);
     }
-  }, [clearVerificationCheckTimeout, email, onEmailVerificationComplete, password]);
+  }, [
+    clearVerificationCheckTimeout,
+    email,
+    onEmailVerificationComplete,
+    password,
+  ]);
 
   useEffect(() => {
     if (!isVerificationModalVisible) {
@@ -273,12 +303,19 @@ const SignUpScreen = ({
       }
     };
 
-    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    const subscription = AppState.addEventListener(
+      'change',
+      handleAppStateChange,
+    );
 
     return () => {
       subscription.remove();
     };
-  }, [clearVerificationCheckTimeout, handleVerificationComplete, isVerificationModalVisible]);
+  }, [
+    clearVerificationCheckTimeout,
+    handleVerificationComplete,
+    isVerificationModalVisible,
+  ]);
 
   const closeVerificationModal = () => {
     setIsVerificationModalVisible(false);
@@ -291,49 +328,67 @@ const SignUpScreen = ({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent
+      />
 
       <View style={styles.background}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
           <SafeAreaView style={styles.safeArea}>
             <ScrollView
               contentContainerStyle={styles.scrollContent}
               keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}>
-              <View style={styles.card}>
-                <View pointerEvents="none" style={styles.cardGlow} />
-                <Text style={styles.title}>Sign Up</Text>
-                {message ? <Text style={styles.message}>{message}</Text> : null}
-
-                <Text style={styles.label}>Name</Text>
-                <TextInput
-                  placeholder="your full name"
-                  placeholderTextColor={colors.textMuted}
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  value={name}
-                  onChangeText={setName}
-                  style={styles.input}
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={styles.authContent}>
+                <Image
+                  source={appLogo}
+                  style={styles.appLogo}
+                  resizeMode="contain"
                 />
+                <View style={styles.card}>
+                  <View pointerEvents="none" style={styles.cardGlow} />
+                  <Text style={styles.title}>Sign Up</Text>
+                  {message ? (
+                    <Text style={styles.message}>{message}</Text>
+                  ) : null}
 
-                <Text style={styles.label}>Email address</Text>
-                <TextInput
-                  placeholder="your email address"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={email}
-                  onChangeText={setEmail}
-                  style={styles.input}
-                />
+                  <Text style={styles.label}>Name</Text>
+                  <TextInput
+                    placeholder="your full name"
+                    placeholderTextColor={colors.textMuted}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    value={name}
+                    onChangeText={setName}
+                    style={styles.input}
+                  />
+
+                  <Text style={styles.label}>Email address</Text>
+                  <TextInput
+                    placeholder="your email address"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={email}
+                    onChangeText={setEmail}
+                    style={styles.input}
+                  />
 
                   <Text style={styles.label}>Create Password</Text>
                   <View style={styles.passwordInputWrap}>
                     <TextInput
-                      key={isPasswordVisible ? 'signup-password-visible' : 'signup-password-hidden'}
+                      key={
+                        isPasswordVisible
+                          ? 'signup-password-visible'
+                          : 'signup-password-hidden'
+                      }
                       placeholder="your password here"
                       placeholderTextColor={colors.textMuted}
                       secureTextEntry={!isPasswordVisible}
@@ -345,7 +400,10 @@ const SignUpScreen = ({
                     />
                     <Pressable
                       style={styles.passwordToggle}
-                      onPress={() => setIsPasswordVisible(currentValue => !currentValue)}>
+                      onPress={() =>
+                        setIsPasswordVisible(currentValue => !currentValue)
+                      }
+                    >
                       <PasswordVisibilityIcon visible={isPasswordVisible} />
                     </Pressable>
                   </View>
@@ -353,16 +411,19 @@ const SignUpScreen = ({
                   {isPasswordFocused ? (
                     <View style={styles.passwordHelperCard}>
                       <View style={styles.passwordStrengthHeader}>
-                        <Text style={styles.passwordStrengthLabel}>Password strength</Text>
+                        <Text style={styles.passwordStrengthLabel}>
+                          Password strength
+                        </Text>
                         <Text
                           style={[
                             styles.passwordStrengthValue,
                             passwordStrength.label === 'Strong'
                               ? styles.passwordStrengthStrong
                               : passwordStrength.label === 'Medium'
-                                ? styles.passwordStrengthMedium
-                                : styles.passwordStrengthWeak,
-                          ]}>
+                              ? styles.passwordStrengthMedium
+                              : styles.passwordStrengthWeak,
+                          ]}
+                        >
                           {passwordStrength.label}
                         </Text>
                       </View>
@@ -379,8 +440,8 @@ const SignUpScreen = ({
                             passwordStrength.label === 'Strong'
                               ? styles.passwordStrengthFillStrong
                               : passwordStrength.label === 'Medium'
-                                ? styles.passwordStrengthFillMedium
-                                : styles.passwordStrengthFillWeak,
+                              ? styles.passwordStrengthFillMedium
+                              : styles.passwordStrengthFillWeak,
                           ]}
                         />
                       </View>
@@ -393,7 +454,8 @@ const SignUpScreen = ({
                             requirement.met
                               ? styles.passwordRequirementMet
                               : styles.passwordRequirementUnmet,
-                          ]}>
+                          ]}
+                        >
                           {requirement.met ? '[x]' : '[ ]'} {requirement.label}
                         </Text>
                       ))}
@@ -417,8 +479,15 @@ const SignUpScreen = ({
                     />
                     <Pressable
                       style={styles.passwordToggle}
-                      onPress={() => setIsConfirmPasswordVisible(currentValue => !currentValue)}>
-                      <PasswordVisibilityIcon visible={isConfirmPasswordVisible} />
+                      onPress={() =>
+                        setIsConfirmPasswordVisible(
+                          currentValue => !currentValue,
+                        )
+                      }
+                    >
+                      <PasswordVisibilityIcon
+                        visible={isConfirmPasswordVisible}
+                      />
                     </Pressable>
                   </View>
 
@@ -437,22 +506,32 @@ const SignUpScreen = ({
 
                   <View style={styles.socialRow}>
                     <Pressable
-                      style={[styles.socialButton, loadingAction ? styles.buttonDisabled : null]}
+                      style={[
+                        styles.socialButton,
+                        loadingAction ? styles.buttonDisabled : null,
+                      ]}
                       onPress={handleGoogleSignUp}
-                      disabled={loadingAction !== null}>
+                      disabled={loadingAction !== null}
+                    >
                       {loadingAction === 'google' ? (
                         <ActivityIndicator color={colors.textPrimary} />
                       ) : (
-                        <Image source={googleLogo} style={styles.socialLogo} resizeMode="contain" />
+                        <Image
+                          source={googleLogo}
+                          style={styles.socialLogo}
+                          resizeMode="contain"
+                        />
                       )}
                     </Pressable>
                   </View>
 
-                <Pressable onPress={handleOpenSignIn} hitSlop={8}>
-                  <Text style={styles.footerText}>
-                    Already have account? <Text style={styles.footerLink}>Sign In</Text>
-                  </Text>
-                </Pressable>
+                  <Pressable onPress={handleOpenSignIn} hitSlop={8}>
+                    <Text style={styles.footerText}>
+                      Already have account?{' '}
+                      <Text style={styles.footerLink}>Sign In</Text>
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
             </ScrollView>
           </SafeAreaView>
@@ -463,7 +542,8 @@ const SignUpScreen = ({
         visible={isVerificationModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={closeVerificationModal}>
+        onRequestClose={closeVerificationModal}
+      >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
@@ -474,11 +554,13 @@ const SignUpScreen = ({
             </View>
 
             <Text style={styles.modalMessage}>
-              Waiting for email verification for {normalizedEmail || 'your email address'}.
+              Waiting for email verification for{' '}
+              {normalizedEmail || 'your email address'}.
             </Text>
             <Text style={styles.modalHint}>
-              Open your inbox and click the verification link. We will keep checking and sign you
-              in automatically as soon as Firebase confirms it.
+              Open your inbox and click the verification link. We will keep
+              checking and sign you in automatically as soon as Firebase
+              confirms it.
             </Text>
 
             {message ? <Text style={styles.message}>{message}</Text> : null}
@@ -493,15 +575,20 @@ const SignUpScreen = ({
             <Pressable
               style={[
                 styles.secondaryButton,
-                (loadingAction !== null || resendCooldown > 0) ? styles.buttonDisabled : null,
+                loadingAction !== null || resendCooldown > 0
+                  ? styles.buttonDisabled
+                  : null,
               ]}
               onPress={handleResendVerification}
-              disabled={loadingAction !== null || resendCooldown > 0}>
+              disabled={loadingAction !== null || resendCooldown > 0}
+            >
               {loadingAction === 'resendVerification' ? (
                 <ActivityIndicator color={colors.textPrimary} />
               ) : (
                 <Text style={styles.secondaryButtonText}>
-                  {resendCooldown > 0 ? 'Wait to Resend Link' : 'Resend Verification Link'}
+                  {resendCooldown > 0
+                    ? 'Wait to Resend Link'
+                    : 'Resend Verification Link'}
                 </Text>
               )}
             </Pressable>
@@ -509,11 +596,16 @@ const SignUpScreen = ({
             {loadingAction === 'verifyEmail' ? (
               <View style={styles.verificationStatusRow}>
                 <ActivityIndicator color={colors.textPrimary} />
-                <Text style={styles.verificationStatusText}>Checking verification...</Text>
+                <Text style={styles.verificationStatusText}>
+                  Checking verification...
+                </Text>
               </View>
             ) : null}
 
-            <Pressable style={styles.modalSecondaryLink} onPress={handleOpenSignIn}>
+            <Pressable
+              style={styles.modalSecondaryLink}
+              onPress={handleOpenSignIn}
+            >
               <Text style={styles.modalSecondaryLinkText}>Back to Sign In</Text>
             </Pressable>
           </View>
@@ -552,20 +644,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.lg,
   },
-  card: {
+  authContent: {
     width: Math.min(width * 0.82, 308),
+    alignItems: 'center',
+    marginTop: -84,
+  },
+  card: {
+    width: '100%',
     borderRadius: 26,
     paddingHorizontal: 18,
-    paddingTop: 24,
-    paddingBottom: 22,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-    borderWidth: 1.4,
-    borderColor: 'rgba(245, 206, 255, 0.58)',
+    paddingTop: 14,
+    paddingBottom: 12,
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderColor: 'transparent',
     overflow: 'hidden',
-    shadowColor: '#f2b6ff',
-    shadowOffset: {width: 0, height: 0},
-    shadowOpacity: 0.9,
-    shadowRadius: 24,
+    shadowColor: 'transparent',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0,
+    shadowRadius: 0,
     elevation: 0,
     position: 'relative',
   },
@@ -573,7 +670,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     borderRadius: 26,
     borderWidth: 0,
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: 'transparent',
   },
   modalCard: {
     width: '100%',
@@ -586,7 +683,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 20},
+    shadowOffset: { width: 0, height: 20 },
     shadowOpacity: 0.48,
     shadowRadius: 32,
     elevation: 16,
@@ -623,21 +720,29 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#f8ddff',
-    textAlign: 'center',
-    fontSize: 37,
-    lineHeight: 42,
-    fontWeight: '300',
-    letterSpacing: 1.5,
-    marginBottom: 24,
+    textAlign: 'left',
+    alignSelf: 'flex-start',
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '400',
+    letterSpacing: 0.6,
+    marginBottom: 14,
     textShadowColor: 'rgba(255, 215, 255, 0.95)',
-    textShadowOffset: {width: 0, height: 0},
+    textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 14,
   },
+  appLogo: {
+    width: 250,
+    height: 250,
+    marginBottom: -72,
+  },
   label: {
-    color: 'rgba(255,255,255,0.74)',
-    fontSize: 12,
-    fontWeight: '500',
-    marginBottom: 6,
+    color: '#d8a7ff',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    marginBottom: 7,
+    textTransform: 'uppercase',
   },
   message: {
     color: '#f6ddff',
@@ -648,26 +753,26 @@ const styles = StyleSheet.create({
   },
   input: {
     height: 40,
-    borderRadius: 8,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    marginBottom: 12,
+    marginBottom: 10,
     color: '#ffffff',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(216, 167, 255, 0.2)',
     fontSize: 13,
   },
   passwordInputWrap: {
     height: 40,
-    borderRadius: 8,
+    borderRadius: 14,
     paddingLeft: 14,
     paddingRight: 8,
-    marginBottom: 12,
+    marginBottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    borderColor: 'rgba(216, 167, 255, 0.2)',
   },
   passwordInput: {
     flex: 1,
@@ -680,15 +785,15 @@ const styles = StyleSheet.create({
     height: 28,
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 10,
+    backgroundColor: 'rgba(216, 167, 255, 0.14)',
   },
   passwordHelperCard: {
     borderRadius: 16,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     marginTop: -4,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
     backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -789,7 +894,7 @@ const styles = StyleSheet.create({
   dividerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 10,
   },
   divider: {
     flex: 1,
@@ -805,25 +910,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 14,
   },
   socialButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.34)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.22)',
-    shadowColor: '#fff',
-    shadowOpacity: 0.28,
-    shadowRadius: 14,
-    shadowOffset: {width: 0, height: 0},
+    borderWidth: 1.6,
+    borderColor: 'rgba(224, 171, 255, 0.8)',
+    shadowColor: '#d88fff',
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
   },
   socialLogo: {
-    width: 30,
-    height: 30,
+    width: 26,
+    height: 26,
   },
   footerText: {
     color: 'rgba(255,255,255,0.82)',

@@ -36,7 +36,7 @@ export const EditProfileScreen: React.FC = () => {
   const initialDisplayName = cachedProfile?.displayName || user?.displayName || '';
   const initialBio = cachedProfile?.bio || 'Beginner Guitarist';
   const initialProfileImage =
-    cachedProfile?.profileImage || cachedProfile?.googlePhotoURL || cachedProfile?.photoURL || user?.photoURL || '';
+    cachedProfile?.photoURL || cachedProfile?.googlePhotoURL || user?.photoURL || '';
 
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [bio, setBio] = useState(initialBio);
@@ -125,7 +125,7 @@ export const EditProfileScreen: React.FC = () => {
       const updatedProfile = await updateMyProfile(token, {
         displayName: trimmedDisplayName,
         bio: trimmedBio,
-        profileImage: trimmedProfileImage,
+        photoURL: trimmedProfileImage,
       });
 
       setCachedProfile(updatedProfile);
