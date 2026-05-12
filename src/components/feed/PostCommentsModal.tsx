@@ -549,7 +549,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         post.user.displayName.trim().toLowerCase() === currentUserName.trim().toLowerCase(),
     );
   const currentUserAvatar =
-    resolvedProfile?.profileImage ||
     resolvedProfile?.photoURL ||
     firebaseUser?.photoURL ||
     '';
