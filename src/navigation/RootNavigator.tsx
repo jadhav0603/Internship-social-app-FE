@@ -13,6 +13,7 @@ import {SearchScreen} from '../screens/search/SearchScreen';
 import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
+import {FriendsListScreen} from '../screens/profile/FriendsListScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
 import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
@@ -27,12 +28,14 @@ import {
   type PostsRouteParams,
   type ProfileRouteParams,
   type SearchResultsRouteParams,
+  type FriendsListRouteParams,
 } from './routeParams';
 
 export type RootStackParamList = {
   MainTabs: undefined;
   Profile: undefined;
   UserProfile: ProfileRouteParams;
+  FriendsList: FriendsListRouteParams;
   Posts: PostsRouteParams;
   SearchResults: SearchResultsRouteParams;
   Settings: undefined;
@@ -201,6 +204,13 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
         <Stack.Screen
           name="EditProfile"
           component={EditProfileScreen}
+        />
+        <Stack.Screen
+          name="FriendsList"
+          component={FriendsListScreen}
+          options={{
+            animation: 'slide_from_right',
+          }}
         />
         <Stack.Screen
           name="Posts"
