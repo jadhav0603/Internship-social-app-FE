@@ -71,7 +71,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const handleLike = useCallback(() => {
-      void onLike(post.id);
+      onLike(post.id);
     }, [onLike, post.id]);
 
     const handleBookmark = useCallback(() => {
@@ -133,6 +133,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
               isLiked={post.isLiked}
               onLike={handleLike}
               onSingleTap={() => setIsExpanded(!isExpanded)}
+              fillContainer={false}
             >
               <View
                 style={[
