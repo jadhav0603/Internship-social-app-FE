@@ -61,6 +61,7 @@ import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
 import {useNotificationStore} from '../../store/notificationStore';
+import {useFeedStore} from '../../store/feedStore';
 
 type ProfileScreenProps = {
   onSignOut: () => Promise<void>;
@@ -273,6 +274,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   );
   const hasSentFriendRequest = useNotificationStore(
     s => s.hasSentFriendRequest,
+  );
+  const savedPostsCount = useFeedStore(
+    state => state.posts.filter(post => post.isBookmarked).length,
   );
 
   useEffect(() => {
@@ -549,7 +553,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         ),
     friends: profile?.profileStats?.friends || 0,
   };
-  const savedCount = profileHighlights.length;
+  const savedCount = isOwnProfile ? savedPostsCount : profileHighlights.length;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
 
   const gridPosts = useMemo(
@@ -1056,6 +1060,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               title: isOwnProfile ? 'Your Friends' : `${profile?.displayName}'s Friends`,
             });
           }}
+          onPressSavedCount={
+            isOwnProfile
+              ? () => navigation.navigate('Settings', {screen: 'SavedPosts'})
+              : undefined
+          }
           mutualFriendsData={
             !isOwnProfile && mutualFriendsTotal > 0
               ? {mutualFriends, totalCount: mutualFriendsTotal}
