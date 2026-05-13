@@ -1,27 +1,46 @@
-import React, {useCallback} from 'react';
+import React, {useCallback, useState} from 'react';
 import {View, StyleSheet} from 'react-native';
-import {useNavigation} from '@react-navigation/native';
+import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Search from './Search';
-import {RootStackParamList} from '../../navigation/RootNavigator';
+import {AppTabParamList, RootStackParamList} from '../../navigation/RootNavigator';
 import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {createSearchResultActionMapper} from './searchResultActions';
+import {consumePendingRecentSearchSelection} from './recentSearchSelection';
 
 export const SearchScreen = () => {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation<BottomTabNavigationProp<AppTabParamList, 'Search'>>();
+  const rootNavigation =
+    navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
+  const [selectedRecentSearch, setSelectedRecentSearch] = useState('');
   const resultActions = React.useMemo(
     () => createSearchResultActionMapper(navigation),
     [navigation],
   );
 
   const handleGoBack = useCallback(() => {
-    navigation.goBack();
-  }, [navigation]);
+    rootNavigation?.goBack();
+  }, [rootNavigation]);
 
   const handleOpenRecentSearches = useCallback((recentSearches: RecentSearchItem[]) => {
-    navigation.navigate('RecentSearches', {recentSearches});
-  }, [navigation]);
+    rootNavigation?.navigate('RecentSearches', {recentSearches});
+  }, [rootNavigation]);
+
+  const handleSelectedRecentSearchHandled = useCallback(() => {
+    setSelectedRecentSearch('');
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const pendingSelectedRecentSearch = consumePendingRecentSearchSelection();
+
+      if (pendingSelectedRecentSearch) {
+        setSelectedRecentSearch(pendingSelectedRecentSearch);
+      }
+    }, []),
+  );
 
   return (
     <View style={styles.root}>
@@ -32,6 +51,8 @@ export const SearchScreen = () => {
         onPressPlace={resultActions.onPressPlace}
         onPressPost={resultActions.onPressPost}
         onPressTag={resultActions.onPressTag}
+        onSelectedRecentSearchHandled={handleSelectedRecentSearchHandled}
+        selectedRecentSearch={selectedRecentSearch}
       />
     </View>
   );

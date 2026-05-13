@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -35,6 +35,8 @@ type SearchProps = {
   onPressPlace: (place: PlaceResult) => void;
   onPressPost: (post: PostResult) => void;
   onPressTag: (tag: TagResult) => void;
+  onSelectedRecentSearchHandled?: () => void;
+  selectedRecentSearch?: string;
 };
 
 type SearchListItem = {
@@ -49,6 +51,8 @@ const Search = ({
   onPressPlace,
   onPressPost,
   onPressTag,
+  onSelectedRecentSearchHandled,
+  selectedRecentSearch,
 }: SearchProps) => {
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [showResultsOnly, setShowResultsOnly] = useState(false);
@@ -141,6 +145,24 @@ const Search = ({
     setShowResultsOnly(true);
     handleSearch();
   }, [handleSearch]);
+
+  useEffect(() => {
+    const normalizedSelectedRecentSearch = normalizeSearchQuery(
+      selectedRecentSearch || '',
+    );
+
+    if (!normalizedSelectedRecentSearch) {
+      return;
+    }
+
+    setShowResultsOnly(true);
+    handleSelectRecentSearch(normalizedSelectedRecentSearch);
+    onSelectedRecentSearchHandled?.();
+  }, [
+    handleSelectRecentSearch,
+    onSelectedRecentSearchHandled,
+    selectedRecentSearch,
+  ]);
 
   const persistAndNavigate = useCallback(
     (recentValue: string, action: () => void) => {
