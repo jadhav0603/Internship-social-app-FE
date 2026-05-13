@@ -15,6 +15,7 @@ import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
 import {FriendsListScreen} from '../screens/profile/FriendsListScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
+import {CropImageScreen} from '../screens/profile/CropImageScreen';
 import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
@@ -49,6 +50,7 @@ export type RootStackParamList = {
     | undefined;
   CreatePost: undefined;
   EditProfile: undefined;
+  CropImage: {requestId: string};
   Notifications: undefined;
   RecentSearches:
     | {recentSearches?: RecentSearchItem[]}
@@ -244,6 +246,11 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
           <Stack.Screen
             name="EditProfile"
             component={EditProfileScreen}
+          />
+          <Stack.Screen
+            name="CropImage"
+            component={CropImageScreen}
+            options={{animation: 'slide_from_right'}}
           />
           <Stack.Screen
             name="FriendsList"

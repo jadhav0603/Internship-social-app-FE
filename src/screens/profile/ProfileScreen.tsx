@@ -40,6 +40,13 @@ import {
 } from '../../services/friends';
 import {launchCamera, launchImageLibrary} from '../../services/mediaPicker';
 import {
+  cleanupCroppedImage,
+  type CropTarget,
+} from '../../services/imageCropper';
+import {
+  createImageCropRequest,
+} from '../../services/imageCropRequests';
+import {
   getCachedProfile,
   getMyProfile,
   getUserProfile,
@@ -570,6 +577,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         return;
       }
 
+      if ((target === 'cover' && uploadingCover) || (target === 'avatar' && uploadingPhoto)) {
+        return;
+      }
+
       try {
         if (source === 'camera') {
           const granted = await requestCameraPermission();
@@ -615,32 +626,84 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           return;
         }
 
+        const cropTarget: CropTarget = target;
+        const {requestId, result} = createImageCropRequest({
+          asset: {
+            uri: asset.uri,
+            type: asset.type || 'image/jpeg',
+            name: asset.fileName || `${target}-${Date.now()}.jpg`,
+          },
+          target: cropTarget,
+        });
+
+        navigation.navigate('CropImage', {requestId});
+
+        const croppedAsset = await result;
+
+        if (!croppedAsset?.uri) {
+          return;
+        }
+
+        const previousProfileImage = profile?.photoURL || '';
+        const previousCoverImage = profile?.coverImg || '';
+
         if (target === 'cover') {
           setUploadingCover(true);
+          setProfile(current =>
+            current
+              ? {
+                  ...current,
+                  coverImg: croppedAsset.uri,
+                }
+              : current,
+          );
         } else {
           setUploadingPhoto(true);
+          setProfile(current =>
+            current
+              ? {
+                  ...current,
+                  photoURL: croppedAsset.uri,
+                }
+              : current,
+          );
         }
 
         setMessage(null);
 
-        const token = await user.getIdToken();
-        const nextImageUrl = await (
-          target === 'cover' ? uploadCoverPhoto : uploadProfilePhoto
-        )(token, {
-          uri: asset.uri,
-          type: asset.type || 'image/jpeg',
-          name: asset.fileName || `${target}-${Date.now()}.jpg`,
-        });
+        try {
+          const token = await user.getIdToken();
+          const nextImageUrl = await (
+            target === 'cover' ? uploadCoverPhoto : uploadProfilePhoto
+          )(token, {
+            uri: croppedAsset.uri,
+            type: croppedAsset.type,
+            name: croppedAsset.name,
+          });
 
-        const updatedProfile = await updateMyProfile(
-          token,
-          target === 'cover'
-            ? {coverImg: nextImageUrl}
-            : {photoURL: nextImageUrl},
-        );
+          const updatedProfile = await updateMyProfile(
+            token,
+            target === 'cover'
+              ? {coverImg: nextImageUrl}
+              : {photoURL: nextImageUrl},
+          );
 
-        setProfile(updatedProfile);
-        setCachedProfile(updatedProfile);
+          setProfile(updatedProfile);
+          setCachedProfile(updatedProfile);
+        } catch (error) {
+          setProfile(current =>
+            current
+              ? {
+                  ...current,
+                  photoURL: previousProfileImage,
+                  coverImg: previousCoverImage,
+                }
+              : current,
+          );
+          throw error;
+        } finally {
+          await cleanupCroppedImage(croppedAsset.cleanupUri);
+        }
       } catch (error) {
         setMessage(
           error instanceof Error
@@ -654,7 +717,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         setUploadingCover(false);
       }
     },
-    [isOwnProfile, profile, user],
+    [isOwnProfile, navigation, profile, uploadingCover, uploadingPhoto, user],
   );
 
   const promptForImageSource = useCallback(
