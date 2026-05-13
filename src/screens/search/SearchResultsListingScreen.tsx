@@ -102,6 +102,7 @@ export const SearchResultsListingScreen: React.FC = () => {
       posts={posts}
       refreshing={refreshing}
       title={params.title || params.value}
+      useAnimatedSearchResultHeader
     />
   );
 };

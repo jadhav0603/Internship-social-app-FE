@@ -171,6 +171,10 @@ export const PostsScreen: React.FC = () => {
   );
 
   const title = useMemo(() => params?.title || 'Posts', [params?.title]);
+  const useAnimatedSearchResultHeader = useMemo(
+    () => params?.source === 'post' && params?.origin === 'search',
+    [params?.origin, params?.source],
+  );
 
   const handleCommentPress = useCallback((post: Post) => {
     setCommentsPost(post);
@@ -226,6 +230,7 @@ export const PostsScreen: React.FC = () => {
         refreshing={refreshing}
         title={title}
         initialPostId={params?.initialPostId}
+        useAnimatedSearchResultHeader={useAnimatedSearchResultHeader}
       />
 
       <PostCommentsModal

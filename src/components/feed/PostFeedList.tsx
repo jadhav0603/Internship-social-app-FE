@@ -13,7 +13,13 @@ import {
   View,
   type ViewToken,
 } from 'react-native';
-import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
@@ -52,9 +58,16 @@ type PostFeedListProps = {
   refreshing: boolean;
   title: string;
   initialPostId?: string;
+  useAnimatedSearchResultHeader?: boolean;
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+const HEADER_HEIGHT = 76;
+const HEADER_ANIMATION_CONFIG = {
+  duration: 240,
+  easing: Easing.out(Easing.cubic),
+};
+const HEADER_SCROLL_DELTA_THRESHOLD = 8;
 
 const BackIcon = React.memo(() => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -86,19 +99,78 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   refreshing,
   title,
   initialPostId,
+  useAnimatedSearchResultHeader = false,
 }) => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
+  const lastScrollY = useSharedValue(0);
+  const headerTranslateY = useSharedValue(0);
+  const isHeaderVisible = useSharedValue(true);
   const {setActivePostUrl} = useFeedStore();
   const listRef = useRef<FlatList<Post>>(null);
   const hasAppliedInitialScrollRef = useRef(false);
+  const screenBackgroundColor = useMemo(
+    () => StyleSheet.flatten(styles.root).backgroundColor ?? 'transparent',
+    [],
+  );
+  const headerContentInset = useMemo(
+    () => insets.top + HEADER_HEIGHT,
+    [insets.top],
+  );
 
   const scrollHandler = useAnimatedScrollHandler({
+    onBeginDrag: event => {
+      lastScrollY.value = event.contentOffset.y;
+    },
     onScroll: event => {
-      scrollY.value = event.contentOffset.y;
+      const nextY = Math.max(event.contentOffset.y, 0);
+      const deltaY = nextY - lastScrollY.value;
+
+      scrollY.value = nextY;
+
+      if (useAnimatedSearchResultHeader) {
+        if (nextY <= 0) {
+          if (!isHeaderVisible.value) {
+            isHeaderVisible.value = true;
+            headerTranslateY.value = withTiming(0, HEADER_ANIMATION_CONFIG);
+          }
+        } else if (deltaY > HEADER_SCROLL_DELTA_THRESHOLD && isHeaderVisible.value) {
+          isHeaderVisible.value = false;
+          headerTranslateY.value = withTiming(-HEADER_HEIGHT, HEADER_ANIMATION_CONFIG);
+        } else if (deltaY < -HEADER_SCROLL_DELTA_THRESHOLD && !isHeaderVisible.value) {
+          isHeaderVisible.value = true;
+          headerTranslateY.value = withTiming(0, HEADER_ANIMATION_CONFIG);
+        }
+      }
+
+      lastScrollY.value = nextY;
+    },
+    onEndDrag: event => {
+      if (!useAnimatedSearchResultHeader) {
+        return;
+      }
+
+      const velocityY = Math.abs(event.velocity?.y ?? 0);
+
+      if (velocityY < 0.15 && !isHeaderVisible.value) {
+        isHeaderVisible.value = true;
+        headerTranslateY.value = withTiming(0, HEADER_ANIMATION_CONFIG);
+      }
+    },
+    onMomentumEnd: () => {
+      if (!useAnimatedSearchResultHeader || isHeaderVisible.value) {
+        return;
+      }
+
+      isHeaderVisible.value = true;
+      headerTranslateY.value = withTiming(0, HEADER_ANIMATION_CONFIG);
     },
   });
+
+  const headerAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{translateY: headerTranslateY.value}],
+  }));
 
   const onViewableItemsChanged = useCallback(
     ({viewableItems}: {viewableItems: ViewToken[]}) => {
@@ -150,10 +222,10 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
 
   const contentContainerStyle = useMemo(
     () => ({
-      paddingTop: insets.top + 76,
+      paddingTop: headerContentInset,
       paddingBottom: insets.bottom + spacing.xl,
     }),
-    [insets.bottom, insets.top],
+    [headerContentInset, insets.bottom],
   );
 
   const listEmptyComponent = useMemo(
@@ -199,21 +271,31 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
         index,
         animated: false,
         viewPosition: 0,
+        viewOffset: useAnimatedSearchResultHeader ? headerContentInset : 0,
       });
     });
-  }, [initialPostId, posts]);
+  }, [headerContentInset, initialPostId, posts, useAnimatedSearchResultHeader]);
+
+  const header = (
+    <Animated.View
+      style={[
+        styles.header,
+        {paddingTop: insets.top, backgroundColor: screenBackgroundColor},
+        useAnimatedSearchResultHeader ? headerAnimatedStyle : null,
+      ]}>
+      <Pressable style={styles.backButton} onPress={handleGoBack}>
+        <BackIcon />
+      </Pressable>
+      <Text style={styles.title}>{title}</Text>
+      <View style={styles.headerSpacer} />
+    </Animated.View>
+  );
 
   if (loading && posts.length === 0) {
     return (
       <View style={styles.root}>
         <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        <View style={[styles.header, {paddingTop: insets.top}]}>
-          <Pressable style={styles.backButton} onPress={handleGoBack}>
-            <BackIcon />
-          </Pressable>
-          <Text style={styles.title}>{title}</Text>
-          <View style={styles.headerSpacer} />
-        </View>
+        {header}
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={Colors.accent.purple} size="large" />
           <Text style={styles.loadingText}>{loadingText}</Text>
@@ -226,13 +308,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
     <View style={styles.root}>
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
-      <View style={[styles.header, {paddingTop: insets.top}]}>
-        <Pressable style={styles.backButton} onPress={handleGoBack}>
-          <BackIcon />
-        </Pressable>
-        <Text style={styles.title}>{title}</Text>
-        <View style={styles.headerSpacer} />
-      </View>
+      {header}
 
       {message && posts.length === 0 ? (
         <View style={styles.emptyWrap}>
@@ -277,6 +353,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
                 index: info.index,
                 animated: false,
                 viewPosition: 0,
+                viewOffset: useAnimatedSearchResultHeader ? headerContentInset : 0,
               });
             });
           }}
@@ -301,7 +378,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 10,
-    height: 76,
+    height: HEADER_HEIGHT,
     paddingHorizontal: spacing.base,
     flexDirection: 'row',
     alignItems: 'center',
