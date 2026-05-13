@@ -33,7 +33,6 @@ const requestProfile = async (
     displayName?: string;
     bio?: string;
     photoURL?: string;
-    profileImage?: string;
     coverImg?: string;
   },
   path: string = '/profile/me',
@@ -69,7 +68,6 @@ export const profileApi = {
       displayName?: string;
       bio?: string;
       photoURL?: string;
-      profileImage?: string;
       coverImg?: string;
     },
   ) => requestProfile(token, 'PUT', body),

@@ -25,6 +25,20 @@ export type PostFeedQueryParams = {
   tag?: string;
 };
 
+const buildPostsCollectionEndpoint = (params: PostFeedQueryParams = {}) => {
+  const searchParams = new URLSearchParams();
+
+  if (params.authorId) searchParams.set('authorId', params.authorId);
+  if (params.cursor) searchParams.set('cursor', params.cursor);
+  if (typeof params.limit === 'number') searchParams.set('limit', String(params.limit));
+  if (params.location) searchParams.set('location', params.location);
+  if (params.postId) searchParams.set('postId', params.postId);
+  if (params.tag) searchParams.set('tag', params.tag);
+
+  const query = searchParams.toString();
+  return `${API_BASE_URL}/posts${query ? `?${query}` : ''}`;
+};
+
 const readJsonResponse = async <T>(
   response: Response,
   fallbackMessage: string,
@@ -91,6 +105,35 @@ export const postsApi = {
     token: string,
     params: PostFeedQueryParams = {},
   ): Promise<{posts: Post[]; nextCursor: string | null}> => {
+    const response = await fetch(buildPostsCollectionEndpoint(params), {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const payload = await readJsonResponse<PostFeedResponse>(
+      response,
+      'The posts listing endpoint returned an unexpected response. Check backend availability.',
+    );
+
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(payload.message || 'Unable to load posts.');
+    }
+
+    return {
+      posts: Array.isArray(payload.data.posts) ? payload.data.posts : [],
+      nextCursor:
+        typeof payload.data.nextCursor === 'string' || payload.data.nextCursor === null
+          ? payload.data.nextCursor
+          : null,
+    };
+  },
+  getPostsCollection: async (
+    token: string,
+    params: PostFeedQueryParams = {},
+  ): Promise<{posts: Post[]; nextCursor: string | null}> => {
     const searchParams = new URLSearchParams();
 
     if (params.authorId) searchParams.set('authorId', params.authorId);
@@ -104,20 +147,17 @@ export const postsApi = {
     const hasListingFilters = Boolean(
       params.authorId || params.location || params.postId || params.tag,
     );
-    const response = await fetchApiWithFallback(
-      `${hasListingFilters ? '/posts' : '/posts/feed'}${query ? `?${query}` : ''}`,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
+    const response = await fetchApiWithFallback(`${hasListingFilters ? '/posts' : '/posts'}${query ? `?${query}` : ''}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
       },
-    );
+    });
 
     const payload = await readJsonResponse<PostFeedResponse>(
       response,
-      'The posts feed endpoint returned an unexpected response. Check backend availability.',
+      'The posts endpoint returned an unexpected response. Check backend availability.',
     );
 
     if (!response.ok || !payload.success || !payload.data) {

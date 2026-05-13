@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Image } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Path, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { styles } from './ReelActions.styles';
 
 interface ReelActionsProps {
@@ -77,7 +77,13 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
 
       <View style={styles.rightContainer}>
         <TouchableOpacity onPress={onLike} style={styles.actionButton}>
-          <Svg width="32" height="32" viewBox="0 0 24 24" fill={isLiked ? "#ff4444" : "none"} stroke="#ffffff" strokeWidth="2">
+          <Svg width="32" height="32" viewBox="0 0 24 24" fill={isLiked ? "url(#likedGradient)" : "none"} stroke={isLiked ? "none" : "#ffffff"} strokeWidth={isLiked ? "0" : "2"}>
+            <Defs>
+              <LinearGradient id="likedGradient" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0%" stopColor="#ff2d55" />
+                <Stop offset="100%" stopColor="#ff6ec4" />
+              </LinearGradient>
+            </Defs>
             <Path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
           </Svg>
           <Text style={styles.actionText}>{likes}</Text>

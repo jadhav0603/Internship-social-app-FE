@@ -44,6 +44,18 @@ import {useNotificationStore} from '../../store/notificationStore';
 import {Colors} from '../../theme/colors';
 import {type Post} from '../../types';
 
+const getActiveMediaUrl = (post?: Post) => {
+  if (!post) {
+    return null;
+  }
+
+  if (post.media?.resourceType === 'video') {
+    return post.media.secureUrl || post.mediaUrl || post.imageUrl || null;
+  }
+
+  return post.imageUrl || post.media?.secureUrl || post.mediaUrl || null;
+};
+
 type ListHeaderComponentProps = {
   topInset: number;
   headerHeight: number;
@@ -258,8 +270,10 @@ export const HomeScreen: React.FC = () => {
   const onViewableItemsChanged = useRef(
     ({viewableItems}: {viewableItems: ViewToken[]}) => {
       const focusedItem = viewableItems.find(item => item.isViewable);
-      const nextVisible = (focusedItem || viewableItems[0])?.item as Post | undefined;
-      setActivePostUrl(nextVisible?.imageUrl || nextVisible?.mediaUrl || null);
+      const nextVisible = (focusedItem || viewableItems[0])?.item as
+        | Post
+        | undefined;
+      setActivePostUrl(getActiveMediaUrl(nextVisible));
     },
   ).current;
 

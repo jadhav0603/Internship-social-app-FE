@@ -7,7 +7,6 @@ export type BackendUser = {
   username?: string;
   displayName: string;
   photoURL: string;
-  profileImage?: string;
   coverImg?: string;
   googlePhotoURL?: string;
   fcmToken: string;

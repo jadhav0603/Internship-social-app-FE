@@ -10,7 +10,9 @@ import {SearchScreen} from '../screens/search/SearchScreen';
 import {RecentSearchesScreen} from '../screens/search/RecentSearchesScreen';
 import {ProfileScreen} from '../screens/profile/ProfileScreen';
 import {EditProfileScreen} from '../screens/profile/EditProfileScreen';
+import {FriendsListScreen} from '../screens/profile/FriendsListScreen';
 import {PostsScreen} from '../screens/profile/PostsScreen';
+import {CropImageScreen} from '../screens/profile/CropImageScreen';
 import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
@@ -20,27 +22,32 @@ import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
 import {SettingsNavigator} from './SettingsNavigator';
 import {NotificationScreen} from '../screens/notifications/NotificationScreen';
+import {ChatMessageToast} from '../components/chat/ChatMessageToast';
 import {
   type PostsRouteParams,
   type ProfileRouteParams,
   type SearchResultsRouteParams,
+  type FriendsListRouteParams,
 } from './routeParams';
 
 export type RootStackParamList = {
   MainTabs: undefined;
   Profile: undefined;
   UserProfile: ProfileRouteParams;
+  FriendsList: FriendsListRouteParams;
   Posts: PostsRouteParams;
   SearchResults: SearchResultsRouteParams;
   Settings: undefined;
   Messenger:
     | {
+        conversationId?: string;
         participantUserId?: string;
         participantDisplayName?: string;
       }
     | undefined;
   CreatePost: undefined;
   EditProfile: undefined;
+  CropImage: {requestId: string};
   Notifications: undefined;
   RecentSearches:
     | {recentSearches?: RecentSearchItem[]}
@@ -60,14 +67,24 @@ const Tab = createBottomTabNavigator<AppTabParamList>();
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 let pendingPostNavigation: PostsRouteParams | null = null;
+let pendingMessengerNavigation: RootStackParamList['Messenger'] | null = null;
 
-const flushPendingPostNavigation = () => {
+const flushPendingNavigation = () => {
   if (!pendingPostNavigation || !navigationRef.isReady()) {
+    if (pendingMessengerNavigation && navigationRef.isReady()) {
+      navigationRef.navigate('Messenger', pendingMessengerNavigation);
+      pendingMessengerNavigation = null;
+    }
     return;
   }
 
   navigationRef.navigate('Posts', pendingPostNavigation);
   pendingPostNavigation = null;
+
+  if (pendingMessengerNavigation && navigationRef.isReady()) {
+    navigationRef.navigate('Messenger', pendingMessengerNavigation);
+    pendingMessengerNavigation = null;
+  }
 };
 
 export const navigateToPostComment = ({
@@ -96,6 +113,17 @@ export const navigateToPostComment = ({
   }
 
   pendingPostNavigation = params;
+};
+
+export const navigateToMessenger = (
+  params: RootStackParamList['Messenger'],
+) => {
+  if (navigationRef.isReady()) {
+    navigationRef.navigate('Messenger', params);
+    return;
+  }
+
+  pendingMessengerNavigation = params;
 };
 
 export const navigateFromNotificationPayload = (
@@ -127,6 +155,22 @@ export const navigateFromNotificationPayload = (
   if (type === 'post_like') {
     navigateToPostComment({
       postId: typeof data.postId === 'string' ? data.postId : undefined,
+    });
+    return;
+  }
+
+  if (type === 'chat_message') {
+    navigateToMessenger({
+      conversationId:
+        typeof data.conversationId === 'string' ? data.conversationId : undefined,
+      participantUserId:
+        typeof data.senderId === 'string' ? data.senderId : undefined,
+      participantDisplayName:
+        typeof data.senderDisplayName === 'string'
+          ? data.senderDisplayName
+          : typeof data.senderEmail === 'string'
+            ? data.senderEmail
+            : undefined,
     });
   }
 };
@@ -180,61 +224,76 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
   onSignOut,
 }) => (
   <SignOutContext.Provider value={onSignOut}>
-    <NavigationContainer
-      ref={navigationRef}
-      onReady={flushPendingPostNavigation}>
-      <Stack.Navigator
-        initialRouteName="MainTabs"
-        screenOptions={{
-          headerShown: false,
-          animation: 'default',
-          contentStyle: {backgroundColor: Colors.bg.primary},
-        }}>
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen name="Profile" component={ProfileRouteScreen} />
-        <Stack.Screen name="UserProfile" component={ProfileRouteScreen} />
-        <Stack.Screen
-          name="EditProfile"
-          component={EditProfileScreen}
-        />
-        <Stack.Screen
-          name="Posts"
-          component={PostsScreen}
-        />
-        <Stack.Screen
-          name="SearchResults"
-          component={SearchResultsListingScreen}
-        />
-        <Stack.Screen
-          name="Settings"
-          options={{animation: 'slide_from_right'}}>
-          {() => <SettingsNavigator onSignOut={onSignOut} />}
-        </Stack.Screen>
-        <Stack.Screen
-          name="RecentSearches"
-          component={RecentSearchesScreen}
-          options={{animation: 'slide_from_right'}}
-        />
-        <Stack.Screen
-          name="Messenger"
-          component={ChatMessagingScreen}
-          options={{animation: 'slide_from_right'}}
-        />
-        <Stack.Screen
-          name="Notifications"
-          component={NotificationScreen}
-          options={{animation: 'slide_from_right'}}
-        />
-        <Stack.Screen
-          name="CreatePost"
-          component={CreatePostScreen}
-          options={{
-            presentation: 'transparentModal',
-            animation: 'fade_from_bottom',
-            contentStyle: {backgroundColor: 'transparent'},
-          }}
-        />
-      </Stack.Navigator>
-    </NavigationContainer>
+    <>
+      <NavigationContainer
+        ref={navigationRef}
+        onReady={flushPendingNavigation}>
+        <Stack.Navigator
+          initialRouteName="MainTabs"
+          screenOptions={{
+            headerShown: false,
+            animation: 'default',
+            contentStyle: {backgroundColor: Colors.bg.primary},
+          }}>
+          <Stack.Screen name="MainTabs" component={MainTabs} />
+          <Stack.Screen name="Profile" component={ProfileRouteScreen} />
+          <Stack.Screen name="UserProfile" component={ProfileRouteScreen} />
+          <Stack.Screen
+            name="EditProfile"
+            component={EditProfileScreen}
+          />
+          <Stack.Screen
+            name="CropImage"
+            component={CropImageScreen}
+            options={{animation: 'slide_from_right'}}
+          />
+          <Stack.Screen
+            name="FriendsList"
+            component={FriendsListScreen}
+            options={{
+              animation: 'slide_from_right',
+            }}
+          />
+          <Stack.Screen
+            name="Posts"
+            component={PostsScreen}
+          />
+          <Stack.Screen
+            name="SearchResults"
+            component={SearchResultsListingScreen}
+          />
+          <Stack.Screen
+            name="Settings"
+            options={{animation: 'slide_from_right'}}>
+            {() => <SettingsNavigator onSignOut={onSignOut} />}
+          </Stack.Screen>
+          <Stack.Screen
+            name="RecentSearches"
+            component={RecentSearchesScreen}
+            options={{animation: 'slide_from_right'}}
+          />
+          <Stack.Screen
+            name="Messenger"
+            component={ChatMessagingScreen}
+            options={{animation: 'slide_from_right'}}
+          />
+          <Stack.Screen
+            name="Notifications"
+            component={NotificationScreen}
+            options={{animation: 'slide_from_right'}}
+          />
+          <Stack.Screen
+            name="CreatePost"
+            component={CreatePostScreen}
+            options={{
+              presentation: 'transparentModal',
+              animation: 'fade_from_bottom',
+              contentStyle: {backgroundColor: 'transparent'},
+            }}
+          />
+        </Stack.Navigator>
+      </NavigationContainer>
+      <ChatMessageToast />
+    </>
   </SignOutContext.Provider>
 );

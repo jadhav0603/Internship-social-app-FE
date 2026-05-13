@@ -1,11 +1,12 @@
 import {useRoute, type RouteProp} from '@react-navigation/native';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {usePostResultsFeed} from '../../hooks/usePostResultsFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type PostFeedSourceConfig} from '../../navigation/routeParams';
+import {getCachedProfile} from '../../services/profile';
 import {type Post} from '../../types';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
@@ -13,9 +14,32 @@ type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
 export const PostsScreen: React.FC = () => {
   const route = useRoute<PostsRouteProp>();
   const params = route.params;
+  const cachedProfile = getCachedProfile();
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
+  const routeProfileIdentifiers = useMemo(
+    () =>
+      [params?.userId, params?.firebaseUid]
+        .map(value => value?.trim())
+        .filter((value): value is string => Boolean(value)),
+    [params?.firebaseUid, params?.userId],
+  );
+  const ownProfileIdentifiers = useMemo(
+    () =>
+      [cachedProfile?.id, cachedProfile?.firebaseUid]
+        .map(value => value?.trim())
+        .filter((value): value is string => Boolean(value)),
+    [cachedProfile?.firebaseUid, cachedProfile?.id],
+  );
+  const scopedProfileIdentifiers = useMemo(
+    () => (routeProfileIdentifiers.length > 0 ? routeProfileIdentifiers : ownProfileIdentifiers),
+    [ownProfileIdentifiers, routeProfileIdentifiers],
+  );
+  const profileOwnerId = scopedProfileIdentifiers[0];
+  const profileIdentifiers = useMemo(() => {
+    return new Set(scopedProfileIdentifiers);
+  }, [scopedProfileIdentifiers]);
 
   const source = useMemo<PostFeedSourceConfig>(() => {
     if (params?.source === 'post' && params.initialPostId) {
@@ -30,7 +54,7 @@ export const PostsScreen: React.FC = () => {
       userId: params?.userId || params?.firebaseUid,
       postId: params?.initialPostId,
     };
-  }, [params?.firebaseUid, params?.initialPostId, params?.source, params?.userId]);
+  }, [params?.firebaseUid, params?.source, profileOwnerId]);
 
   const {
     handleBookmark,
@@ -46,16 +70,32 @@ export const PostsScreen: React.FC = () => {
   } = usePostResultsFeed(source);
 
   const filteredPosts = useMemo(() => {
+    const resolvePostType = (post: Post) =>
+      post.postType || (post.mediaType === 'video' ? 'video' : post.mediaType === 'image' ? 'image' : 'text');
+
+    const profileScopedPosts =
+      source.type === 'profile'
+        ? profileIdentifiers.size === 0
+          ? []
+          : posts.filter(post => {
+              const postIdentifiers = [post.user?.id]
+                .map(value => value?.trim())
+                .filter((value): value is string => Boolean(value));
+
+              return postIdentifiers.some(identifier => profileIdentifiers.has(identifier));
+            })
+        : posts;
+
     if (params?.filter === 'images') {
-      return posts.filter(post => post.postType === 'image' || post.mediaType === 'image');
+      return profileScopedPosts.filter(post => resolvePostType(post) === 'image');
     }
 
     if (params?.filter === 'videos') {
-      return posts.filter(post => post.mediaType === 'video');
+      return profileScopedPosts.filter(post => resolvePostType(post) === 'video');
     }
 
-    return posts;
-  }, [params?.filter, posts]);
+    return profileScopedPosts;
+  }, [params?.filter, posts, profileIdentifiers, source]);
 
   useEffect(() => {
     setPendingFocusCommentId(params?.initialCommentId || null);
@@ -73,58 +113,97 @@ export const PostsScreen: React.FC = () => {
     }
   }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
 
+  const emptyText = useMemo(
+    () =>
+      params?.filter === 'videos'
+        ? 'Video posts will appear here in the same feed layout.'
+        : params?.filter === 'images'
+          ? 'Image posts will appear here in the same feed layout.'
+          : 'Posts will appear here when they are available.',
+    [params?.filter],
+  );
+
+  const emptyTitle = useMemo(
+    () =>
+      params?.filter === 'videos'
+        ? 'No videos yet'
+        : params?.filter === 'images'
+          ? 'No images yet'
+          : 'No posts yet',
+    [params?.filter],
+  );
+
+  const loadingText = useMemo(
+    () => (params?.source === 'post' ? 'Loading post' : 'Loading posts'),
+    [params?.source],
+  );
+
+  const title = useMemo(() => params?.title || 'Posts', [params?.title]);
+
+  const handleCommentPress = useCallback((post: Post) => {
+    setCommentsPost(post);
+  }, []);
+
+  const handleLikesPress = useCallback((post: Post) => {
+    setLikesPost(post);
+  }, []);
+
+  const handleCloseComments = useCallback(() => {
+    setCommentsPost(null);
+    setPendingFocusCommentId(null);
+  }, []);
+
+  const handleFocusHandled = useCallback(() => {
+    setPendingFocusCommentId(null);
+  }, []);
+
+  const handleCommentsPostUpdate = useCallback(
+    (postId: string, updater: (post: Post) => Post) => {
+      updatePostById(postId, updater);
+      setCommentsPost(current => (current?.id === postId ? updater(current) : current));
+      setLikesPost(current => (current?.id === postId ? updater(current) : current));
+    },
+    [updatePostById],
+  );
+
+  const handleCloseLikes = useCallback(() => {
+    setLikesPost(null);
+  }, []);
+
   return (
     <>
       <PostFeedList
-        emptyText={
-          params?.filter === 'videos'
-            ? 'Video posts will appear here in the same feed layout.'
-            : params?.filter === 'images'
-              ? 'Image posts will appear here in the same feed layout.'
-            : 'Posts will appear here when they are available.'
-        }
-        emptyTitle={
-          params?.filter === 'videos'
-            ? 'No videos yet'
-            : params?.filter === 'images'
-              ? 'No images yet'
-              : 'No posts yet'
-        }
+        emptyText={emptyText}
+        emptyTitle={emptyTitle}
         loading={loading}
         loadingMore={loadingMore}
-        loadingText={params?.source === 'post' ? 'Loading post' : 'Loading posts'}
+        loadingText={loadingText}
         message={message}
         onBookmark={handleBookmark}
-        onCommentPress={post => setCommentsPost(post)}
+        onCommentPress={handleCommentPress}
         onLike={handleLike}
-        onLikesPress={post => setLikesPost(post)}
+        onLikesPress={handleLikesPress}
         onLoadMore={handleLoadMore}
         onRefresh={handleRefresh}
         posts={filteredPosts}
         refreshing={refreshing}
-        title={params?.title || 'Posts'}
+        title={title}
+        initialPostId={params?.initialPostId}
       />
 
       <PostCommentsModal
         visible={Boolean(commentsPost)}
         post={commentsPost}
         focusCommentId={pendingFocusCommentId}
-        onClose={() => {
-          setCommentsPost(null);
-          setPendingFocusCommentId(null);
-        }}
-        onFocusHandled={() => setPendingFocusCommentId(null)}
-        onPostUpdate={(postId, updater) => {
-          updatePostById(postId, updater);
-          setCommentsPost(current => (current?.id === postId ? updater(current) : current));
-          setLikesPost(current => (current?.id === postId ? updater(current) : current));
-        }}
+        onClose={handleCloseComments}
+        onFocusHandled={handleFocusHandled}
+        onPostUpdate={handleCommentsPostUpdate}
       />
 
       <PostLikesModal
         visible={Boolean(likesPost)}
         post={likesPost}
-        onClose={() => setLikesPost(null)}
+        onClose={handleCloseLikes}
       />
     </>
   );

@@ -16,6 +16,7 @@ import {
   formatCompactCount,
   formatRelativeTime,
 } from '../../utils/socialFormatters';
+import {DoubleTapToLike} from '../common/DoubleTapToLike';
 import {GlassCard} from '../common/GlassCard';
 import {PostActions} from './PostActions';
 import {PostHeader} from './PostHeader';
@@ -70,7 +71,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const handleLike = useCallback(() => {
-      void onLike(post.id);
+      onLike(post.id);
     }, [onLike, post.id]);
 
     const handleBookmark = useCallback(() => {
@@ -122,34 +123,43 @@ export const PostCard: React.FC<PostCardProps> = memo(
               mediaType={resolvedMediaType}
               posterUri={posterUri}
               shouldPlay={shouldPlayVideo}
+              isLiked={post.isLiked}
+              onLike={handleLike}
             />
           ) : null}
 
           {isTextOnlyPost ? (
-            <Pressable
-              onPress={() => setIsExpanded(!isExpanded)}
-              style={[
-                styles.textPostBody,
-                {backgroundColor: textPostBackgroundColor},
-              ]}>
-              <Text
-                numberOfLines={isExpanded ? undefined : 2}
+            <DoubleTapToLike
+              isLiked={post.isLiked}
+              onLike={handleLike}
+              onSingleTap={() => setIsExpanded(!isExpanded)}
+              fillContainer={false}
+            >
+              <View
                 style={[
-                  styles.textPostContent,
-                  {
-                    color: textPostColor,
-                    fontStyle: textPostFontStyle,
-                    fontWeight: textPostFontWeight,
-                  },
+                  styles.textPostBody,
+                  {backgroundColor: textPostBackgroundColor},
                 ]}>
-                {caption}
-              </Text>
-              {!isExpanded && caption.length > 40 ? (
-                <Text style={[styles.readMoreText, styles.textPostReadMore]}>
-                  Tap to read more
+                <Text
+                  numberOfLines={isExpanded ? undefined : 2}
+                  style={[
+                    styles.textPostContent,
+                    {
+                      color: textPostColor,
+                      fontStyle: textPostFontStyle,
+                      fontWeight: textPostFontWeight,
+                    ...(post.textStyle?.fontSize ? { fontSize: post.textStyle.fontSize, lineHeight: post.textStyle.fontSize * 1.5 } : {}),
+                    },
+                  ]}>
+                  {caption}
                 </Text>
-              ) : null}
-            </Pressable>
+                {!isExpanded && caption.length > 40 ? (
+                  <Text style={[styles.readMoreText, styles.textPostReadMore]}>
+                    Tap to read more
+                  </Text>
+                ) : null}
+              </View>
+            </DoubleTapToLike>
           ) : null}
 
           <PostActions

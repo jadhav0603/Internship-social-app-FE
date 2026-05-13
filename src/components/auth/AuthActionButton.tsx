@@ -1,9 +1,9 @@
-import React, {useEffect, useMemo} from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
-  Animated,
   Pressable,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -21,42 +21,7 @@ const AuthActionButton = ({
   label,
   loading = false,
   onPress,
-}: AuthActionButtonProps) => {
-  const letters = useMemo(() => label.split(''), [label]);
-  const glowValues = useMemo(
-    () => letters.map(() => new Animated.Value(0.38)),
-    [letters],
-  );
-
-  useEffect(() => {
-    const loops = glowValues.map((glowValue, index) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(index * 90),
-          Animated.timing(glowValue, {
-            toValue: 1,
-            duration: 620,
-            useNativeDriver: true,
-          }),
-          Animated.timing(glowValue, {
-            toValue: 0.38,
-            duration: 860,
-            useNativeDriver: true,
-          }),
-          Animated.delay(Math.max(letters.length - index - 1, 0) * 55),
-        ]),
-      ),
-    );
-
-    loops.forEach(loop => loop.start());
-
-    return () => {
-      loops.forEach(loop => loop.stop());
-      glowValues.forEach(glowValue => glowValue.setValue(0.38));
-    };
-  }, [glowValues, letters.length]);
-
-  return (
+}: AuthActionButtonProps) => (
     <View style={[styles.wrapper, disabled ? styles.disabled : null]}>
       <View pointerEvents="none" style={styles.backPlate} />
       <Pressable onPress={onPress} disabled={disabled} style={({pressed}) => [styles.shell, pressed ? styles.shellPressed : null]}>
@@ -78,58 +43,37 @@ const AuthActionButton = ({
         {loading ? (
           <ActivityIndicator color={colors.textPrimary} />
         ) : (
-          <View style={styles.labelRow}>
-            {letters.map((letter, index) => (
-              <Animated.Text
-                key={`${letter}-${index}`}
-                style={[
-                  styles.letter,
-                  {
-                    opacity: glowValues[index],
-                    transform: [
-                      {
-                        scale: glowValues[index].interpolate({
-                          inputRange: [0.38, 1],
-                          outputRange: [1, 1.06],
-                        }),
-                      },
-                    ],
-                  },
-                ]}>
-                {letter === ' ' ? '\u00A0' : letter}
-              </Animated.Text>
-            ))}
-          </View>
+          <Text style={styles.label}>{label}</Text>
         )}
       </Pressable>
     </View>
   );
-};
 
 const styles = StyleSheet.create({
   wrapper: {
     position: 'relative',
-    width: '100%',
-    height: 52,
-    marginTop: 14,
-    marginBottom: 16,
+    width: '88%',
+    alignSelf: 'center',
+    height: 42,
+    marginTop: 8,
+    marginBottom: 10,
   },
   disabled: {
     opacity: 0.7,
   },
   backPlate: {
     position: 'absolute',
-    top: -3,
-    right: -3,
-    bottom: -3,
-    left: -3,
-    borderRadius: 30,
+    top: -2,
+    right: -2,
+    bottom: -2,
+    left: -2,
+    borderRadius: 22,
     backgroundColor: 'rgba(58, 24, 96, 0.7)',
     borderWidth: 1,
-    borderColor: 'rgba(195, 151, 255, 0.28)',
+    borderColor: 'rgba(195, 151, 255, 0.2)',
     shadowColor: '#12051f',
-    shadowOpacity: 0.42,
-    shadowRadius: 14,
+    shadowOpacity: 0.28,
+    shadowRadius: 8,
     shadowOffset: {
       width: 0,
       height: 8,
@@ -138,15 +82,15 @@ const styles = StyleSheet.create({
   },
   shell: {
     flex: 1,
-    borderRadius: 26,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(217, 185, 255, 0.34)',
+    borderColor: 'rgba(217, 185, 255, 0.28)',
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
     shadowColor: '#220733',
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
+    shadowOpacity: 0.22,
+    shadowRadius: 6,
     shadowOffset: {
       width: 0,
       height: 3,
@@ -158,7 +102,7 @@ const styles = StyleSheet.create({
   },
   innerShadow: {
     ...StyleSheet.absoluteFill,
-    borderRadius: 26,
+    borderRadius: 20,
     backgroundColor: 'rgba(72, 32, 118, 0.96)',
     shadowColor: '#f1dcff',
     shadowOpacity: 0.06,
@@ -173,9 +117,9 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: '72%',
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    height: '68%',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
   },
   edgeGlow: {
     position: 'absolute',
@@ -185,22 +129,12 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: 'rgba(232,219,255,0.28)',
   },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  letter: {
+  label: {
     color: '#fffaff',
-    fontSize: 16,
+    fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 2.1,
-    textShadowColor: 'rgba(255,243,255,0.95)',
-    textShadowOffset: {
-      width: 0,
-      height: 0,
-    },
-    textShadowRadius: 4,
+    letterSpacing: 1.25,
+    textTransform: 'uppercase',
   },
 });
 

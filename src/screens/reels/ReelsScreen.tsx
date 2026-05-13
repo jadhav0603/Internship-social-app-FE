@@ -7,9 +7,6 @@ import {
   Text,
   TouchableOpacity,
   Modal,
-  KeyboardAvoidingView,
-  Platform,
-  TextInput,
   Image,
   Animated,
   PanResponder,
@@ -19,11 +16,13 @@ import { useIsFocused, useNavigation } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
 import { reelsApi } from '../../api/reelsApi';
+import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
 import { ReelPlayer } from '../../components/reels/ReelPlayer';
 import { ReelActions } from '../../components/reels/ReelActions';
 import { REEL_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.styles';
 import { type RootStackParamList } from '../../navigation/RootNavigator';
 import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { type Post } from '../../types';
 
 interface ShareUser {
   id: string;
@@ -79,16 +78,8 @@ const getCommentsPayload = (response: any) => {
   };
 };
 
-const getCommentPayload = (response: any) => {
-  const data = getResponseData(response);
-  return data?.comment ?? data;
-};
-
 const getAuthorName = (comment: ReelComment) =>
   comment.author?.displayName || comment.author?.email || 'User';
-
-const getAuthorAvatar = (comment: ReelComment) =>
-  comment.author?.photoURL || `https://i.pravatar.cc/100?u=${comment.author?.id || comment.id}`;
 
 const flattenComments = (comments: ReelComment[]) =>
   comments.flatMap((comment) => [
@@ -113,6 +104,41 @@ const getLikedByText = (reel: Reel) => {
   return `${total} ${total === 1 ? 'like' : 'likes'}`;
 };
 
+const reelToPost = (reel: Reel): Post => ({
+  id: reel.id,
+  user: {
+    id: reel.author?.id || '',
+    firebaseUid: reel.author?.firebaseUid,
+    username: reel.author?.displayName || 'User',
+    displayName: reel.author?.displayName || 'User',
+    avatarUrl: reel.author?.photoURL || '',
+  },
+  postType: 'video',
+  mediaUrl: reel.mediaUrl,
+  mediaType: 'video',
+  thumbnailUrl: reel.thumbnailUrl,
+  imageUrl: reel.thumbnailUrl,
+  caption: reel.caption || '',
+  likesCount: reel.likesCount ?? 0,
+  commentsCount: reel.commentsCount ?? 0,
+  savesCount: 0,
+  sharesCount: reel.sharesCount ?? 0,
+  isLiked: reel.isLiked ?? false,
+  isBookmarked: false,
+  createdAt: '',
+  privacy: 'public',
+});
+
+const getReelUpdatesFromPost = (post: Post): Partial<Reel> => ({
+  caption: post.caption,
+  likesCount: post.likesCount,
+  commentsCount: post.commentsCount,
+  sharesCount: post.sharesCount,
+  isLiked: post.isLiked,
+  mediaUrl: post.mediaUrl || post.imageUrl || '',
+  thumbnailUrl: post.thumbnailUrl,
+});
+
 export const ReelsScreen = () => {
   const isFocused = useIsFocused();
   const navigation = useNavigation<NavigationProp>();
@@ -132,19 +158,15 @@ export const ReelsScreen = () => {
 
   const [viewableIndex, setViewableIndex] = useState(0);
   const [activeCommentReelId, setActiveCommentReelId] = useState<string | null>(null);
-  const [commentDraft, setCommentDraft] = useState('');
   const [commentsByReel, setCommentsByReel] = useState<Record<string, ReelComment[]>>({});
   const [commentsLoading, setCommentsLoading] = useState(false);
-  const [replyingToComment, setReplyingToComment] = useState<ReelComment | null>(null);
   const [activeShareReelId, setActiveShareReelId] = useState<string | null>(null);
   const [shareUsers, setShareUsers] = useState<ShareUser[]>([]);
   const [shareLoading, setShareLoading] = useState(false);
   const [sentUserIds, setSentUserIds] = useState<Record<string, boolean>>({});
   const [selectedShareUserIds, setSelectedShareUserIds] = useState<Record<string, boolean>>({});
   const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
-  const commentSheetY = useRef(new Animated.Value(0)).current;
   const shareSheetY = useRef(new Animated.Value(0)).current;
-  const isClosingCommentsRef = useRef(false);
   const isClosingShareRef = useRef(false);
   const isFetchingRef = useRef(false);
 
@@ -293,13 +315,8 @@ export const ReelsScreen = () => {
   }, [updateReel]);
 
   const closeComments = useCallback(() => {
-    if (isClosingCommentsRef.current || !activeCommentReelId) return;
-
-    isClosingCommentsRef.current = true;
-    commentSheetY.stopAnimation();
     setActiveCommentReelId(null);
-    commentSheetY.setValue(0);
-  }, [activeCommentReelId, commentSheetY]);
+  }, []);
 
   const closeShareSheet = useCallback(() => {
     if (isClosingShareRef.current || !activeShareReelId) return;
@@ -309,28 +326,6 @@ export const ReelsScreen = () => {
     setActiveShareReelId(null);
     shareSheetY.setValue(0);
   }, [activeShareReelId, shareSheetY]);
-
-  const commentSheetPanResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_, gestureState) =>
-      gestureState.dy > 8 && Math.abs(gestureState.dy) > Math.abs(gestureState.dx),
-    onPanResponderMove: (_, gestureState) => {
-      if (gestureState.dy > 0) {
-        commentSheetY.setValue(gestureState.dy);
-      }
-    },
-    onPanResponderRelease: (_, gestureState) => {
-      if (gestureState.dy > SHEET_DISMISS_DISTANCE || gestureState.vy > 0.8) {
-        closeComments();
-        return;
-      }
-
-      Animated.spring(commentSheetY, {
-        toValue: 0,
-        useNativeDriver: true,
-      }).start();
-    },
-  }), [closeComments, commentSheetY]);
 
   const shareSheetPanResponder = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gestureState) =>
@@ -445,115 +440,8 @@ export const ReelsScreen = () => {
   }, [currentFirebaseUid, navigation]);
 
   const openComments = useCallback((reelId: string) => {
-    isClosingCommentsRef.current = false;
-    commentSheetY.setValue(0);
     setActiveCommentReelId(reelId);
-    setCommentDraft('');
-    setReplyingToComment(null);
-    fetchComments(reelId);
-  }, [commentSheetY, fetchComments]);
-
-  const submitComment = useCallback(async () => {
-    const text = commentDraft.trim();
-    if (!activeCommentReelId || !text) return;
-
-    const previousComments = commentsByReel[activeCommentReelId] || [];
-    const previousCount = reels.find((reel) => reel.id === activeCommentReelId)?.commentsCount ?? 0;
-    const activeReplyTarget = replyingToComment;
-
-    if (activeReplyTarget?.id) {
-      const optimisticReply: ReelComment = {
-        id: `local-reply-${Date.now()}`,
-        text,
-        parentId: activeReplyTarget.id,
-        author: { displayName: 'You' },
-      };
-
-      setCommentsByReel((prev) => ({
-        ...prev,
-        [activeCommentReelId]: (prev[activeCommentReelId] || []).map((comment) =>
-          comment.id === activeReplyTarget.id
-            ? {
-                ...comment,
-                repliesCount: (comment.repliesCount || 0) + 1,
-                replies: [...(comment.replies || []), optimisticReply],
-              }
-            : comment,
-        ),
-      }));
-      setCommentDraft('');
-      setReplyingToComment(null);
-      updateReel(activeCommentReelId, { commentsCount: previousCount + 1 });
-
-      try {
-        const response = await reelsApi.replyToComment(activeReplyTarget.id, text);
-        const savedReply = getCommentPayload(response);
-        setCommentsByReel((prev) => ({
-          ...prev,
-          [activeCommentReelId]: (prev[activeCommentReelId] || []).map((comment) =>
-            comment.id === activeReplyTarget.id
-              ? {
-                  ...comment,
-                  replies: [
-                    ...(comment.replies || []).filter((reply) => reply.id !== optimisticReply.id),
-                    savedReply,
-                  ],
-                }
-              : comment,
-          ),
-        }));
-      } catch {
-        setCommentsByReel((prev) => ({
-          ...prev,
-          [activeCommentReelId]: previousComments,
-        }));
-        updateReel(activeCommentReelId, { commentsCount: previousCount });
-        setReplyingToComment(activeReplyTarget);
-        setCommentDraft(text);
-      }
-      return;
-    }
-
-    const optimisticComment: ReelComment = {
-      id: `local-${Date.now()}`,
-      text,
-      author: { displayName: 'You' },
-      replies: [],
-    };
-
-    setCommentsByReel((prev) => ({
-      ...prev,
-      [activeCommentReelId]: [optimisticComment, ...previousComments],
-    }));
-    setCommentDraft('');
-    updateReel(activeCommentReelId, {
-      commentsCount: previousCount + 1,
-    });
-
-    try {
-      const response = await reelsApi.commentOnReel(activeCommentReelId, text);
-      const savedComment = getCommentPayload(response);
-      setCommentsByReel((prev) => ({
-        ...prev,
-        [activeCommentReelId]: [
-          savedComment,
-          ...(prev[activeCommentReelId] || []).filter((comment) => comment.id !== optimisticComment.id),
-        ],
-      }));
-      updateReel(activeCommentReelId, {
-        commentsCount: previousCount + 1,
-      });
-    } catch {
-      setCommentsByReel((prev) => ({
-        ...prev,
-        [activeCommentReelId]: previousComments,
-      }));
-      updateReel(activeCommentReelId, {
-        commentsCount: previousCount,
-      });
-      setCommentDraft(text);
-    }
-  }, [activeCommentReelId, commentDraft, commentsByReel, reels, replyingToComment, updateReel]);
+  }, []);
 
   const openShareSheet = useCallback(async (reelId: string) => {
     isClosingShareRef.current = false;
@@ -652,8 +540,11 @@ export const ReelsScreen = () => {
     [],
   );
 
-  const activeComments = activeCommentReelId ? commentsByReel[activeCommentReelId] || [] : [];
   const selectedShareCount = Object.values(selectedShareUserIds).filter(Boolean).length;
+  const activeCommentReel = activeCommentReelId
+    ? reels.find((reel) => reel.id === activeCommentReelId)
+    : null;
+  const activeCommentPost = activeCommentReel ? reelToPost(activeCommentReel) : null;
   const activeDetailsReel = activeDetailsReelId
     ? reels.find((reel) => reel.id === activeDetailsReelId)
     : null;
@@ -665,42 +556,18 @@ export const ReelsScreen = () => {
       fetchComments(reelId);
     }
   }, [commentsByReel, fetchComments]);
+  const handleCommentPostUpdate = useCallback(
+    (postId: string, updater: (post: Post) => Post) => {
+      const sourceReel = reels.find((reel) => reel.id === postId);
 
-  const renderCommentThread = useCallback((comment: ReelComment, isReply = false) => (
-    <View style={[styles.commentThread, isReply && styles.replyThread]} key={comment.id}>
-      <View style={styles.commentRow}>
-        <Image
-          source={{ uri: getAuthorAvatar(comment) }}
-          style={isReply ? styles.replyAvatar : styles.commentAvatar}
-        />
-        <View style={styles.commentBody}>
-          <View style={styles.commentBubble}>
-            <Text style={styles.commentAuthor}>
-              {getAuthorName(comment)}
-            </Text>
-            <Text style={styles.commentText}>{comment.text}</Text>
-          </View>
-          {!isReply ? (
-            <TouchableOpacity
-              style={styles.replyButton}
-              activeOpacity={0.75}
-              onPress={() => {
-                setReplyingToComment(comment);
-                setCommentDraft('');
-              }}
-            >
-              <Text style={styles.replyButtonText}>Reply</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
-      {!isReply && comment.replies?.length ? (
-        <View style={styles.repliesList}>
-          {comment.replies.map((reply) => renderCommentThread(reply, true))}
-        </View>
-      ) : null}
-    </View>
-  ), []);
+      if (!sourceReel) {
+        return;
+      }
+
+      updateReel(postId, getReelUpdatesFromPost(updater(reelToPost(sourceReel))));
+    },
+    [reels, updateReel],
+  );
 
   const renderShareUser = useCallback(({ item }: { item: ShareUser }) => {
     const isSent = !!sentUserIds[item.id];
@@ -786,64 +653,12 @@ export const ReelsScreen = () => {
           </View>
         }
       />
-      <Modal
-        visible={!!activeCommentReelId}
-        transparent
-        animationType="slide"
-        onRequestClose={closeComments}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <TouchableOpacity
-            style={styles.backdropPressArea}
-            activeOpacity={1}
-            onPress={closeComments}
-          />
-          <Animated.View
-            style={[styles.sheet, { transform: [{ translateY: commentSheetY }] }]}
-          >
-            <View style={styles.sheetDragArea} {...commentSheetPanResponder.panHandlers}>
-              <View style={styles.sheetHandle} />
-              <Text style={styles.sheetTitle}>Comments</Text>
-            </View>
-            <FlatList
-              data={activeComments}
-              keyExtractor={(item, index) => item.id || `${item.text}-${index}`}
-              style={styles.commentsList}
-              renderItem={({ item }) => renderCommentThread(item)}
-              ListEmptyComponent={
-                <Text style={styles.sheetEmptyText}>
-                  {commentsLoading ? 'Loading comments...' : 'No comments yet.'}
-                </Text>
-              }
-            />
-            {replyingToComment ? (
-              <View style={styles.replyTargetRow}>
-                <Text style={styles.replyTargetText} numberOfLines={1}>
-                  Replying to {getAuthorName(replyingToComment)}
-                </Text>
-                <TouchableOpacity onPress={() => setReplyingToComment(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <Text style={styles.replyCancelText}>Cancel</Text>
-                </TouchableOpacity>
-              </View>
-            ) : null}
-            <View style={styles.commentInputRow}>
-              <TextInput
-                value={commentDraft}
-                onChangeText={setCommentDraft}
-                placeholder={replyingToComment ? 'Add a reply' : 'Add a comment'}
-                placeholderTextColor="rgba(255,255,255,0.45)"
-                style={styles.commentInput}
-              />
-              <TouchableOpacity style={styles.postButton} onPress={submitComment}>
-                <Text style={styles.postButtonText}>Post</Text>
-              </TouchableOpacity>
-            </View>
-          </Animated.View>
-        </KeyboardAvoidingView>
-      </Modal>
+      <PostCommentsModal
+        visible={Boolean(activeCommentPost)}
+        post={activeCommentPost}
+        onClose={closeComments}
+        onPostUpdate={handleCommentPostUpdate}
+      />
       <Modal
         visible={!!activeShareReelId}
         transparent

@@ -1,8 +1,9 @@
-import React, {useMemo, useRef, useState} from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   Image,
   KeyboardAvoidingView,
   Permission,
@@ -15,8 +16,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   Defs,
   FeColorMatrix,
@@ -36,47 +37,51 @@ import {
   launchCamera,
   launchImageLibrary,
 } from '../../services/mediaPicker';
-import {RootStackParamList} from '../../navigation/RootNavigator';
-import {Colors} from '../../theme/colors';
-import {Gradients} from '../../theme/gradients';
-import {useFeedStore} from '../../store/feedStore';
+import { RootStackParamList } from '../../navigation/RootNavigator';
+import { Colors } from '../../theme/colors';
+import { Gradients } from '../../theme/gradients';
+import { useFeedStore } from '../../store/feedStore';
 import {
   CreatePostMediaPayload,
   LocalMediaDraft,
   MediaResourceType,
   TextPostStyle,
 } from '../../types';
-import {createPost, uploadMedia} from '../../services/createPost';
+import { createPost, uploadMedia } from '../../services/createPost';
 
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
 type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
 
-const IMAGE_FILTER_OPTIONS: {key: ImageFilterKey; label: string}[] = [
-  {key: 'original', label: 'Original'},
-  {key: 'sepia', label: 'Sepia'},
-  {key: 'mono', label: 'Mono'},
-  {key: 'cool', label: 'Cool'},
-  {key: 'warm', label: 'Warm'},
+const IMAGE_FILTER_OPTIONS: { key: ImageFilterKey; label: string }[] = [
+  { key: 'original', label: 'Original' },
+  { key: 'sepia', label: 'Sepia' },
+  { key: 'mono', label: 'Mono' },
+  { key: 'cool', label: 'Cool' },
+  { key: 'warm', label: 'Warm' },
 ];
 const DEFAULT_TEXT_POST_STYLE: TextPostStyle = {
   backgroundColor: '#2F3642',
   textColor: '#F8FAFC',
   fontStyle: 'normal',
   fontWeight: '400',
+  fontSize: 22,
 };
+const TEXT_SIZE_MIN = 14;
+const TEXT_SIZE_MAX = 36;
+const TEXT_SIZE_STEP = 2;
 const TEXT_POST_FONT_STYLE_OPTIONS: Array<{
   key: string;
   label: string;
   fontStyle: NonNullable<TextPostStyle['fontStyle']>;
   fontWeight: NonNullable<TextPostStyle['fontWeight']>;
-}> = [  
-  {key: 'regular', label: 'Regular', fontStyle: 'normal', fontWeight: '400'},
-  {key: 'bold', label: 'Bold', fontStyle: 'normal', fontWeight: '700'},
-  {key: 'italic', label: 'Italic', fontStyle: 'italic', fontWeight: '400'},
-  {key: 'emphasis', label: 'Emphasis', fontStyle: 'italic', fontWeight: '700'},
-];
+}> = [
+    { key: 'regular', label: 'Regular', fontStyle: 'normal', fontWeight: '400' },
+    { key: 'bold', label: 'Bold', fontStyle: 'normal', fontWeight: '700' },
+    { key: 'italic', label: 'Italic', fontStyle: 'italic', fontWeight: '400' },
+    { key: 'emphasis', label: 'Emphasis', fontStyle: 'italic', fontWeight: '700' },
+  ];
 const TEXT_POST_BACKGROUND_OPTIONS = [
   '#2F3642',
   '#7C3AED',
@@ -98,6 +103,12 @@ const TEXT_POST_TEXT_COLOR_OPTIONS = [
   '#FDBA74',
 ];
 const PREVIEW_IMAGE_HEIGHT = 220;
+const COLOR_SWATCH_COUNT = 8;
+const COLOR_SWATCH_GAP = 10;
+const COLOR_ROW_WIDTH = Dimensions.get('window').width - 36; // sheet paddingHorizontal 18 * 2
+const COLOR_SWATCH_SIZE = Math.floor(
+  (COLOR_ROW_WIDTH - (COLOR_SWATCH_COUNT - 1) * COLOR_SWATCH_GAP) / COLOR_SWATCH_COUNT,
+);
 const FILTER_TRANSFORMATIONS: Record<Exclude<ImageFilterKey, 'original'>, string> = {
   sepia: 'e_sepia',
   mono: 'e_grayscale',
@@ -118,15 +129,15 @@ const FILTER_MATRICES: Record<Exclude<ImageFilterKey, 'original'>, number[]> = {
     0, 0, 0, 1, 0,
   ],
   cool: [
-    0.95, 0, 0, 0, 0,
-    0, 1, 0, 0, 6,
-    0, 0.08, 1.12, 0, 12,
+    0.7, 0, 0, 0, 0.093,
+    0, 0.7, 0, 0, 0.146,
+    0, 0, 0.7, 0, 0.3,
     0, 0, 0, 1, 0,
   ],
   warm: [
-    1.08, 0.05, 0, 0, 12,
-    0, 1, 0, 0, 6,
-    0, 0, 0.9, 0, 0,
+    0.78, 0, 0, 0, 0.213,
+    0, 0.78, 0, 0, 0.154,
+    0, 0, 0.78, 0, 0.089,
     0, 0, 0, 1, 0,
   ],
 };
@@ -210,7 +221,7 @@ const applySelectedFilterToUploadedMedia = (
 
 export const CreatePostScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const {prependPost} = useFeedStore();
+  const { prependPost } = useFeedStore();
   const currentUser = auth().currentUser;
   const fallbackName = currentUser?.displayName?.trim() || currentUser?.email?.split('@')[0] || 'Creator';
   const fallbackAvatar = currentUser?.photoURL || `https://i.pravatar.cc/150?u=${currentUser?.uid || 'creator'}`;
@@ -344,7 +355,7 @@ export const CreatePostScreen: React.FC = () => {
       setError(message);
 
       if (response.errorCode === 'permission') {
-        Alert.alert('Permission needed', message);
+        showAlert('Permission needed', message);
       }
       return;
     }
@@ -373,7 +384,7 @@ export const CreatePostScreen: React.FC = () => {
     if (selectedFilter === 'original') {
       return (
         <Image
-          source={{uri: media.uri.trim()}}
+          source={{ uri: media.uri.trim() }}
           style={styles.previewImage}
           resizeMode="cover"
           onLoad={() => setIsImageLoaded(true)}
@@ -385,16 +396,23 @@ export const CreatePostScreen: React.FC = () => {
       );
     }
 
+    const containerWidth = Dimensions.get('window').width - 36; // sheet paddingHorizontal 18 * 2
+
     return (
-      <Svg width="100%" height={PREVIEW_IMAGE_HEIGHT} viewBox={`0 0 100 ${PREVIEW_IMAGE_HEIGHT}`}>
+      <Svg
+        width={containerWidth}
+        height={PREVIEW_IMAGE_HEIGHT}
+        viewBox={`0 0 ${containerWidth} ${PREVIEW_IMAGE_HEIGHT}`}
+        style={styles.previewImage}
+      >
         <Defs>
           <Filter id="postPreviewFilter" x="0%" y="0%" width="100%" height="100%">
             <FeColorMatrix type="matrix" values={FILTER_MATRICES[selectedFilter]} />
           </Filter>
         </Defs>
         <SvgImage
-          href={{uri: media.uri.trim()}}
-          width="100%"
+          href={{ uri: media.uri.trim() }}
+          width={containerWidth}
           height={PREVIEW_IMAGE_HEIGHT}
           preserveAspectRatio="xMidYMid slice"
           filter="url(#postPreviewFilter)"
@@ -419,7 +437,7 @@ export const CreatePostScreen: React.FC = () => {
       const granted = await requestAndroidPermission(permission);
       if (!granted) {
         setError('Camera permission is required to capture media.');
-        Alert.alert('Permission needed', 'Allow camera access to capture media.');
+        showAlert('Permission needed', 'Allow camera access to capture media.');
         return false;
       }
     }
@@ -544,7 +562,7 @@ export const CreatePostScreen: React.FC = () => {
 
           <View style={styles.header}>
             <View style={styles.authorRow}>
-              <Image source={{uri: fallbackAvatar}} style={styles.avatar} />
+              <Image source={{ uri: fallbackAvatar }} style={styles.avatar} />
               <View>
                 <Text style={styles.eyebrow}>Create Post</Text>
                 <Text style={styles.authorName}>{fallbackName}</Text>
@@ -732,7 +750,7 @@ export const CreatePostScreen: React.FC = () => {
                     style={[
                       styles.previewPlaceholder,
                       styles.textPreviewPlaceholder,
-                      {backgroundColor: textPostStyle.backgroundColor},
+                      { backgroundColor: textPostStyle.backgroundColor },
                     ]}>
                     <Text
                       style={[
@@ -741,6 +759,8 @@ export const CreatePostScreen: React.FC = () => {
                           color: textPostStyle.textColor,
                           fontStyle: textPostStyle.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle,
                           fontWeight: textPostStyle.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight,
+                          fontSize: textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize,
+                          lineHeight: (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) * 1.5,
                         },
                         !caption.trim() && styles.textPostPreviewPlaceholderText,
                       ]}>
@@ -787,6 +807,43 @@ export const CreatePostScreen: React.FC = () => {
                 </View>
 
                 <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Text size</Text>
+                  <View style={styles.textSizeRow}>
+                    <Pressable
+                      onPress={() =>
+                        setTextPostStyle((current) => ({
+                          ...current,
+                          fontSize: Math.max(TEXT_SIZE_MIN, (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) - TEXT_SIZE_STEP),
+                        }))
+                      }
+                      disabled={(textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) <= TEXT_SIZE_MIN}
+                      style={[
+                        styles.textSizeButton,
+                        (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) <= TEXT_SIZE_MIN && styles.textSizeButtonDisabled,
+                      ]}>
+                      <Text style={styles.textSizeButtonLabel}>A−</Text>
+                    </Pressable>
+                    <Text style={styles.textSizeValue}>
+                      {textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize}
+                    </Text>
+                    <Pressable
+                      onPress={() =>
+                        setTextPostStyle((current) => ({
+                          ...current,
+                          fontSize: Math.min(TEXT_SIZE_MAX, (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) + TEXT_SIZE_STEP),
+                        }))
+                      }
+                      disabled={(textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) >= TEXT_SIZE_MAX}
+                      style={[
+                        styles.textSizeButton,
+                        (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) >= TEXT_SIZE_MAX && styles.textSizeButtonDisabled,
+                      ]}>
+                      <Text style={styles.textSizeButtonLabel}>A+</Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
                   <Text style={styles.label}>Background color</Text>
                   <View style={styles.colorOptionRow}>
                     {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
@@ -794,11 +851,11 @@ export const CreatePostScreen: React.FC = () => {
                       return (
                         <Pressable
                           key={color}
-                          onPress={() => setTextPostStyle((current) => ({...current, backgroundColor: color}))}
+                          onPress={() => setTextPostStyle((current) => ({ ...current, backgroundColor: color }))}
                           style={[
                             styles.colorSwatch,
                             styles.textPostColorSwatch,
-                            {backgroundColor: color},
+                            { backgroundColor: color },
                             active && styles.colorSwatchActive,
                           ]}>
                           {active ? <View style={styles.colorSwatchInner} /> : null}
@@ -816,12 +873,12 @@ export const CreatePostScreen: React.FC = () => {
                       return (
                         <Pressable
                           key={color}
-                          onPress={() => setTextPostStyle((current) => ({...current, textColor: color}))}
+                          onPress={() => setTextPostStyle((current) => ({ ...current, textColor: color }))}
                           style={[
                             styles.colorSwatch,
                             styles.textPostColorSwatch,
                             styles.textColorSwatch,
-                            {backgroundColor: color},
+                            { backgroundColor: color },
                             active && styles.colorSwatchActive,
                           ]}>
                           {active ? <View style={styles.textColorSwatchInner} /> : null}
@@ -838,25 +895,39 @@ export const CreatePostScreen: React.FC = () => {
                     <View style={styles.previewShot}>
                       {renderImagePreview()}
                     </View>
+                  ) : resourceType === 'video' && media.uri.trim() ? (
+                    <View style={styles.previewShot}>
+                      <Image
+                        source={{ uri: media.uri.trim() }}
+                        style={styles.previewImage}
+                        resizeMode="cover"
+                      />
+                      {isUploading && (
+                        <View style={styles.videoUploadOverlay}>
+                          <ActivityIndicator color={Colors.accent.purple} size="small" />
+                          <Text style={styles.videoUploadText}>Uploading video…</Text>
+                        </View>
+                      )}
+                    </View>
                   ) : (
                     <LinearGradient
                       colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
                       style={styles.previewPlaceholder}>
                       <Text style={styles.previewTitle}>
-                        {resourceType === 'video' ? 'Video ready for upload' : 'Image preview'}
+                        {resourceType === 'video' ? 'Select a video' : 'Select an image'}
                       </Text>
                       <Text style={styles.previewMeta}>
-                        {media.name.trim() || 'Add media details below to prepare the upload'}
+                        {media.name.trim() || 'Add media below to prepare the upload'}
                       </Text>
                     </LinearGradient>
                   )}
                 </View>
 
-                <Text style={styles.helperText}>
+                {/* <Text style={styles.helperText}>
                   {resourceType === 'image'
                     ? 'Pick one image, preview it with an Instagram-style filter, and the filtered result will be captured before upload when you tap Share.'
                     : 'Pick one video from the camera or gallery. It uploads through your backend right after selection, and the post record is created when you submit.'}
-                </Text>
+                </Text> */}
 
                 <View style={styles.pickerActions}>
                   <Pressable style={styles.pickerButton} onPress={handleOpenCamera}>
@@ -978,8 +1049,8 @@ export const CreatePostScreen: React.FC = () => {
               style={[styles.submitButton, !canSubmit && styles.submitButtonDisabled]}>
               <LinearGradient
                 colors={Gradients.addButton as unknown as string[]}
-                start={{x: 0, y: 0}}
-                end={{x: 1, y: 1}}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={styles.submitButtonGradient}>
                 {isSubmitting || isUploading ? (
                   <ActivityIndicator color={Colors.white} />
@@ -1111,6 +1182,18 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 220,
   },
+  videoUploadOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    gap: 8,
+  },
+  videoUploadText: {
+    color: Colors.text.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   previewPlaceholder: {
     minHeight: 180,
     alignItems: 'center',
@@ -1150,13 +1233,42 @@ const styles = StyleSheet.create({
   },
   colorOptionRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    gap: COLOR_SWATCH_GAP,
   },
   fontStyleOptionRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
+  },
+  textSizeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  textSizeButton: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textSizeButtonDisabled: {
+    opacity: 0.35,
+  },
+  textSizeButtonLabel: {
+    color: Colors.text.primary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  textSizeValue: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '600',
+    minWidth: 28,
+    textAlign: 'center',
   },
   fontStyleChip: {
     minHeight: 40,
@@ -1189,9 +1301,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textPostColorSwatch: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: COLOR_SWATCH_SIZE,
+    height: COLOR_SWATCH_SIZE,
+    borderRadius: COLOR_SWATCH_SIZE / 2,
   },
   colorSwatchActive: {
     borderColor: Colors.white,

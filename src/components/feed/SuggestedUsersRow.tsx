@@ -1,0 +1,357 @@
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  ListRenderItem,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import {useNavigation} from '@react-navigation/native';
+import {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import Svg, {Line, Path} from 'react-native-svg';
+import {RootStackParamList} from '../../navigation/RootNavigator';
+import {
+  type MutualFriendUser,
+  sendFriendRequest,
+} from '../../services/friends';
+import {useNotificationStore} from '../../store/notificationStore';
+import {Colors} from '../../theme/colors';
+
+type SuggestedUser = MutualFriendUser & {
+  sent?: boolean;
+};
+
+const CloseIcon = () => (
+  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+    <Line
+      x1="18"
+      y1="6"
+      x2="6"
+      y2="18"
+      stroke={Colors.text.secondary}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+    <Line
+      x1="6"
+      y1="6"
+      x2="18"
+      y2="18"
+      stroke={Colors.text.secondary}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+const UserPlusIcon = () => (
+  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
+      stroke={Colors.text.primary}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
+      stroke={Colors.text.primary}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M20 8v6M23 11h-6"
+      stroke={Colors.text.primary}
+      strokeWidth={2}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+const CheckIcon = () => (
+  <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M20 6L9 17l-5-5"
+      stroke={Colors.accent.purple}
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+const CARD_WIDTH = 120;
+
+type SuggestedCardProps = {
+  user: SuggestedUser;
+  onAddFriend: (userId: string) => void;
+  onPress: (user: SuggestedUser) => void;
+};
+
+const SuggestedCard: React.FC<SuggestedCardProps> = ({
+  user,
+  onAddFriend,
+  onPress,
+}) => (
+  <TouchableOpacity
+    style={styles.card}
+    activeOpacity={0.8}
+    onPress={() => onPress(user)}>
+    {user.photoURL ? (
+      <Image source={{uri: user.photoURL}} style={styles.cardAvatar} />
+    ) : (
+      <View style={[styles.cardAvatar, styles.cardAvatarFallback]}>
+        <Text style={styles.cardAvatarText}>
+          {(user.displayName || 'U').charAt(0).toUpperCase()}
+        </Text>
+      </View>
+    )}
+    <Text style={styles.cardName} numberOfLines={1}>
+      {user.displayName || 'User'}
+    </Text>
+    <TouchableOpacity
+      style={[styles.addBtn, user.sent && styles.addBtnSent]}
+      activeOpacity={0.8}
+      onPress={() => !user.sent && onAddFriend(user.id)}>
+      {user.sent ? <CheckIcon /> : <UserPlusIcon />}
+      <Text style={[styles.addBtnText, user.sent && styles.addBtnTextSent]}>
+        {user.sent ? 'Sent' : 'Add'}
+      </Text>
+    </TouchableOpacity>
+  </TouchableOpacity>
+);
+
+const ItemSeparator = () => <View style={styles.separator} />;
+
+export const SuggestedUsersRow: React.FC = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const setHasSentFriendRequest = useNotificationStore(
+    s => s.setHasSentFriendRequest,
+  );
+  const [users, setUsers] = useState<SuggestedUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+  const [sendingUserId, setSendingUserId] = useState<string | null>(null);
+  const sendingRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const auth = (await import('@react-native-firebase/auth')).default;
+        const token = await auth().currentUser?.getIdToken();
+        if (!token) return;
+
+        const {API_BASE_URL} = await import('../../config/api');
+        const res = await fetch(
+          `${API_BASE_URL}/friends/suggestions?page=1&limit=15`,
+          {
+            headers: {Authorization: `Bearer ${token}`},
+          },
+        );
+        const json = await res.json();
+
+        if (!cancelled && json.success && Array.isArray(json.data?.items)) {
+          setUsers(json.data.items);
+        }
+      } catch {
+        // silently fail — this row is supplemental
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleAddFriend = useCallback(
+    async (userId: string) => {
+      if (sendingRef.current.has(userId)) return;
+      sendingRef.current.add(userId);
+      setSendingUserId(userId);
+
+      // Optimistic UI
+      setUsers(prev =>
+        prev.map(u => (u.id === userId ? {...u, sent: true} : u)),
+      );
+
+      try {
+        await sendFriendRequest(userId);
+        setHasSentFriendRequest(true);
+        setUsers(prev => prev.filter(u => u.id !== userId));
+      } catch {
+        // Revert on failure
+        setUsers(prev =>
+          prev.map(u => (u.id === userId ? {...u, sent: false} : u)),
+        );
+      } finally {
+        setSendingUserId(current => (current === userId ? null : current));
+        sendingRef.current.delete(userId);
+      }
+    },
+    [setHasSentFriendRequest],
+  );
+
+  const handlePress = useCallback(
+    (user: SuggestedUser) => {
+      navigation.navigate('UserProfile', {
+        userId: user.id,
+        displayName: user.displayName,
+      });
+    },
+    [navigation],
+  );
+
+  const renderItem: ListRenderItem<SuggestedUser> = useCallback(
+    ({item}) => (
+      <SuggestedCard
+        user={item}
+        onAddFriend={handleAddFriend}
+        onPress={handlePress}
+      />
+    ),
+    [handleAddFriend, handlePress],
+  );
+
+  if (dismissed || (!loading && users.length === 0)) {
+    return null;
+  }
+
+  return (
+    <View style={styles.wrapper}>
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>People you may know</Text>
+        <TouchableOpacity
+          style={styles.dismissBtn}
+          onPress={() => setDismissed(true)}
+          hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+          <CloseIcon />
+        </TouchableOpacity>
+      </View>
+
+      {loading || Boolean(sendingUserId) ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={Colors.accent.purple} size="small" />
+        </View>
+      ) : (
+        <FlatList
+          data={users}
+          keyExtractor={item => item.id}
+          renderItem={renderItem}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.listContent}
+          ItemSeparatorComponent={ItemSeparator}
+          removeClippedSubviews
+          maxToRenderPerBatch={6}
+          windowSize={5}
+        />
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  wrapper: {
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 16,
+    marginHorizontal: 12,
+    marginVertical: 8,
+    paddingTop: 12,
+    paddingBottom: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    marginBottom: 10,
+  },
+  headerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    letterSpacing: 0.2,
+  },
+  dismissBtn: {
+    padding: 4,
+  },
+  loadingWrap: {
+    height: 140,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  listContent: {
+    paddingHorizontal: 14,
+    paddingBottom: 4,
+  },
+  separator: {
+    width: 10,
+  },
+  card: {
+    width: CARD_WIDTH,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  cardAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    marginBottom: 8,
+  },
+  cardAvatarFallback: {
+    backgroundColor: Colors.accent.purple + '44',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cardAvatarText: {
+    color: Colors.text.primary,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  cardName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.accent.purple,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  addBtnSent: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: Colors.accent.purple,
+  },
+  addBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.text.primary,
+  },
+  addBtnTextSent: {
+    color: Colors.accent.purple,
+  },
+});

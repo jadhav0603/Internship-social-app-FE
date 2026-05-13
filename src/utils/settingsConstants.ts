@@ -3,6 +3,7 @@ export type SettingsRouteName =
   | 'ChangePassword'
   | 'PrivacySettings'
   | 'SavedPosts'
+  | 'Favourites'
   | 'BlockedAccounts'
   | 'TimeManagement'
   | 'About';
@@ -15,7 +16,16 @@ export type SettingsOptionConfig = {
   subtitle: string;
   type: SettingsOptionType;
   routeName?: SettingsRouteName;
-  iconKey: 'user' | 'lock' | 'theme' | 'shield' | 'bookmark' | 'clock' | 'blocked' | 'info';
+  iconKey:
+    | 'user'
+    | 'lock'
+    | 'theme'
+    | 'shield'
+    | 'bookmark'
+    | 'clock'
+    | 'blocked'
+    | 'info'
+    | 'favourite';
 };
 
 export type SettingsSectionConfig = {
@@ -53,19 +63,20 @@ export const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
         routeName: 'SavedPosts',
         iconKey: 'bookmark',
       },
+      {
+        id: 'favourites',
+        title: 'Favourites',
+        subtitle: 'Save your favorite accounts for quick access',
+        type: 'link',
+        routeName: 'Favourites',
+        iconKey: 'favourite',
+      },
     ],
   },
   {
     id: 'preferences',
     title: 'Preferences',
     options: [
-      {
-        id: 'theme-mode',
-        title: 'Dark Theme',
-        subtitle: 'Use a dark interface across settings',
-        type: 'toggle',
-        iconKey: 'theme',
-      },
       {
         id: 'time-management',
         title: 'Time Management',

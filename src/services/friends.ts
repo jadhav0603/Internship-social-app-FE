@@ -63,8 +63,9 @@ const getAuthToken = async () => {
 const callFriendsApi = async <T>(
   path: string,
   options: {
-    method?: 'GET' | 'POST' | 'PATCH';
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
     body?: Record<string, unknown>;
+    allowNullData?: boolean;
   } = {},
 ): Promise<T> => {
   const token = await getAuthToken();
@@ -79,11 +80,15 @@ const callFriendsApi = async <T>(
 
   const payload = (await response.json()) as ApiEnvelope<T>;
 
-  if (!response.ok || !payload.success || payload.data === undefined) {
+  if (!response.ok || !payload.success) {
+    throw new Error(payload.message || 'Unable to complete friend request action.');
+  }
+
+  if (!options.allowNullData && payload.data === undefined) {
     throw markNonRetryable(new Error(payload.message || 'Unable to complete friend request action.'));
   }
 
-  return payload.data;
+  return payload.data as T;
 };
 
 const withPagination = (path: string, page: number, limit: number) =>
@@ -105,6 +110,13 @@ export const respondToFriendRequest = async (requestId: string, action: 'accept'
   });
 
   return data.request;
+};
+
+export const cancelOutgoingFriendRequest = async (requestId: string): Promise<void> => {
+  await callFriendsApi<null>(`/friends/requests/${requestId}`, {
+    method: 'DELETE',
+    allowNullData: true,
+  });
 };
 
 export const fetchIncomingFriendRequests = (page = 1, limit = 20) =>
@@ -204,4 +216,90 @@ export const resolveFriendshipState = async (userId: string): Promise<Friendship
 export const fetchIncomingFriendRequestCount = async () => {
   const response = await fetchIncomingFriendRequests(1, 1);
   return Math.max(0, response.total || 0);
+};
+
+export const unfriendUser = async (friendUserId: string): Promise<void> => {
+  await callFriendsApi<null>(`/friends/${friendUserId}`, {
+    method: 'DELETE',
+    allowNullData: true,
+  });
+};
+
+export type MutualFriendUser = {
+  id: string;
+  displayName: string;
+  email: string;
+  photoURL: string;
+};
+
+export type PaginatedMutualFriends = {
+  items: MutualFriendUser[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export type FriendListSort = 'latest' | 'oldest';
+
+type FriendListOptions = {
+  q?: string;
+  sort?: FriendListSort;
+};
+
+const buildFriendListQuery = (
+  basePath: string,
+  page: number,
+  limit: number,
+  options?: FriendListOptions,
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (options?.q?.trim()) {
+    params.set('q', options.q.trim());
+  }
+
+  if (options?.sort) {
+    params.set('sort', options.sort);
+  }
+
+  return `${basePath}?${params.toString()}`;
+};
+
+export const fetchMutualFriends = (
+  targetUserId: string,
+  page = 1,
+  limit = 10,
+  options?: FriendListOptions,
+) =>
+  callFriendsApi<PaginatedMutualFriends>(
+    buildFriendListQuery(`/friends/mutual/${targetUserId}`, page, limit, options),
+  );
+
+export const fetchFriendList = (
+  userId?: string,
+  page = 1,
+  limit = 20,
+  options?: FriendListOptions,
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (userId) {
+    params.set('userId', userId);
+  }
+
+  if (options?.q?.trim()) {
+    params.set('q', options.q.trim());
+  }
+
+  if (options?.sort) {
+    params.set('sort', options.sort);
+  }
+
+  return callFriendsApi<PaginatedMutualFriends>(`/friends/list-friends?${params.toString()}`);
 };

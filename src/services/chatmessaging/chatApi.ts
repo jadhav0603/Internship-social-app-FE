@@ -63,10 +63,25 @@ export type ChatConversationSummary = {
   unreadCount: number;
   isVisible: boolean;
   clearedAt: string | null;
+  isPinned?: boolean;
+  isMutedMessages?: boolean;
+  isMutedCalls?: boolean;
+  isPending?: boolean;
+  participantUserId?: string | null;
   otherParticipantLastReadAt?: string | null;
   otherParticipantLastDeliveredAt?: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ChatPinConversationResult = {
+  conversationId: string;
+  isPinned: boolean;
+};
+
+export type ChatMuteConversationResult = {
+  conversationId: string;
+  isMutedMessages: boolean;
 };
 
 export type ChatSession = {
@@ -214,7 +229,7 @@ export const fetchChatUsers = () =>
       photoURL: string;
       lastLoginAt?: string;
     }>;
-  }>('/friends/directory?limit=50').then(data =>
+  }>('/friends/list-friends?page=1&limit=50').then(data =>
     data.items.map(item => ({
       id: item.id,
       firebaseUid: item.firebaseUid || '',
@@ -246,6 +261,7 @@ export const sendChatMessage = (
     text?: string;
     attachments?: ChatAttachment[];
     type?: 'text' | 'media' | 'image' | 'emoji';
+    participantUserId?: string;
   },
 ) =>
   callChatApi<{session: ChatSession; message: ChatMessage}>(
@@ -257,12 +273,12 @@ export const sendChatMessage = (
   );
 
 export const pinConversation = (conversationId: string) =>
-  callChatApi<void>(`/chat/conversations/${conversationId}/pin`, {
+  callChatApi<ChatPinConversationResult>(`/chat/conversations/${conversationId}/pin`, {
     method: 'POST',
   });
 
 export const muteConversation = (conversationId: string, type: 'messages') =>
-  callChatApi<void>(`/chat/conversations/${conversationId}/mute`, {
+  callChatApi<ChatMuteConversationResult>(`/chat/conversations/${conversationId}/mute`, {
     method: 'POST',
     body: {type},
   });
