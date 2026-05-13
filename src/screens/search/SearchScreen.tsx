@@ -1,16 +1,18 @@
 import React, {useCallback, useState} from 'react';
-import {View, StyleSheet} from 'react-native';
+import {StatusBar, View, StyleSheet} from 'react-native';
 import {useFocusEffect, useNavigation} from '@react-navigation/native';
 import {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Search from './Search';
 import {AppTabParamList, RootStackParamList} from '../../navigation/RootNavigator';
 import {RecentSearchItem} from '../../services/searchService';
+import {useTheme} from '../../context/ThemeContext';
 import {colors} from '../../theme';
 import {createSearchResultActionMapper} from './searchResultActions';
 import {consumePendingRecentSearchSelection} from './recentSearchSelection';
 
 export const SearchScreen = () => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<BottomTabNavigationProp<AppTabParamList, 'Search'>>();
   const rootNavigation =
     navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
@@ -43,7 +45,12 @@ export const SearchScreen = () => {
   );
 
   return (
-    <View style={styles.root}>
+    <View key={themeMode} style={styles.root}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
       <Search
         onGoBack={handleGoBack}
         onOpenRecentSearches={handleOpenRecentSearches}

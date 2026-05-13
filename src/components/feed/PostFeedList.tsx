@@ -22,6 +22,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {useFeedStore} from '../../store/feedStore';
 import {Colors, Fonts, Glass, spacing} from '../../theme';
@@ -52,8 +53,11 @@ type PostFeedListProps = {
   onLike: (id: string) => void;
   onLoadMore: () => void;
   onLikesPress?: (post: Post) => void;
+  onMenuPress?: (post: Post) => void;
   onPressProfile?: (post: Post) => void;
+  onShare?: (post: Post) => void;
   onRefresh: () => void;
+  showMenu?: boolean;
   posts: Post[];
   refreshing: boolean;
   title: string;
@@ -93,14 +97,18 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   onLike,
   onLoadMore,
   onLikesPress,
+  onMenuPress,
   onPressProfile,
+  onShare,
   onRefresh,
+  showMenu = false,
   posts,
   refreshing,
   title,
   initialPostId,
   useAnimatedSearchResultHeader = false,
 }) => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
@@ -209,9 +217,23 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
         onBookmark={onBookmark}
         onCommentPress={onCommentPress}
         onLikesPress={onLikesPress}
+        onMenuPress={onMenuPress}
+        onPressProfile={onPressProfile}
+        onShare={onShare}
+        showMenu={showMenu}
       />
     ),
-    [onBookmark, onCommentPress, onLike, onLikesPress, scrollY],
+    [
+      onBookmark,
+      onCommentPress,
+      onLike,
+      onLikesPress,
+      onMenuPress,
+      onPressProfile,
+      onShare,
+      scrollY,
+      showMenu,
+    ],
   );
 
   const refreshControl = useMemo(
@@ -302,8 +324,18 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   if (loading && posts.length === 0) {
     return (
       <View style={styles.root}>
-        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
-        {header}
+        <StatusBar
+          translucent
+          backgroundColor="transparent"
+          barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        />
+        <View style={[styles.header, {paddingTop: insets.top}]}>
+          <Pressable style={styles.backButton} onPress={handleGoBack}>
+            <BackIcon />
+          </Pressable>
+          <Text style={styles.title}>{title}</Text>
+          <View style={styles.headerSpacer} />
+        </View>
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={Colors.accent.purple} size="large" />
           <Text style={styles.loadingText}>{loadingText}</Text>
@@ -314,7 +346,11 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
 
   return (
     <View style={styles.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
 
       {header}
 
@@ -328,17 +364,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
           ref={listRef}
           data={posts}
           keyExtractor={item => item.id}
-          renderItem={({item}) => (
-            <PostCard
-              post={item}
-              scrollY={scrollY}
-              onLike={onLike}
-              onBookmark={onBookmark}
-              onCommentPress={onCommentPress}
-              onLikesPress={onLikesPress}
-              onPressProfile={onPressProfile}
-            />
-          )}
+          renderItem={renderItem}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           onEndReached={onLoadMore}

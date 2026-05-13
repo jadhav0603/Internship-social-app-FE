@@ -7,7 +7,9 @@ import React, {
   useState,
 } from 'react';
 import auth from '@react-native-firebase/auth';
+import {Appearance} from 'react-native';
 import {loadSettings, saveThemeMode, ThemeMode} from '../services/settingsService';
+import {setThemeModeRuntime} from '../theme/themeRuntime';
 
 type ThemeContextValue = {
   themeMode: ThemeMode;
@@ -26,12 +28,16 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
   const [themeMode, setThemeModeState] = useState<ThemeMode>('dark');
 
   useEffect(() => {
+    setThemeModeRuntime('dark');
+    Appearance.setColorScheme('dark');
     let mounted = true;
 
     const hydrateTheme = async () => {
       if (!auth().currentUser) {
         if (mounted) {
           setThemeModeState('dark');
+          setThemeModeRuntime('dark');
+          Appearance.setColorScheme('dark');
         }
         return;
       }
@@ -40,6 +46,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
         const settings = await loadSettings();
         if (mounted) {
           setThemeModeState(settings.themeMode);
+          setThemeModeRuntime(settings.themeMode);
+          Appearance.setColorScheme(settings.themeMode);
         }
       } catch {
         // Keep app usable even if a settings read fails.
@@ -59,6 +67,8 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
 
   const setThemeMode = useCallback(async (mode: ThemeMode) => {
     setThemeModeState(mode);
+    setThemeModeRuntime(mode);
+    Appearance.setColorScheme(mode);
     try {
       await saveThemeMode(mode);
     } catch {

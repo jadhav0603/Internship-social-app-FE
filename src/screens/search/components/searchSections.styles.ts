@@ -379,13 +379,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
     paddingHorizontal: spacing.lg,
-    borderColor: 'rgba(155, 132, 255, 0.18)',
-    backgroundColor: 'rgba(22, 18, 34, 0.92)',
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
   },
   noResultsBackdrop: {
     ...StyleSheet.absoluteFill,
     opacity: 0.95,
-    backgroundColor: 'rgba(123, 97, 255, 0.08)',
+    backgroundColor: colors.background,
   },
   noResultsHeader: {
     width: '100%',

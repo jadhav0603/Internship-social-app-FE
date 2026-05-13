@@ -3,9 +3,10 @@ import {Image, ScrollView, StatusBar, StyleSheet, Text, View} from 'react-native
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
+import {useTheme} from '../../context/ThemeContext';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {AboutProfile, loadAboutProfile} from '../../services/settingsService';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {Colors, Fonts} from '../../theme';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'About'>;
@@ -29,6 +30,8 @@ const formatJoinedDate = (dateValue: string | null): string => {
 
 export const AboutScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode} = useTheme();
   const [profile, setProfile] = useState<AboutProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -70,7 +73,11 @@ export const AboutScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <StatusBar translucent barStyle="light-content" backgroundColor="transparent" />
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
 
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader

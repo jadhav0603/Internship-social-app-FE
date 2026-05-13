@@ -30,6 +30,7 @@ export type BackendUser = {
     mediaUrl?: string;
     mediaType?: 'image' | 'video';
     thumbnailUrl?: string;
+    isActive?: boolean;
   }>;
   createdAt: string;
   updatedAt: string;

@@ -512,12 +512,14 @@ const normalizeTimeManagement = (timeManagement?: TimeManagementSettings): TimeM
 
 const mapSettingsState = (data: BackendSettingsData): SettingsState => {
   const backendPrivacy = data.settings?.privacy;
+  const backendDarkMode = data.settings?.preferences?.darkMode;
 
   return {
     displayName: data.user?.displayName || '',
     email: data.user?.email || '',
     bio: data.settings?.profile?.bio || data.user?.bio || '',
-    themeMode: data.settings?.preferences?.darkMode ? 'dark' : 'light',
+    // Default to dark when backend preference has not been initialized yet.
+    themeMode: backendDarkMode === undefined ? 'dark' : backendDarkMode ? 'dark' : 'light',
     privacy: {
       privateAccount: backendPrivacy?.accountVisibility === 'private',
       showActivityStatus: backendPrivacy?.showActivityStatus ?? DEFAULT_PRIVACY.showActivityStatus,

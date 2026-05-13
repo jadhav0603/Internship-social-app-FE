@@ -16,11 +16,18 @@ export const editProfileInputStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
   },
+  inputShellLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(11,13,18,0.14)',
+  },
   label: {
     color: 'rgba(255,255,255,0.52)',
     fontSize: Fonts.size.lg,
     fontWeight: Fonts.weight.medium,
     marginBottom: spacing.sm,
+  },
+  labelLight: {
+    color: 'rgba(11,13,18,0.70)',
   },
   input: {
     minHeight: 32,
@@ -30,6 +37,9 @@ export const editProfileInputStyles = StyleSheet.create({
     backgroundColor: 'transparent',
     fontSize: Fonts.size.xxxl,
     fontWeight: Fonts.weight.medium,
+  },
+  inputLight: {
+    color: '#0B0D12',
   },
   multilineInput: {
     minHeight: 84,
@@ -41,5 +51,8 @@ export const editProfileInputStyles = StyleSheet.create({
     color: Colors.text.tertiary,
     fontSize: Fonts.size.xs,
     textAlign: 'right',
+  },
+  helperTextLight: {
+    color: 'rgba(11,13,18,0.58)',
   },
 });

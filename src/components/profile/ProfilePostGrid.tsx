@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import {Colors} from '../../theme';
 import {type ProfileTabKey} from './ProfileTabs';
@@ -12,6 +12,7 @@ type ProfilePost = {
   postType?: 'text' | 'image' | 'video';
   mediaType?: 'image' | 'video';
   thumbnailUrl?: string;
+  isActive?: boolean;
   textStyle?: {
     backgroundColor?: string;
     textColor?: string;
@@ -31,14 +32,19 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
   posts,
   onPressPost,
 }) => {
+  const visiblePosts = useMemo(
+    () => posts.filter(post => post.isActive !== false),
+    [posts],
+  );
+
   const filteredPosts =
     activeTab === 'images'
-      ? posts.filter(post => post.postType === 'image' || post.mediaType === 'image')
+      ? visiblePosts.filter(post => post.postType === 'image' || post.mediaType === 'image')
       : activeTab === 'videos'
-        ? posts.filter(post => post.postType === 'video' || post.mediaType === 'video')
-        : posts;
+        ? visiblePosts.filter(post => post.postType === 'video' || post.mediaType === 'video')
+        : visiblePosts;
 
-  if (loading && posts.length === 0) {
+  if (loading && visiblePosts.length === 0) {
     return (
       <View style={styles.loadingWrap}>
         <ActivityIndicator size="large" color={Colors.accent.purple} />
