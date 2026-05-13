@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  Modal,
   TextInput,
   Text,
   TouchableOpacity,
@@ -37,6 +38,18 @@ const BackIcon = () => (
   </Svg>
 );
 
+const SortIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 7h16M7 12h10M10 17h4"
+      stroke={Colors.text.primary}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 type UserItem = MutualFriendUser & {
   isFriend?: boolean; // Resolved dynamically for non-own lists
 };
@@ -53,6 +66,7 @@ export const FriendsListScreen: React.FC = () => {
   const [searchText, setSearchText] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<FriendListSort>('latest');
+  const [showSortSheet, setShowSortSheet] = useState(false);
   const requestIdRef = useRef(0);
 
   // Unfriend Modal State
@@ -235,33 +249,77 @@ export const FriendsListScreen: React.FC = () => {
       </View>
 
       <View style={styles.controlsWrap}>
-        <TextInput
-          value={searchText}
-          onChangeText={setSearchText}
-          style={styles.searchInput}
-          placeholder="Search friends"
-          placeholderTextColor={Colors.text.secondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-        <View style={styles.sortRow}>
+        <View style={styles.searchRow}>
+          <TextInput
+            value={searchText}
+            onChangeText={setSearchText}
+            style={styles.searchInput}
+            placeholder="Search friends"
+            placeholderTextColor={Colors.text.secondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
           <TouchableOpacity
-            style={[styles.sortButton, sortOrder === 'latest' && styles.sortButtonActive]}
-            onPress={() => setSortOrder('latest')}>
-            <Text style={[styles.sortButtonText, sortOrder === 'latest' && styles.sortButtonTextActive]}>
-              Latest
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.sortButton, sortOrder === 'oldest' && styles.sortButtonActive]}
-            onPress={() => setSortOrder('oldest')}>
-            <Text style={[styles.sortButtonText, sortOrder === 'oldest' && styles.sortButtonTextActive]}>
-              Oldest
-            </Text>
+            style={styles.sortIconButton}
+            onPress={() => setShowSortSheet(true)}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <SortIcon />
           </TouchableOpacity>
         </View>
       </View>
+
+      <Modal
+        visible={showSortSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowSortSheet(false)}>
+        <View style={styles.bottomSheetOverlay}>
+          <TouchableOpacity
+            style={styles.bottomSheetBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowSortSheet(false)}
+          />
+          <View style={styles.bottomSheetCard}>
+            <Text style={styles.bottomSheetTitle}>Sort friends</Text>
+            <TouchableOpacity
+              style={styles.bottomSheetOption}
+              onPress={() => {
+                setSortOrder('latest');
+                setShowSortSheet(false);
+              }}>
+              <View
+                style={[
+                  styles.optionCheckbox,
+                  sortOrder === 'latest' && styles.optionCheckboxChecked,
+                ]}>
+                {sortOrder === 'latest' ? <View style={styles.optionCheckboxInner} /> : null}
+              </View>
+              <Text style={styles.bottomSheetOptionText}>Latest</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bottomSheetOption}
+              onPress={() => {
+                setSortOrder('oldest');
+                setShowSortSheet(false);
+              }}>
+              <View
+                style={[
+                  styles.optionCheckbox,
+                  sortOrder === 'oldest' && styles.optionCheckboxChecked,
+                ]}>
+                {sortOrder === 'oldest' ? <View style={styles.optionCheckboxInner} /> : null}
+              </View>
+              <Text style={styles.bottomSheetOptionText}>Oldest</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bottomSheetCancel}
+              onPress={() => setShowSortSheet(false)}>
+              <Text style={styles.bottomSheetCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {loading ? (
         <View style={styles.stateWrap}>
