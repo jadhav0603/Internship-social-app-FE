@@ -173,10 +173,10 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
       styles.navBar,
       !isDarkMode
         ? {
-            borderColor: 'rgba(11,13,18,0.16)',
-            backgroundColor: 'rgba(255,255,255,0.84)',
-            shadowColor: 'rgba(15,23,42,0.25)',
-            shadowOpacity: 0.16,
+            borderColor: 'rgba(173,185,205,0.55)',
+            backgroundColor: 'rgba(238,243,250,0.72)',
+            shadowColor: 'rgba(148,163,184,0.34)',
+            shadowOpacity: 0.24,
           }
         : null,
     ],
@@ -187,7 +187,7 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
     () =>
       isDarkMode
         ? ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.015)']
-        : ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.22)'],
+        : ['rgba(250,253,255,0.78)', 'rgba(231,239,250,0.34)'],
     [isDarkMode],
   );
 
@@ -201,8 +201,8 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
         <BlurView
           style={StyleSheet.absoluteFill}
           blurType={isDarkMode ? 'dark' : 'light'}
-          blurAmount={18}
-          reducedTransparencyFallbackColor={isDarkMode ? '#12121A' : '#F4F7FB'}
+          blurAmount={isDarkMode ? 18 : 22}
+          reducedTransparencyFallbackColor={isDarkMode ? '#12121A' : '#EEF2F8'}
         />
 
         <LinearGradient

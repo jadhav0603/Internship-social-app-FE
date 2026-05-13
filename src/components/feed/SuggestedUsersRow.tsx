@@ -51,21 +51,21 @@ const UserPlusIcon = () => (
   <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
     <Path
       d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M20 8v6M23 11h-6"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -276,8 +276,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.08)',
   },
   wrapperLight: {
-    backgroundColor: 'rgba(11,13,18,0.04)',
-    borderColor: 'rgba(11,13,18,0.12)',
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   header: {
     flexDirection: 'row',
@@ -318,8 +318,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.1)',
   },
   cardLight: {
-    backgroundColor: 'rgba(255,255,255,0.86)',
-    borderColor: 'rgba(11,13,18,0.10)',
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
   cardAvatar: {
     width: 56,
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text.primary,
+    color: '#FFFFFF',
   },
   addBtnTextSent: {
     color: Colors.accent.purple,

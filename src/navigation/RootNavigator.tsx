@@ -2,6 +2,7 @@ import React from 'react';
 import {
   NavigationContainer,
   createNavigationContainerRef,
+  type NavigatorScreenParams,
 } from '@react-navigation/native';
 import {
   createBottomTabNavigator,
@@ -22,7 +23,7 @@ import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
-import {SettingsNavigator} from './SettingsNavigator';
+import {SettingsNavigator, type SettingsStackParamList} from './SettingsNavigator';
 import {NotificationScreen} from '../screens/notifications/NotificationScreen';
 import {ChatMessageToast} from '../components/chat/ChatMessageToast';
 import {useTheme} from '../context/ThemeContext';
@@ -43,7 +44,7 @@ export type RootStackParamList = {
   FriendsList: FriendsListRouteParams;
   Posts: PostsRouteParams;
   SearchResults: SearchResultsRouteParams;
-  Settings: undefined;
+  Settings: NavigatorScreenParams<SettingsStackParamList> | undefined;
   Messenger:
     | {
         conversationId?: string;

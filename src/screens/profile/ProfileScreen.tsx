@@ -794,7 +794,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const handlePrimaryAction = useCallback(async () => {
     if (isOwnProfile) {
-      navigation.navigate('EditProfile');
+      navigation.navigate('Settings', {screen: 'EditProfile'});
       return;
     }
 
@@ -897,7 +897,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     {paddingTop: insets.top},
     !isDarkMode
       ? {
-          backgroundColor: 'rgba(255,255,255,0.96)',
+          backgroundColor: '#FFFFFF',
           borderBottomWidth: 1,
           borderBottomColor: 'rgba(11,13,18,0.08)',
         }
@@ -942,16 +942,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor="transparent"
+        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       <View style={headerContainerStyle}>
-        <BlurView
-          style={styles.absoluteFill}
-          blurType={isDarkMode ? 'dark' : 'light'}
-          blurAmount={15}
-          reducedTransparencyFallbackColor={isDarkMode ? '#0D0D0F' : '#F6F6F8'}
-        />
+        {isDarkMode ? (
+          <BlurView
+            style={styles.absoluteFill}
+            blurType="dark"
+            blurAmount={15}
+            reducedTransparencyFallbackColor="#0D0D0F"
+          />
+        ) : null}
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
@@ -995,7 +997,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor="transparent"
+        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       {isDarkMode ? (
