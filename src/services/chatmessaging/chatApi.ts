@@ -23,15 +23,27 @@ export type ChatAttachment = {
   resourceType?: string;
 };
 
+export type SharedContentPayload = {
+  contentType: 'post' | 'reel';
+  postId: string;
+  thumbnailUrl: string;
+  mediaUrl: string;
+  caption: string;
+  authorName: string;
+  authorAvatar: string;
+  authorId: string;
+};
+
 export type ChatMessage = {
   id: string;
   conversationId: string;
   sessionId: string;
   senderId: string;
   clientMessageId?: string | null;
-  type: 'text' | 'media' | 'image' | 'emoji' | 'system';
+  type: 'text' | 'media' | 'image' | 'emoji' | 'system' | 'shared_content';
   text: string;
   attachments: ChatAttachment[];
+  sharedContent?: SharedContentPayload | null;
   isActive?: boolean;
   editedAt: string | null;
   deletedForEveryoneAt: string | null;
@@ -62,10 +74,25 @@ export type ChatConversationSummary = {
   unreadCount: number;
   isVisible: boolean;
   clearedAt: string | null;
+  isPinned?: boolean;
+  isMutedMessages?: boolean;
+  isMutedCalls?: boolean;
+  isPending?: boolean;
+  participantUserId?: string | null;
   otherParticipantLastReadAt?: string | null;
   otherParticipantLastDeliveredAt?: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ChatPinConversationResult = {
+  conversationId: string;
+  isPinned: boolean;
+};
+
+export type ChatMuteConversationResult = {
+  conversationId: string;
+  isMutedMessages: boolean;
 };
 
 export type ChatSession = {
@@ -211,7 +238,7 @@ export const fetchChatUsers = () =>
       photoURL: string;
       lastLoginAt?: string;
     }>;
-  }>('/friends/directory?limit=50').then(data =>
+  }>('/friends/list-friends?page=1&limit=50').then(data =>
     data.items.map(item => ({
       id: item.id,
       firebaseUid: item.firebaseUid || '',
@@ -243,6 +270,7 @@ export const sendChatMessage = (
     text?: string;
     attachments?: ChatAttachment[];
     type?: 'text' | 'media' | 'image' | 'emoji';
+    participantUserId?: string;
   },
 ) =>
   callChatApi<{session: ChatSession; message: ChatMessage}>(
@@ -254,12 +282,12 @@ export const sendChatMessage = (
   );
 
 export const pinConversation = (conversationId: string) =>
-  callChatApi<void>(`/chat/conversations/${conversationId}/pin`, {
+  callChatApi<ChatPinConversationResult>(`/chat/conversations/${conversationId}/pin`, {
     method: 'POST',
   });
 
 export const muteConversation = (conversationId: string, type: 'messages') =>
-  callChatApi<void>(`/chat/conversations/${conversationId}/mute`, {
+  callChatApi<ChatMuteConversationResult>(`/chat/conversations/${conversationId}/mute`, {
     method: 'POST',
     body: {type},
   });
@@ -287,6 +315,27 @@ export const deleteConversationMessages = (
     messageIds: string[];
     messages: ChatMessage[];
   }>(`/chat/conversations/${conversationId}/messages/delete`, {
+    method: 'POST',
+    body,
+  });
+
+export type ShareContentResult = {
+  results: Array<{
+    recipientUserId: string;
+    conversationId: string;
+    messageId: string;
+    success: boolean;
+    message?: string;
+  }>;
+  sharesCount: number;
+};
+
+export const shareContentToChats = (body: {
+  postId: string;
+  contentType: 'post' | 'reel';
+  recipientUserIds: string[];
+}) =>
+  callChatApi<ShareContentResult>('/chat/share-content', {
     method: 'POST',
     body,
   });

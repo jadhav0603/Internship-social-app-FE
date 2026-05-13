@@ -10,7 +10,6 @@ import { Fonts } from '../../theme/fonts';
 
 interface PostHeaderProps {
   post: Post;
-  onMenuPress: () => void;
   onProfilePress: () => void;
 }
 
@@ -27,14 +26,6 @@ const VerifiedBadge = () => (
   </Svg>
 );
 
-const DotsIcon = () => (
-  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Circle cx="5" cy="12" r="2" fill={Colors.text.secondary} />
-    <Circle cx="12" cy="12" r="2" fill={Colors.text.secondary} />
-    <Circle cx="19" cy="12" r="2" fill={Colors.text.secondary} />
-  </Svg>
-);
-
 const LocationPinIcon = () => (
   <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
     <Path
@@ -45,7 +36,7 @@ const LocationPinIcon = () => (
 );
 
 export const PostHeader: React.FC<PostHeaderProps> = React.memo(
-  ({ post, onMenuPress, onProfilePress }) => (
+  ({ post, onProfilePress }) => (
     <View style={styles.container}>
       {/* Profile Area (Avatar + Name) */}
       <TouchableOpacity 
@@ -72,14 +63,6 @@ export const PostHeader: React.FC<PostHeaderProps> = React.memo(
         </View>
       </TouchableOpacity>
 
-      {/* Three-dot menu */}
-      <TouchableOpacity
-        style={styles.menuBtn}
-        onPress={onMenuPress}
-        hitSlop={12}
-      >
-        <DotsIcon />
-      </TouchableOpacity>
     </View>
   ),
 );

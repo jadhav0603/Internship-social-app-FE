@@ -1,8 +1,10 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  Modal,
+  TextInput,
   Text,
   TouchableOpacity,
   View,
@@ -18,6 +20,7 @@ import {
   fetchMutualFriends,
   unfriendUser,
   resolveFriendshipState,
+  type FriendListSort,
   type MutualFriendUser,
 } from '../../services/friends';
 import {Colors} from '../../theme';
@@ -35,42 +38,89 @@ const BackIcon = () => (
   </Svg>
 );
 
+const SortIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 7h16M7 12h10M10 17h4"
+      stroke={Colors.text.primary}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 type UserItem = MutualFriendUser & {
   isFriend?: boolean; // Resolved dynamically for non-own lists
 };
+
+type ListTabType = 'friends' | 'mutual';
 
 export const FriendsListScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
   const {userId, type, title} = route.params as FriendsListRouteParams;
+  const isOwnList = !userId;
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<FriendListSort>('latest');
+  const [showSortSheet, setShowSortSheet] = useState(false);
+  const [activeTab, setActiveTab] = useState<ListTabType>(
+    !isOwnList && type === 'mutual' ? 'mutual' : 'friends',
+  );
+  const requestIdRef = useRef(0);
 
   // Unfriend Modal State
   const [showUnfriendModal, setShowUnfriendModal] = useState(false);
   const [processingUnfriend, setProcessingUnfriend] = useState(false);
   const [userToUnfriend, setUserToUnfriend] = useState<UserItem | null>(null);
 
+  useEffect(() => {
+    const trimmed = searchText.trim();
+    if (trimmed.length < 2) {
+      setDebouncedQuery('');
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [searchText]);
+
   const loadData = useCallback(async () => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setLoading(true);
     setError(null);
+
     try {
       let items: MutualFriendUser[] = [];
-      if (type === 'mutual' && userId) {
-        const result = await fetchMutualFriends(userId, 1, 50);
+      if (activeTab === 'mutual' && userId) {
+        const result = await fetchMutualFriends(userId, 1, 50, {
+          q: debouncedQuery,
+          sort: sortOrder,
+        });
         items = result.items;
+      } else if (activeTab === 'mutual' && !userId) {
+        items = [];
       } else {
-        const result = await fetchFriendList(userId, 1, 50);
+        const result = await fetchFriendList(userId, 1, 50, {
+          q: debouncedQuery,
+          sort: sortOrder,
+        });
         items = result.items;
       }
 
       // If we are viewing someone else's friend list, we might not be friends with everyone.
       // But if it's our own list OR a mutual friends list, we are friends with all of them.
-      const isOwnList = !userId;
-      const areAllFriends = isOwnList || type === 'mutual';
+      const areAllFriends = isOwnList || activeTab === 'mutual';
 
       const enrichedItems = await Promise.all(
         items.map(async item => {
@@ -86,26 +136,34 @@ export const FriendsListScreen: React.FC = () => {
         }),
       );
 
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
       setUsers(enrichedItems);
     } catch (e) {
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Failed to load list.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [userId, type]);
+  }, [activeTab, debouncedQuery, isOwnList, sortOrder, userId]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadData();
+      loadData();
     }, [loadData]),
   );
 
-  const handleUserPress = (targetUser: UserItem) => {
+  const handleUserPress = useCallback((targetUser: UserItem) => {
     navigation.navigate('UserProfile', {
       userId: targetUser.id,
       source: 'internal',
     });
-  };
+  }, [navigation]);
 
   const confirmUnfriend = (targetUser: UserItem) => {
     setUserToUnfriend(targetUser);
@@ -126,7 +184,7 @@ export const FriendsListScreen: React.FC = () => {
           prev.map(u => (u.id === userToUnfriend.id ? {...u, isFriend: false} : u)),
         );
       }
-    } catch (e) {
+    } catch {
       // ignore
     } finally {
       setProcessingUnfriend(false);
@@ -180,6 +238,7 @@ export const FriendsListScreen: React.FC = () => {
     },
     [handleUserPress],
   );
+  const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
 
   return (
     <View style={styles.root}>
@@ -195,6 +254,118 @@ export const FriendsListScreen: React.FC = () => {
         </Text>
         <View style={styles.headerSpacer} />
       </View>
+
+      <View style={styles.controlsWrap}>
+        {!isOwnList ? (
+          <>
+            <View style={styles.tabsWrap}>
+              <TouchableOpacity
+                style={styles.tabButton}
+                onPress={() => setActiveTab('mutual')}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    activeTab === 'mutual' ? styles.tabTextActive : styles.tabTextInactive,
+                  ]}>
+                  Mutual
+                </Text>
+              </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.tabButton}
+              onPress={() => setActiveTab('friends')}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'friends' ? styles.tabTextActive : styles.tabTextInactive,
+                ]}>
+                Friends
+              </Text>
+            </TouchableOpacity>
+            </View>
+            <View style={styles.tabsUnderlineTrack}>
+              <View style={styles.tabsUnderlineSegment}>
+                {activeTab === 'mutual' ? <View style={styles.tabsUnderlineActive} /> : null}
+              </View>
+              <View style={styles.tabsUnderlineSegment}>
+                {activeTab === 'friends' ? <View style={styles.tabsUnderlineActive} /> : null}
+              </View>
+            </View>
+          </>
+        ) : null}
+
+        <View style={styles.searchRow}>
+          <TextInput
+            value={searchText}
+            onChangeText={setSearchText}
+            style={styles.searchInput}
+            placeholder="Search friends"
+            placeholderTextColor={Colors.text.secondary}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+          />
+          <TouchableOpacity
+            style={styles.sortIconButton}
+            onPress={() => setShowSortSheet(true)}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <SortIcon />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <Modal
+        visible={showSortSheet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowSortSheet(false)}>
+        <View style={styles.bottomSheetOverlay}>
+          <TouchableOpacity
+            style={styles.bottomSheetBackdrop}
+            activeOpacity={1}
+            onPress={() => setShowSortSheet(false)}
+          />
+          <View style={styles.bottomSheetCard}>
+            <Text style={styles.bottomSheetTitle}>Sort friends</Text>
+            <TouchableOpacity
+              style={styles.bottomSheetOption}
+              onPress={() => {
+                setSortOrder('latest');
+                setShowSortSheet(false);
+              }}>
+              <View
+                style={[
+                  styles.optionCheckbox,
+                  sortOrder === 'latest' && styles.optionCheckboxChecked,
+                ]}>
+                {sortOrder === 'latest' ? <View style={styles.optionCheckboxInner} /> : null}
+              </View>
+              <Text style={styles.bottomSheetOptionText}>Latest</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bottomSheetOption}
+              onPress={() => {
+                setSortOrder('oldest');
+                setShowSortSheet(false);
+              }}>
+              <View
+                style={[
+                  styles.optionCheckbox,
+                  sortOrder === 'oldest' && styles.optionCheckboxChecked,
+                ]}>
+                {sortOrder === 'oldest' ? <View style={styles.optionCheckboxInner} /> : null}
+              </View>
+              <Text style={styles.bottomSheetOptionText}>Oldest</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.bottomSheetCancel}
+              onPress={() => setShowSortSheet(false)}>
+              <Text style={styles.bottomSheetCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {loading ? (
         <View style={styles.stateWrap}>
@@ -217,7 +388,7 @@ export const FriendsListScreen: React.FC = () => {
           keyExtractor={item => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ItemSeparatorComponent={renderSeparator}
         />
       )}
 

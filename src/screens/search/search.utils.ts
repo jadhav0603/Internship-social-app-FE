@@ -80,6 +80,7 @@ const mapUserToAccountResult = (user: UserSearchItem, index: number): AccountRes
   id: ensureEntityId(user._id || user.id, `account-${index}`),
   firebaseUid: user.firebaseUid || undefined,
   name: normalizeSearchQuery(user.displayName) || 'Unknown account',
+  handle: user.username ? `@${user.username.replace(/^@+/, '')}` : undefined,
   followers: 'Creator',
   posts: 'Active profile',
   bio: normalizeSearchQuery(user.bio) || 'No bio available yet.',

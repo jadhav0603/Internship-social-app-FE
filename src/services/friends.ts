@@ -112,6 +112,13 @@ export const respondToFriendRequest = async (requestId: string, action: 'accept'
   return data.request;
 };
 
+export const cancelOutgoingFriendRequest = async (requestId: string): Promise<void> => {
+  await callFriendsApi<null>(`/friends/requests/${requestId}`, {
+    method: 'DELETE',
+    allowNullData: true,
+  });
+};
+
 export const fetchIncomingFriendRequests = (page = 1, limit = 20) =>
   callFriendsApi<PaginatedFriendRequests>(withPagination('/friends/requests/incoming', page, limit));
 
@@ -232,19 +239,67 @@ export type PaginatedMutualFriends = {
   limit: number;
 };
 
-export const fetchMutualFriends = (targetUserId: string, page = 1, limit = 10) =>
-  callFriendsApi<PaginatedMutualFriends>(
-    withPagination(`/friends/mutual/${targetUserId}`, page, limit),
-  );
+export type FriendListSort = 'latest' | 'oldest';
 
-export const fetchFriendList = (userId?: string, page = 1, limit = 20) => {
-  let url = `/friends/list-friends`;
-  if (userId) {
-    url += `?userId=${userId}`;
-    url = withPagination(url, page, limit).replace('?page=', '&page=');
-  } else {
-    url = withPagination(url, page, limit);
-  }
-  return callFriendsApi<PaginatedMutualFriends>(url);
+type FriendListOptions = {
+  q?: string;
+  sort?: FriendListSort;
 };
 
+const buildFriendListQuery = (
+  basePath: string,
+  page: number,
+  limit: number,
+  options?: FriendListOptions,
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (options?.q?.trim()) {
+    params.set('q', options.q.trim());
+  }
+
+  if (options?.sort) {
+    params.set('sort', options.sort);
+  }
+
+  return `${basePath}?${params.toString()}`;
+};
+
+export const fetchMutualFriends = (
+  targetUserId: string,
+  page = 1,
+  limit = 10,
+  options?: FriendListOptions,
+) =>
+  callFriendsApi<PaginatedMutualFriends>(
+    buildFriendListQuery(`/friends/mutual/${targetUserId}`, page, limit, options),
+  );
+
+export const fetchFriendList = (
+  userId?: string,
+  page = 1,
+  limit = 20,
+  options?: FriendListOptions,
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (userId) {
+    params.set('userId', userId);
+  }
+
+  if (options?.q?.trim()) {
+    params.set('q', options.q.trim());
+  }
+
+  if (options?.sort) {
+    params.set('sort', options.sort);
+  }
+
+  return callFriendsApi<PaginatedMutualFriends>(`/friends/list-friends?${params.toString()}`);
+};

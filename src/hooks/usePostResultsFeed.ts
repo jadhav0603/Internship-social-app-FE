@@ -47,7 +47,6 @@ const buildPostFeedParams = (
     return {
       ...baseParams,
       authorId: source.userId,
-      postId: !cursor ? source.postId : undefined,
     };
   }
 
@@ -99,6 +98,16 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
+      if (source.type === 'profile' && !source.userId?.trim()) {
+        setPosts([]);
+        setNextCursor(null);
+        setMessage('Unable to load posts for this profile.');
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+        return;
+      }
+
       if (!user) {
         setMessage('No authenticated user found.');
         setLoading(false);
@@ -131,7 +140,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         );
         const orderedPosts = movePostToFront(
           response.posts,
-          mode === 'loadMore' ? undefined : source.postId,
+          source.type === 'profile' ? undefined : mode === 'loadMore' ? undefined : source.postId,
         );
 
         setPosts(currentPosts => {

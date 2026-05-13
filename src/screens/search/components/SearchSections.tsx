@@ -1,31 +1,26 @@
-import React, {memo} from 'react';
-import {Pressable, Text, View} from 'react-native';
-import type LottieViewType from 'lottie-react-native';
+import React, { memo } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { DotLottie } from '@lottiefiles/dotlottie-react-native';
 
-import {
-  SearchResultsByType,
-  SearchSuggestion,
-  SearchTabKey,
-} from '../data';
+import { SearchResultsByType, SearchSuggestion, SearchTabKey } from '../data';
 import {
   RecentSearchItem,
   TrendingSearchItem,
 } from '../../../services/searchService';
-import {HighlightedText} from './HighlightedText';
-import {RecentSearchList} from './RecentSearchList';
-import {SearchFadeImage} from './SearchFadeImage';
+import { getResultCountForTab } from '../search.utils';
+import { HighlightedText } from './HighlightedText';
+import { RecentSearchList } from './RecentSearchList';
+import { SearchFadeImage } from './SearchFadeImage';
 import styles from './searchSections.styles';
 
 const noResultsAnimation = require('../../../assets/animations/cat ye purple.json');
-const LottieView = require('lottie-react-native/lib/commonjs/index.js')
-  .default as typeof LottieViewType;
 
-const SectionTitle = memo(({title}: {title: string}) => (
+const SectionTitle = memo(({ title }: { title: string }) => (
   <Text style={styles.sectionTitle}>{title}</Text>
 ));
 
 const SuggestionSourcePill = memo(
-  ({source}: {source: SearchSuggestion['source']}) => (
+  ({ source }: { source: SearchSuggestion['source'] }) => (
     <View style={styles.suggestionPill}>
       <Text style={styles.suggestionPillText}>{source}</Text>
     </View>
@@ -42,7 +37,7 @@ const AvatarBadge = memo(
     label: string;
     tint: string;
   }) => (
-    <View style={[styles.avatar, {backgroundColor: `${tint}22`}]}>
+    <View style={[styles.avatar, { backgroundColor: `${tint}22` }]}>
       {avatarUri ? (
         <SearchFadeImage
           style={styles.avatarImageShell}
@@ -50,7 +45,7 @@ const AvatarBadge = memo(
           uri={avatarUri}
         />
       ) : (
-        <Text style={[styles.avatarText, {color: tint}]}>
+        <Text style={[styles.avatarText, { color: tint }]}>
           {label.slice(0, 1).toUpperCase()}
         </Text>
       )}
@@ -84,7 +79,10 @@ const AccountCard = memo(
     tint: string;
     verified?: boolean;
   }) => (
-    <Pressable style={styles.accountCard} onPress={onPress ? () => onPress(accountId) : undefined}>
+    <Pressable
+      style={styles.accountCard}
+      onPress={onPress ? () => onPress(accountId) : undefined}
+    >
       <AvatarBadge avatarUri={avatarUri} label={name} tint={tint} />
       <View style={styles.accountBody}>
         <View style={styles.accountHeader}>
@@ -143,9 +141,10 @@ const PostsGrid = memo(
           style={[
             styles.postTile,
             compact ? styles.postTileCompact : null,
-            {backgroundColor: post.tint},
+            { backgroundColor: post.tint },
           ]}
-          onPress={onPressPost ? () => onPressPost(post.id) : undefined}>
+          onPress={onPressPost ? () => onPressPost(post.id) : undefined}
+        >
           {post.imageUri ? (
             <SearchFadeImage
               style={styles.postImage}
@@ -163,6 +162,18 @@ const PostsGrid = memo(
           />
         </Pressable>
       ))}
+    </View>
+  ),
+);
+
+const EmptyStateCard = memo(
+  ({ description, title }: { description: string; title: string }) => (
+    <View style={[styles.card, styles.stateCard]}>
+      <View style={styles.emptyStateOrb}>
+        <View style={styles.emptyStateOrbCore} />
+      </View>
+      <Text style={styles.stateTitle}>{title}</Text>
+      <Text style={styles.stateText}>{description}</Text>
     </View>
   ),
 );
@@ -187,10 +198,9 @@ const NoResultsStateCard = memo(
       </View>
 
       <View style={styles.noResultsAnimationShell}>
-        <LottieView
-          autoPlay
+        <DotLottie
+          autoplay
           loop
-          resizeMode="contain"
           source={noResultsAnimation}
           style={styles.noResultsAnimation}
         />
@@ -213,16 +223,12 @@ const NoResultsStateCard = memo(
 );
 
 const ErrorStateCard = memo(
-  ({
-    onRetry,
-    query,
-  }: {
-    onRetry: () => void;
-    query: string;
-  }) => (
+  ({ onRetry, query }: { onRetry: () => void; query: string }) => (
     <View style={[styles.card, styles.stateCard]}>
       <Text style={styles.stateTitle}>Search unavailable</Text>
-      <Text style={styles.stateText}>{`We couldn't load results for "${query}" right now.`}</Text>
+      <Text
+        style={styles.stateText}
+      >{`We couldn't load results for "${query}" right now.`}</Text>
       <Pressable onPress={onRetry} style={styles.stateButton}>
         <Text style={styles.stateButtonText}>Try Again</Text>
       </Pressable>
@@ -270,7 +276,8 @@ const DefaultSearchContentComponent = ({
             <Pressable
               key={item.keyword}
               onPress={() => onSelectTrendingSearch(item.keyword)}
-              style={styles.trendingPill}>
+              style={styles.trendingPill}
+            >
               <Text style={styles.trendingPillText}>{item.keyword}</Text>
             </Pressable>
           ))}
@@ -301,7 +308,8 @@ const SearchSuggestionsContentComponent = ({
         <Pressable
           key={suggestion.id}
           onPress={() => onSelectSuggestion(suggestion.label)}
-          style={styles.suggestionRow}>
+          style={styles.suggestionRow}
+        >
           <View style={styles.suggestionTextBlock}>
             <HighlightedText
               highlightStyle={styles.highlightText}
@@ -310,7 +318,9 @@ const SearchSuggestionsContentComponent = ({
               text={suggestion.label}
             />
             {suggestion.subtitle ? (
-              <Text style={styles.suggestionSubtitle}>{suggestion.subtitle}</Text>
+              <Text style={styles.suggestionSubtitle}>
+                {suggestion.subtitle}
+              </Text>
             ) : null}
           </View>
           <SuggestionSourcePill source={suggestion.source} />
@@ -336,7 +346,7 @@ const ForYouResults = memo(
     onPressPlace: (placeId: string) => void;
     onPressPost: (postId: string) => void;
     onPressTag: (tagId: string) => void;
-  results: SearchResultsByType;
+    results: SearchResultsByType;
   }) => {
     return (
       <View style={styles.container}>
@@ -382,7 +392,8 @@ const ForYouResults = memo(
                 <Pressable
                   key={tag.id}
                   style={styles.tagPill}
-                  onPress={() => onPressTag(tag.id)}>
+                  onPress={() => onPressTag(tag.id)}
+                >
                   <HighlightedText
                     highlightStyle={styles.highlightText}
                     query={highlightQuery}
@@ -403,7 +414,8 @@ const ForYouResults = memo(
               <Pressable
                 key={place.id}
                 style={styles.placeRow}
-                onPress={() => onPressPlace(place.id)}>
+                onPress={() => onPressPlace(place.id)}
+              >
                 <View style={styles.placeThumbWrap}>
                   {place.thumbnailUri ? (
                     <SearchFadeImage
@@ -453,7 +465,7 @@ const AccountsResults = memo(
   }: {
     highlightQuery: string;
     onPressAccount: (accountId: string) => void;
-  results: SearchResultsByType;
+    results: SearchResultsByType;
   }) => {
     return (
       <View style={styles.container}>
@@ -497,7 +509,7 @@ const PostsResults = memo(
   }: {
     highlightQuery: string;
     onPressPost: (postId: string) => void;
-  results: SearchResultsByType;
+    results: SearchResultsByType;
   }) => {
     return (
       <View style={styles.container}>
@@ -530,7 +542,7 @@ const PlacesResults = memo(
   }: {
     highlightQuery: string;
     onPressPlace: (placeId: string) => void;
-  results: SearchResultsByType;
+    results: SearchResultsByType;
   }) => {
     return (
       <View style={styles.container}>
@@ -541,7 +553,8 @@ const PlacesResults = memo(
               <Pressable
                 key={place.id}
                 style={styles.placeRow}
-                onPress={() => onPressPlace(place.id)}>
+                onPress={() => onPressPlace(place.id)}
+              >
                 <View style={styles.placeThumbWrap}>
                   {place.thumbnailUri ? (
                     <SearchFadeImage
@@ -597,7 +610,7 @@ const TagsResults = memo(
   }: {
     highlightQuery: string;
     onPressTag: (tagId: string) => void;
-  results: SearchResultsByType;
+    results: SearchResultsByType;
   }) => {
     return (
       <View style={styles.container}>
@@ -608,7 +621,8 @@ const TagsResults = memo(
               <Pressable
                 key={tag.id}
                 style={styles.tagCard}
-                onPress={() => onPressTag(tag.id)}>
+                onPress={() => onPressTag(tag.id)}
+              >
                 <View>
                   <HighlightedText
                     highlightStyle={styles.highlightText}
@@ -748,4 +762,3 @@ const SearchResultsContentComponent = ({
 };
 
 export const SearchResultsContent = memo(SearchResultsContentComponent);
-
