@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { DotLottie, Mode } from '@lottiefiles/dotlottie-react-native';
+import LottieView from 'lottie-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AuthActionButton from '../../components/auth/AuthActionButton';
 import PasswordVisibilityIcon from '../../components/auth/PasswordVisibilityIcon';
@@ -26,8 +26,8 @@ const { width } = Dimensions.get('window');
 
 const googleLogo = require('../../assets/images/auth/g logo.png');
 const appLogo = require('../../assets/images/auth/app logo.png');
-const signInHoverAnimation = require('../../assets/images/sign in hover.lottie');
-const resetPasswordAnimation = require('../../assets/animations/resetpaassword.lottie');
+const signInHoverAnimation = require('../../assets/animations/sign in hover.json');
+const resetPasswordAnimation = require('../../assets/animations/resetpassword.json');
 
 type SignInScreenProps = {
   onEmailSignIn: (email: string, password: string) => Promise<void>;
@@ -169,9 +169,9 @@ const SignInScreen = ({
               <View pointerEvents="none" style={styles.cardGlow} />
               <View style={styles.titleRow}>
                 <Text style={styles.title}>Sign In</Text>
-                <DotLottie
+                <LottieView
                   source={signInHoverAnimation}
-                  autoplay
+                  autoPlay
                   loop
                   style={styles.titleAnimation}
                 />
@@ -279,14 +279,10 @@ const SignInScreen = ({
               </Pressable>
             </View>
             {shouldRenderResetAnimation ? (
-              <DotLottie
+              <LottieView
                 source={resetPasswordAnimation}
-                autoplay
+                autoPlay
                 loop
-                playMode={Mode.FORWARD}
-                segment={[6, 204]}
-                speed={0.95}
-                useFrameInterpolation
                 style={styles.resetAnimation}
               />
             ) : (
