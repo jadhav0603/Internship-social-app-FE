@@ -38,10 +38,12 @@ interface PostCardProps {
   onCommentPress?: (post: Post) => void;
   onLikesPress?: (post: Post) => void;
   onPressProfile?: (post: Post) => void;
+  onShare?: (post: Post) => void;
+  style?: any;
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
+  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile, onShare, style}) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
@@ -108,11 +110,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
     }, [scrollY]);
 
     return (
-      <Animated.View style={[styles.wrapper, animatedStyle]}>
+      <Animated.View style={[styles.wrapper, animatedStyle, style]}>
         <GlassCard style={styles.card}>
           <PostHeader
             post={post}
-            onMenuPress={() => {}}
             onProfilePress={handlePressProfile}
           />
 
@@ -169,7 +170,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
             commentsCount={post.commentsCount}
             onLike={handleLike}
             onComment={handleCommentPress}
-            onShare={() => {}}
+            onShare={() => onShare?.(post)}
             onBookmark={handleBookmark}
           />
 

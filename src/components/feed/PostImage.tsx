@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import {
   View, Image, ActivityIndicator, StyleSheet, Dimensions, Pressable,
 } from 'react-native';
+import FastImage from '@d11/react-native-fast-image';
 import LinearGradient from 'react-native-linear-gradient';
 import Video from 'react-native-video';
 import Svg, { Path, Line } from 'react-native-svg';
@@ -131,10 +132,14 @@ export const PostImage: React.FC<PostImageProps> = ({
             </Pressable>
           </>
         ) : (
-          <Image
-            source={{ uri: fallbackImageUri }}
+          <FastImage
+            source={{ 
+              uri: fallbackImageUri,
+              priority: FastImage.priority.normal,
+              cache: FastImage.cacheControl.immutable,
+            }}
             style={StyleSheet.absoluteFill}
-            resizeMode="cover"
+            resizeMode={FastImage.resizeMode.cover}
             onLoad={() => setLoading(false)}
           />
         )}

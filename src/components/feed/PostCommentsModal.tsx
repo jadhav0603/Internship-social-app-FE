@@ -531,6 +531,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const {fontScale} = useWindowDimensions();
   const commentsListRef = useRef<FlatList<CommentItem>>(null);
   const firebaseUser = auth().currentUser;
+  const currentUserUid = firebaseUser?.uid;
   const [backendProfile, setBackendProfile] = useState<BackendUser | null>(() => getCachedProfile());
   const resolvedProfile = backendProfile || getCachedProfile();
   const postId = post?.id;
@@ -542,7 +543,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const currentUserEmail = resolvedProfile?.email || firebaseUser?.email || '';
   const canModeratePostComments =
     Boolean(resolvedProfile?.id && post?.user?.id === resolvedProfile.id) ||
-    Boolean(firebaseUser?.uid && post?.user?.firebaseUid === firebaseUser.uid) ||
+    Boolean(currentUserUid && post?.user?.firebaseUid === currentUserUid) ||
     Boolean(
       currentUserName &&
         post?.user?.displayName &&
@@ -629,7 +630,8 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     let cancelled = false;
 
     const hydrateCurrentUser = async () => {
-      const token = await auth().currentUser?.getIdToken();
+      const user = auth().currentUser;
+      const token = await user?.getIdToken();
 
       if (!token) {
         return;
