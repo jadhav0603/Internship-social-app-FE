@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   Pressable,
   ScrollView,
+  StatusBar,
   Text,
   TextInput,
   View,
@@ -10,15 +11,19 @@ import auth from '@react-native-firebase/auth';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useTheme} from '../../context/ThemeContext';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {changePassword, createPasswordForGoogle} from '../../services/settingsService';
 import {reauthenticateCurrentUserForSensitiveAction} from '../../services/firebaseAuth';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
+import {Colors} from '../../theme';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'ChangePassword'>;
 
 export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode} = useTheme();
   const [isGooglePasswordFlow, setIsGooglePasswordFlow] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -98,6 +103,11 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title={isGooglePasswordFlow ? 'Create Password' : 'Change Password'}
@@ -129,7 +139,7 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
               style={settingsStyles.textInput}
               secureTextEntry
               placeholder="Current password"
-              placeholderTextColor="rgba(255,255,255,0.35)"
+              placeholderTextColor={Colors.text.tertiary}
             />
           </View>
         ) : null}
@@ -142,7 +152,7 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
             style={settingsStyles.textInput}
             secureTextEntry
             placeholder={isGooglePasswordFlow ? 'Create password' : 'New password'}
-            placeholderTextColor="rgba(255,255,255,0.35)"
+            placeholderTextColor={Colors.text.tertiary}
           />
         </View>
 
@@ -156,7 +166,7 @@ export const ChangePasswordScreen: React.FC<Props> = ({navigation}) => {
             style={settingsStyles.textInput}
             secureTextEntry
             placeholder="Confirm new password"
-            placeholderTextColor="rgba(255,255,255,0.35)"
+            placeholderTextColor={Colors.text.tertiary}
           />
         </View>
 

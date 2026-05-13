@@ -24,7 +24,8 @@ import {
 import {setCachedProfile} from './src/services/profile';
 import { Colors } from './src/theme';
 import ThemedAlertProvider from './src/components/common/ThemedAlert';
-import {ThemeProvider} from './src/context/ThemeContext';
+import ThemedToastProvider from './src/components/common/ThemedToast';
+import {ThemeProvider, useTheme} from './src/context/ThemeContext';
 import {useAppUsageStore} from './src/store/appUsageStore';
 import {
   syncTimeUsageSnapshotToBackend,
@@ -34,9 +35,31 @@ import {
   appendPendingUsageSegment,
   loadPendingUsageSegments,
   loadPersistedUsageByDaySeconds,
+  migrateLegacyUsageIntoCurrentScope,
   savePendingUsageSegments,
   savePersistedUsageByDaySeconds,
+  setUsagePersistenceScope,
 } from './src/services/appUsagePersistence';
+
+type ThemedAppShellProps = {
+  children: React.ReactNode;
+};
+
+const ThemedAppShell: React.FC<ThemedAppShellProps> = ({children}) => {
+  const {isDarkMode} = useTheme();
+  const shellBackgroundColor = isDarkMode ? '#0D0D0F' : '#FFFFFF';
+
+  return (
+    <View style={[styles.root, {backgroundColor: shellBackgroundColor}]}>
+      <StatusBar
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+        translucent
+      />
+      {children}
+    </View>
+  );
+};
 
 const App = () => {
   const [booting, setBooting] = useState(true);
@@ -44,6 +67,7 @@ const App = () => {
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
   const [fcmToken, setFcmToken] = useState('');
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
+  const userUid = user?.uid || '';
   const signUpInProgress = useRef(false);
   const usageSyncInFlightRef = useRef(false);
   const setUsageByDaySeconds = useAppUsageStore(state => state.setUsageByDaySeconds);
@@ -63,9 +87,10 @@ const App = () => {
 
       const token = await nextUser.getIdToken(true);
       const body: {displayName?: string; fcmToken?: string} = {};
+      const normalizedDisplayName = displayName?.trim() || nextUser.displayName?.trim() || '';
 
-      if (displayName) {
-        body.displayName = displayName;
+      if (normalizedDisplayName) {
+        body.displayName = normalizedDisplayName;
       }
       if (fcmToken) {
         body.fcmToken = fcmToken;
@@ -201,9 +226,21 @@ const App = () => {
     let active = true;
 
     const hydrateLocalUsage = async () => {
+      setUsagePersistenceScope(userUid || 'anonymous');
+      await migrateLegacyUsageIntoCurrentScope();
+
       const persistedUsage = await loadPersistedUsageByDaySeconds();
       if (active) {
+        // Reset the live session boundary when switching accounts so usage is not mixed.
+        useAppUsageStore.getState().endActiveSession();
         setUsageByDaySeconds(persistedUsage);
+        if (AppState.currentState === 'active') {
+          useAppUsageStore.getState().beginActiveSession();
+        }
+      }
+
+      if (userUid) {
+        await syncPendingUsageSessions();
       }
     };
 
@@ -214,7 +251,7 @@ const App = () => {
     return () => {
       active = false;
     };
-  }, [setUsageByDaySeconds, user?.uid]);
+  }, [setUsageByDaySeconds, syncPendingUsageSessions, userUid]);
 
   useEffect(() => {
     beginActiveSession();
@@ -360,9 +397,9 @@ const App = () => {
   return (
     <SafeAreaProvider>
     <ThemedAlertProvider>
+    <ThemedToastProvider>
       <ThemeProvider>
-        <View style={styles.root}>
-          <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <ThemedAppShell>
           {showLaunchSplash || booting ? (
             <LaunchSplashScreen />
           ) : shouldAllowAuthenticatedApp ? (
@@ -383,8 +420,9 @@ const App = () => {
               onOpenSignUp={() => setActiveScreen('signUp')}
             />
           )}
-        </View>
+        </ThemedAppShell>
       </ThemeProvider>
+    </ThemedToastProvider>
     </ThemedAlertProvider>
     </SafeAreaProvider>
   );

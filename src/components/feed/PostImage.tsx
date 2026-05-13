@@ -1,10 +1,11 @@
 // ─────────────────────────────────────────────
 //  PostImage — Full-width post image with fade overlay
 // ─────────────────────────────────────────────
-import React, { useEffect, useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
-  View, Image, ActivityIndicator, StyleSheet, Dimensions, Pressable,
+  View, Image, ActivityIndicator, StyleSheet, Dimensions, Pressable, Animated,
 } from 'react-native';
+import FastImage from '@d11/react-native-fast-image';
 import LinearGradient from 'react-native-linear-gradient';
 import Video from 'react-native-video';
 import Svg, { Path, Line } from 'react-native-svg';
@@ -73,6 +74,18 @@ const SoundIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
   </Svg>
 );
 
+const PlayIcon = () => (
+  <Svg width={50} height={50} viewBox="0 0 24 24" fill="rgba(255,255,255,0.9)">
+    <Path d="M8 5v14l11-7z" />
+  </Svg>
+);
+
+const PauseIcon = () => (
+  <Svg width={50} height={50} viewBox="0 0 24 24" fill="rgba(255,255,255,0.9)">
+    <Path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+  </Svg>
+);
+
 export const PostImage: React.FC<PostImageProps> = ({
   uri,
   aspectRatio = 1,
@@ -84,12 +97,46 @@ export const PostImage: React.FC<PostImageProps> = ({
 }) => {
   const [loading, setLoading] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
+  const [isManualPaused, setIsManualPaused] = useState(false);
+  const [showIndicator, setShowIndicator] = useState(false);
+  const indicatorAnim = useRef(new Animated.Value(0)).current;
+  
   const [isPausedByUser, setIsPausedByUser] = useState(false);
   // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
   const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
   const imageHeight = CARD_W / clampedAspectRatio;
   const isVideo = mediaType === 'video' ;
   const fallbackImageUri = posterUri || uri;
+
+  useEffect(() => {
+    if (!shouldPlay) {
+      setIsManualPaused(false);
+    }
+  }, [shouldPlay]);
+
+  const togglePause = () => {
+    if (!isVideo) return;
+    
+    const nextPaused = !isManualPaused;
+    setIsManualPaused(nextPaused);
+    
+    // Show indicator
+    setShowIndicator(true);
+    indicatorAnim.setValue(0);
+    Animated.sequence([
+      Animated.timing(indicatorAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.delay(400),
+      Animated.timing(indicatorAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(() => setShowIndicator(false));
+  };
 
   useEffect(() => {
     setLoading(true);
@@ -111,11 +158,24 @@ export const PostImage: React.FC<PostImageProps> = ({
     setIsMuted((prev) => !prev);
   };
 
+  const indicatorStyle = {
+    opacity: indicatorAnim,
+    transform: [
+      {
+        scale: indicatorAnim.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.5, 1],
+        }),
+      },
+    ],
+  };
+
   return (
     <View style={[styles.wrapper, { height: imageHeight }]}>
       <DoubleTapToLike
         isLiked={isLiked}
         onLike={onLike}
+        onSingleTap={togglePause}
       >
         {isVideo ? (
           <>
@@ -127,7 +187,7 @@ export const PostImage: React.FC<PostImageProps> = ({
                 useTextureView
                 resizeMode="cover"
                 repeat
-                paused={!shouldPlay}
+                paused={!shouldPlay || isManualPaused}
                 muted={isMuted}
                 controls={false}
                 ignoreSilentSwitch="ignore"
@@ -139,6 +199,12 @@ export const PostImage: React.FC<PostImageProps> = ({
                 onLoad={() => setLoading(false)}
                 onError={() => setLoading(false)}
               />
+
+            {showIndicator && (
+              <Animated.View style={[styles.indicatorOverlay, indicatorStyle]}>
+                {isManualPaused ? <PauseIcon /> : <PlayIcon />}
+              </Animated.View>
+            )}
           ) : (
             <Image
               source={{ uri: fallbackImageUri }}
@@ -158,10 +224,14 @@ export const PostImage: React.FC<PostImageProps> = ({
             </Pressable>
           </>
         ) : (
-          <Image
-            source={{ uri: fallbackImageUri }}
+          <FastImage
+            source={{ 
+              uri: fallbackImageUri,
+              priority: FastImage.priority.normal,
+              cache: FastImage.cacheControl.immutable,
+            }}
             style={StyleSheet.absoluteFill}
-            resizeMode="cover"
+            resizeMode={FastImage.resizeMode.cover}
             onLoad={() => setLoading(false)}
           onError={() => setLoading(false)}
           />
@@ -196,6 +266,13 @@ const styles = StyleSheet.create({
     alignItems:     'center',
     justifyContent: 'center',
     backgroundColor: Colors.bg.tertiary,
+  },
+
+  indicatorOverlay: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 10,
   },
 
   bottomFade: {

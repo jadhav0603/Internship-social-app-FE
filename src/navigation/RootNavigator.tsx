@@ -33,7 +33,10 @@ import {
 import { type NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
-  MainTabs: NavigatorScreenParams<AppTabParamList> | undefined;
+  MainTabs: {
+    screen?: keyof AppTabParamList;
+    params?: any;
+  } | NavigatorScreenParams<AppTabParamList> | undefined;
   Profile: undefined;
   UserProfile: ProfileRouteParams;
   FriendsList: FriendsListRouteParams;
@@ -57,10 +60,10 @@ export type RootStackParamList = {
 };
 
 export type AppTabParamList = {
-  Home: undefined;
+  Home: {sharedPostId?: string} | undefined;
   Search: undefined;
   Profile: undefined;
-  Reels: ReelsRouteParams;
+  Reels: {focusReelId?: string} | ReelsRouteParams;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();

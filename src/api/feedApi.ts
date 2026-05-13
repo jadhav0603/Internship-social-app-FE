@@ -35,10 +35,11 @@ const readJsonPayload = async <TData>(response: Response): Promise<BackendRespon
 };
 
 const getAuthToken = async (): Promise<string> => {
-  const token = await auth().currentUser?.getIdToken();
-  if (!token) {
+  const currentUser = auth().currentUser;
+  if (!currentUser) {
     throw new Error('User is not authenticated.');
   }
+  const token = await currentUser.getIdToken();
   return token;
 };
 
@@ -119,7 +120,6 @@ export const feedApi = {
     try {
       return await callFeedApi('/stories', 'GET');
     } catch {
-      await new Promise<void>((resolve) => setTimeout(resolve, 300));
       return MOCK_STORIES;
     }
   },

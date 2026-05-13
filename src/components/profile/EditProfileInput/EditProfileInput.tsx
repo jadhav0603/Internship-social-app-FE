@@ -1,5 +1,6 @@
 import React from 'react';
 import {Text, TextInput, View} from 'react-native';
+import {useTheme} from '../../../context/ThemeContext';
 import {Colors} from '../../../theme';
 import {editProfileInputStyles as styles} from './EditProfileInput.style';
 
@@ -22,10 +23,12 @@ export const EditProfileInput: React.FC<EditProfileInputProps> = ({
   maxLength,
   helperText,
 }) => {
+  const {isDarkMode} = useTheme();
+
   return (
     <View style={styles.fieldWrap}>
-      <View style={styles.inputShell}>
-        <Text style={styles.label}>{label}</Text>
+      <View style={[styles.inputShell, !isDarkMode ? styles.inputShellLight : null]}>
+        <Text style={[styles.label, !isDarkMode ? styles.labelLight : null]}>{label}</Text>
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -33,10 +36,18 @@ export const EditProfileInput: React.FC<EditProfileInputProps> = ({
           placeholderTextColor={Colors.text.tertiary}
           multiline={multiline}
           maxLength={maxLength}
-          style={[styles.input, multiline ? styles.multilineInput : null]}
+          style={[
+            styles.input,
+            !isDarkMode ? styles.inputLight : null,
+            multiline ? styles.multilineInput : null,
+          ]}
         />
       </View>
-      {helperText ? <Text style={styles.helperText}>{helperText}</Text> : null}
+      {helperText ? (
+        <Text style={[styles.helperText, !isDarkMode ? styles.helperTextLight : null]}>
+          {helperText}
+        </Text>
+      ) : null}
     </View>
   );
 };

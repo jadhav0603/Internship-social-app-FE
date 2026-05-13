@@ -12,6 +12,7 @@ type ProfilePost = {
   postType?: 'text' | 'image' | 'video';
   mediaType?: 'image' | 'video';
   thumbnailUrl?: string;
+  isActive?: boolean;
   textStyle?: {
     backgroundColor?: string;
     textColor?: string;
@@ -31,17 +32,22 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = memo(({
   posts,
   onPressPost,
 }) => {
+  const visiblePosts = useMemo(
+    () => posts.filter(post => post.isActive !== false),
+    [posts],
+  );
+
   const filteredPosts = useMemo(
     () =>
       activeTab === 'images'
-        ? posts.filter(post => post.postType === 'image' || post.mediaType === 'image')
+        ? visiblePosts.filter(post => post.postType === 'image' || post.mediaType === 'image')
         : activeTab === 'videos'
-          ? posts.filter(post => post.postType === 'video' || post.mediaType === 'video')
-          : posts,
+          ? visiblePosts.filter(post => post.postType === 'video' || post.mediaType === 'video')
+          : visiblePosts,
     [activeTab, posts],
   );
 
-  if (loading && posts.length === 0) {
+  if (loading && visiblePosts.length === 0) {
     return (
       <View style={styles.loadingWrap}>
         <ActivityIndicator size="large" color={Colors.accent.purple} />

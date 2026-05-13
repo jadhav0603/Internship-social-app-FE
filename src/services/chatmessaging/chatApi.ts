@@ -24,15 +24,27 @@ export type ChatAttachment = {
   resourceType?: string;
 };
 
+export type SharedContentPayload = {
+  contentType: 'post' | 'reel';
+  postId: string;
+  thumbnailUrl: string;
+  mediaUrl: string;
+  caption: string;
+  authorName: string;
+  authorAvatar: string;
+  authorId: string;
+};
+
 export type ChatMessage = {
   id: string;
   conversationId: string;
   sessionId: string;
   senderId: string;
   clientMessageId?: string | null;
-  type: 'text' | 'media' | 'image' | 'emoji' | 'system';
+  type: 'text' | 'media' | 'image' | 'emoji' | 'system' | 'shared_content';
   text: string;
   attachments: ChatAttachment[];
+  sharedContent?: SharedContentPayload | null;
   isActive?: boolean;
   editedAt: string | null;
   deletedForEveryoneAt: string | null;
@@ -260,7 +272,7 @@ export const sendChatMessage = (
   body: {
     text?: string;
     attachments?: ChatAttachment[];
-    type?: 'text' | 'media' | 'image' | 'emoji';
+    type?: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
     participantUserId?: string;
   },
 ) =>
@@ -306,6 +318,27 @@ export const deleteConversationMessages = (
     messageIds: string[];
     messages: ChatMessage[];
   }>(`/chat/conversations/${conversationId}/messages/delete`, {
+    method: 'POST',
+    body,
+  });
+
+export type ShareContentResult = {
+  results: Array<{
+    recipientUserId: string;
+    conversationId: string;
+    messageId: string;
+    success: boolean;
+    message?: string;
+  }>;
+  sharesCount: number;
+};
+
+export const shareContentToChats = (body: {
+  postId: string;
+  contentType: 'post' | 'reel';
+  recipientUserIds: string[];
+}) =>
+  callChatApi<ShareContentResult>('/chat/share-content', {
     method: 'POST',
     body,
   });
