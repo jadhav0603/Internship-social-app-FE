@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import auth from '@react-native-firebase/auth';
-import {useFocusEffect, useNavigation} from '@react-navigation/native';
+import {type RouteProp, useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useSharedValue,
+  type SharedValue,
 } from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {FeedHeader} from '../../components/feed/FeedHeader';
@@ -23,6 +24,8 @@ import {PostCard} from '../../components/feed/PostCard';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
+import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
+import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
 import {NAV} from '../../global/constants';
 import {useFeed} from '../../hooks/useFeed';
@@ -82,6 +85,49 @@ const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
   ) : null,
 );
 
+type FeedItemProps = {
+  item: Post;
+  index: number;
+  scrollY: SharedValue<number>;
+  handleLike: (id: string) => void;
+  handleBookmark: (id: string) => void;
+  setCommentsPost: (post: Post) => void;
+  setLikesPost: (post: Post) => void;
+  handleOpenProfileFromPost: (post: Post) => void;
+  setSharePost: (post: Post) => void;
+  highlightedPostId: string | null;
+};
+
+const FeedItem = React.memo(({
+  item,
+  index,
+  scrollY,
+  handleLike,
+  handleBookmark,
+  setCommentsPost,
+  setLikesPost,
+  handleOpenProfileFromPost,
+  setSharePost,
+  highlightedPostId,
+}: FeedItemProps) => {
+  return (
+    <View>
+      <PostCard
+        post={item}
+        scrollY={scrollY}
+        onLike={handleLike}
+        onBookmark={handleBookmark}
+        onCommentPress={setCommentsPost}
+        onLikesPress={setLikesPost}
+        onPressProfile={handleOpenProfileFromPost}
+        onShare={setSharePost}
+        style={highlightedPostId === item.id ? styles.highlightedCard : undefined}
+      />
+      {(index + 1) % 10 === 0 && <SuggestedUsersRow />}
+    </View>
+  );
+});
+
 export const HomeScreen: React.FC = () => {
   const listRef = useRef<Animated.FlatList<Post>>(null);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -110,6 +156,31 @@ export const HomeScreen: React.FC = () => {
     handleLike,
     handleBookmark,
   } = useFeed();
+
+  const route = useRoute<RouteProp<RootStackParamList, 'MainTabs'>>();
+  const sharedPostId = (route.params as any)?.params?.sharedPostId || (route.params as any)?.sharedPostId;
+  const [sharePost, setSharePost] = useState<Post | null>(null);
+  const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sharedPostId || posts.length === 0) return;
+
+    const postIndex = posts.findIndex(p => p.id === sharedPostId);
+    if (postIndex >= 0) {
+      listRef.current?.scrollToIndex({
+        index: postIndex,
+        animated: true,
+        viewPosition: 0.5,
+      });
+      
+      setHighlightedPostId(sharedPostId);
+      setTimeout(() => setHighlightedPostId(null), 3000);
+      
+      // Clear navigation params
+      navigation.setParams({ params: { sharedPostId: undefined } } as any);
+    }
+  }, [sharedPostId, posts, navigation]);
+
 
   useEffect(() => {
     loadFeed();
@@ -299,18 +370,27 @@ export const HomeScreen: React.FC = () => {
   );
 
   const renderItem: ListRenderItem<Post> = useCallback(
-    ({item}) => (
-      <PostCard
-        post={item}
+    ({item, index}) => (
+      <FeedItem
+        item={item}
+        index={index}
         scrollY={scrollY}
-        onLike={handleLike}
-        onBookmark={handleBookmark}
-        onCommentPress={post => setCommentsPost(post)}
-        onLikesPress={post => setLikesPost(post)}
-        onPressProfile={handleOpenProfileFromPost}
+        handleLike={handleLike}
+        handleBookmark={handleBookmark}
+        setCommentsPost={setCommentsPost}
+        setLikesPost={setLikesPost}
+        handleOpenProfileFromPost={handleOpenProfileFromPost}
+        setSharePost={setSharePost}
+        highlightedPostId={highlightedPostId}
       />
     ),
-    [handleBookmark, handleLike, handleOpenProfileFromPost, scrollY],
+    [
+      handleBookmark,
+      handleLike,
+      handleOpenProfileFromPost,
+      scrollY,
+      highlightedPostId,
+    ],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
@@ -423,8 +503,27 @@ export const HomeScreen: React.FC = () => {
         post={likesPost}
         onClose={() => setLikesPost(null)}
       />
+      
+      <ShareContentModal
+        visible={Boolean(sharePost)}
+        contentType="post"
+        postId={sharePost?.id || ''}
+        thumbnailUrl={sharePost?.media?.thumbnailUrl || sharePost?.imageUrl || sharePost?.mediaUrl || ''}
+        mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
+        caption={sharePost?.caption || ''}
+        authorName={sharePost?.user?.displayName || ''}
+        authorAvatar={sharePost?.user?.photoURL || ''}
+        authorId={sharePost?.user?.id || ''}
+        onClose={() => setSharePost(null)}
+        onShareComplete={(newCount) => {
+          if (sharePost) {
+            updatePost(sharePost.id, (p) => ({ ...p, sharesCount: newCount }));
+          }
+        }}
+      />
     </View>
   );
+
 };
 
 const styles = StyleSheet.create({
@@ -452,5 +551,15 @@ const styles = StyleSheet.create({
   footer: {
     paddingVertical: 20,
     alignItems: 'center',
+  },
+  highlightedCard: {
+    borderWidth: 2,
+    borderColor: Colors.accent.purple,
+    borderRadius: 16,
+    shadowColor: Colors.accent.purple,
+    shadowOffset: {width: 0, height: 0},
+    shadowOpacity: 0.5,
+    shadowRadius: 10,
+    elevation: 5,
   },
 });

@@ -36,9 +36,10 @@ const socialClient = axios.create({
 });
 
 socialClient.interceptors.request.use(async config => {
-  const token = await auth().currentUser?.getIdToken();
-
-  if (token) {
+  const currentUser = auth().currentUser;
+  
+  if (currentUser) {
+    const token = await currentUser.getIdToken();
     config.headers.Authorization = `Bearer ${token}`;
   }
 

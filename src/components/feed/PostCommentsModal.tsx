@@ -678,7 +678,8 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     let cancelled = false;
 
     const hydrateCurrentUser = async () => {
-      const token = await auth().currentUser?.getIdToken();
+      const user = auth().currentUser;
+      const token = await user?.getIdToken();
 
       if (!token) {
         return;

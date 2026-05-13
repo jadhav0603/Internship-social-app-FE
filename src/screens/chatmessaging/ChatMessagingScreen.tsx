@@ -1127,37 +1127,61 @@ const ChatMessagingScreen = () => {
     [refreshChatDirectory],
   );
 
-  const handleConversationStateUpdate = useCallback(
-    (
-      conversationId: string,
-      updates: Partial<
-        Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>
-      >,
-    ) => {
-      if (!conversationId) {
-        return;
-      }
+  const handlePressSharedContent = useCallback(
+  (
+    content: import('../../services/chatmessaging/chatApi').SharedContentPayload,
+  ) => {
+    if (content.contentType === 'reel') {
+      navigation.navigate('MainTabs', {
+        screen: 'Reels',
+        params: {focusReelId: content.postId},
+      });
+    } else {
+      navigation.navigate('MainTabs', {
+        screen: 'Home',
+        params: {sharedPostId: content.postId},
+      });
+    }
+  },
+  [navigation],
+);
 
-      setConversations(current =>
-        sortConversations(
-          current.map(conversation =>
-            conversation.id === conversationId
-              ? {...conversation, ...updates}
-              : conversation,
-          ),
+const handleConversationStateUpdate = useCallback(
+  (
+    conversationId: string,
+    updates: Partial<
+      Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>
+    >,
+  ) => {
+    if (!conversationId) {
+      return;
+    }
+
+    setConversations(current =>
+      sortConversations(
+        current.map(conversation =>
+          conversation.id === conversationId
+            ? {...conversation, ...updates}
+            : conversation,
         ),
-      );
-      setSelectedConversation(current =>
-        current?.id === conversationId ? {...current, ...updates} : current,
-      );
+      ),
+    );
 
-      if (updates.isMutedMessages !== undefined) {
-        upsertConversationPreferences(conversationId, {
-          isMutedMessages: updates.isMutedMessages,
-        });
-      }
-    },
-    [upsertConversationPreferences],
+    setSelectedConversation(current =>
+      current?.id === conversationId
+        ? {...current, ...updates}
+        : current,
+    );
+
+    if (updates.isMutedMessages !== undefined) {
+      upsertConversationPreferences(conversationId, {
+        isMutedMessages: updates.isMutedMessages,
+      });
+    }
+  },
+  [upsertConversationPreferences],
+);
+
   );
 
   const screen = useMemo(() => {
@@ -1191,6 +1215,7 @@ const ChatMessagingScreen = () => {
         onSendMessage={handleSendMessage}
         onDeleteMessages={handleDeleteMessages}
         onClearConversation={handleClearConversation}
+        onPressSharedContent={handlePressSharedContent}
       />
     );
   }, [
@@ -1205,6 +1230,7 @@ const ChatMessagingScreen = () => {
     handleConversationStateUpdate,
     handleSendMessage,
     handleTypingChange,
+    handlePressSharedContent,
     handleOpenParticipantProfile,
     messages,
     navigation,

@@ -24,6 +24,7 @@ import {
 import {setCachedProfile} from './src/services/profile';
 import { Colors } from './src/theme';
 import ThemedAlertProvider from './src/components/common/ThemedAlert';
+import ThemedToastProvider from './src/components/common/ThemedToast';
 import {ThemeProvider} from './src/context/ThemeContext';
 import {useAppUsageStore} from './src/store/appUsageStore';
 import {
@@ -360,6 +361,7 @@ const App = () => {
   return (
     <SafeAreaProvider>
     <ThemedAlertProvider>
+    <ThemedToastProvider>
       <ThemeProvider>
         <View style={styles.root}>
           <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
@@ -385,6 +387,7 @@ const App = () => {
           )}
         </View>
       </ThemeProvider>
+    </ThemedToastProvider>
     </ThemedAlertProvider>
     </SafeAreaProvider>
   );

@@ -22,8 +22,16 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
-import {errorCodes, isErrorWithCode, pick, types} from '@react-native-documents/picker';
+import {
+  launchCamera,
+  launchImageLibrary,
+} from 'react-native-image-picker';
+import {
+  errorCodes,
+  isErrorWithCode,
+  pick,
+  types,
+} from '@react-native-documents/picker';
 import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -32,8 +40,10 @@ import {
   type ChatAttachment,
   type ChatConversationSummary,
   type ChatMessage,
+  type SharedContentPayload,
   uploadChatImages,
 } from '../../services/chatmessaging/chatApi';
+import {SharedContentBubble} from '../../components/chatmessaging/SharedContentBubble';
 import {colors, spacing} from '../../theme';
 
 type DraftMedia = {
@@ -63,13 +73,14 @@ type ChatConversationScreenProps = {
   onSendMessage: (payload: {
     text: string;
     attachments: ChatAttachment[];
-    type: 'text' | 'media' | 'image' | 'emoji';
+    type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
   }) => Promise<void>;
   onDeleteMessages: (payload: {
     messageIds: string[];
     scope: 'self' | 'everyone';
   }) => Promise<void>;
   onClearConversation: () => Promise<void>;
+  onPressSharedContent?: (content: SharedContentPayload) => void;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -317,6 +328,7 @@ const MessageBubble = memo(
     selectionEnabled,
     onPressMessage,
     onLongPressMessage,
+    onPressSharedContent,
   }: {
     item: ChatMessage;
     isMine: boolean;
@@ -326,6 +338,7 @@ const MessageBubble = memo(
     selectionEnabled: boolean;
     onPressMessage: (message: ChatMessage) => void;
     onLongPressMessage: (message: ChatMessage) => void;
+    onPressSharedContent?: (content: SharedContentPayload) => void;
   }) => {
     const imageAttachments = item.attachments.filter(
       attachment =>
@@ -452,6 +465,14 @@ const MessageBubble = memo(
             </View>
           ) : null}
 
+          {item.type === 'shared_content' && item.sharedContent ? (
+            <SharedContentBubble
+              sharedContent={item.sharedContent}
+              onPress={() => onPressSharedContent?.(item.sharedContent!)}
+            />
+          ) : null}
+
+
           {isDeletedMessage ? (
             <Text style={styles.deletedMessageText}>Message deleted</Text>
           ) : item.text ? (
@@ -562,6 +583,7 @@ const ChatConversationScreen = ({
   onPressProfile,
   onSendMessage,
   onTypingChange,
+  onPressSharedContent,
   sending,
   typingUserName,
 }: ChatConversationScreenProps) => {
@@ -1027,6 +1049,7 @@ const ChatConversationScreen = ({
           selectionEnabled={selectedMessageIds.length > 0}
           onPressMessage={handleMessagePress}
           onLongPressMessage={handleMessageLongPress}
+          onPressSharedContent={onPressSharedContent}
         />
       );
     },
@@ -1036,6 +1059,7 @@ const ChatConversationScreen = ({
       handleMessagePress,
       maxBubbleWidth,
       selectedMessageIds,
+      onPressSharedContent,
     ],
   );
 
