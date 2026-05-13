@@ -1192,6 +1192,26 @@ const ChatMessagingScreen = () => {
 
   const handlePressSharedContent = useCallback(
     (content: import('../../services/chatmessaging/chatApi').SharedContentPayload) => {
+      if (content.contentType === 'profile') {
+        const targetUserId = content.userId || content.authorId;
+
+        if (!targetUserId) {
+          return;
+        }
+
+        if (targetUserId === currentUserIdRef.current) {
+          navigation.navigate('Profile');
+          return;
+        }
+
+        navigation.navigate('UserProfile', {
+          userId: targetUserId,
+          displayName: content.name || content.authorName || content.username,
+          username: content.username,
+        });
+        return;
+      }
+
       if (content.contentType === 'reel') {
         navigation.navigate('MainTabs', {
           screen: 'Reels',

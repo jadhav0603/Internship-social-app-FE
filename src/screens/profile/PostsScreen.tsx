@@ -1,8 +1,14 @@
 import auth from '@react-native-firebase/auth';
-import {useRoute, type RouteProp} from '@react-navigation/native';
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Modal from 'react-native-modal';
+import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
@@ -16,14 +22,18 @@ import {type Post} from '../../types';
 import {postsScreenStyles as styles} from './PostsScreen.style';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
+type PostsNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const PostsScreen: React.FC = () => {
+  const navigation = useNavigation<PostsNavigationProp>();
   const route = useRoute<PostsRouteProp>();
   const params = route.params;
   const cachedProfile = getCachedProfile();
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
+  const [sharePost, setSharePost] = useState<Post | null>(null);
   const [menuPost, setMenuPost] = useState<Post | null>(null);
+  const [confirmDeletePost, setConfirmDeletePost] = useState<Post | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const routeProfileIdentifiers = useMemo(
@@ -139,6 +149,31 @@ export const PostsScreen: React.FC = () => {
     }
   }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
 
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user?.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (
+        targetFirebaseUid &&
+        currentFirebaseUid &&
+        targetFirebaseUid === currentFirebaseUid
+      ) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user?.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user?.displayName || post.user?.username,
+        username: post.user?.username,
+        source: 'search',
+      });
+    },
+    [navigation],
+  );
+
   const emptyText = useMemo(
     () =>
       params?.filter === 'videos'
@@ -165,6 +200,10 @@ export const PostsScreen: React.FC = () => {
   );
 
   const title = useMemo(() => params?.title || 'Posts', [params?.title]);
+  const useAnimatedSearchResultHeader = useMemo(
+    () => params?.source === 'post' && params?.origin === 'search',
+    [params?.origin, params?.source],
+  );
 
   const handleCommentPress = useCallback((post: Post) => {
     setCommentsPost(post);
@@ -205,7 +244,9 @@ export const PostsScreen: React.FC = () => {
   }, [deletingPostId, isOwnProfileFeed]);
 
   const handleDeletePost = useCallback(async () => {
-    if (!menuPost || deletingPostId) {
+    const activePost = confirmDeletePost ?? menuPost;
+
+    if (!activePost || deletingPostId) {
       return;
     }
 
@@ -215,7 +256,7 @@ export const PostsScreen: React.FC = () => {
       return;
     }
 
-    const activePostId = menuPost.id;
+    const activePostId = activePost.id;
     setDeletingPostId(activePostId);
 
     try {
@@ -224,6 +265,7 @@ export const PostsScreen: React.FC = () => {
 
       removePostById(activePostId);
       setMenuPost(null);
+      setConfirmDeletePost(null);
       setCommentsPost(current => (current?.id === activePostId ? null : current));
       setLikesPost(current => (current?.id === activePostId ? null : current));
       setPendingFocusCommentId(current => (commentsPost?.id === activePostId ? null : current));
@@ -250,7 +292,7 @@ export const PostsScreen: React.FC = () => {
     } finally {
       setDeletingPostId(null);
     }
-  }, [commentsPost?.id, deletingPostId, menuPost, removePostById]);
+  }, [commentsPost?.id, confirmDeletePost, deletingPostId, menuPost, removePostById]);
 
   return (
     <>
@@ -266,13 +308,19 @@ export const PostsScreen: React.FC = () => {
         onLike={handleLike}
         onLikesPress={handleLikesPress}
         onLoadMore={handleLoadMore}
-        onMenuPress={isOwnProfileFeed ? handleOpenPostMenu : undefined}
+        onPressProfile={
+          params?.source === 'post' && params?.origin === 'search'
+            ? handleOpenProfileFromPost
+            : undefined
+        }
         onRefresh={handleRefresh}
+        onShare={setSharePost}
         showMenu={true}
         posts={filteredPosts}
         refreshing={refreshing}
         title={title}
         initialPostId={params?.initialPostId}
+        useAnimatedSearchResultHeader={useAnimatedSearchResultHeader}
       />
 
       <Modal
@@ -291,16 +339,59 @@ export const PostsScreen: React.FC = () => {
             disabled={!menuPost || Boolean(deletingPostId)}
             style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
             onPress={() => {
-              void handleDeletePost();
+              if (!menuPost || deletingPostId) {
+                return;
+              }
+
+              setConfirmDeletePost(menuPost);
+              setMenuPost(null);
             }}>
             <Text style={styles.actionSheetButtonDangerText}>
-              {deletingPostId && menuPost?.id === deletingPostId ? 'Deleting...' : 'Delete Post'}
+              Delete Post
             </Text>
           </Pressable>
 
           <Pressable style={styles.actionSheetCancel} onPress={() => setMenuPost(null)}>
             <Text style={styles.actionSheetCancelText}>Cancel</Text>
           </Pressable>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={Boolean(confirmDeletePost)}
+        onBackdropPress={() => (deletingPostId ? null : setConfirmDeletePost(null))}
+        onBackButtonPress={() => (deletingPostId ? null : setConfirmDeletePost(null))}
+        style={styles.confirmModal}
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        backdropOpacity={0.52}
+        useNativeDriver>
+        <View style={styles.confirmCard}>
+          <Text style={styles.confirmTitle}>Delete Post</Text>
+          <Text style={styles.confirmMessage}>
+            Are you sure you want to delete this post? This action cannot be undone.
+          </Text>
+          <View style={styles.confirmActions}>
+            <Pressable
+              style={styles.confirmCancelButton}
+              onPress={() => setConfirmDeletePost(null)}
+              disabled={Boolean(deletingPostId)}>
+              <Text style={styles.confirmCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.confirmDeleteButton,
+                deletingPostId ? styles.confirmDeleteButtonDisabled : null,
+              ]}
+              onPress={() => {
+                void handleDeletePost();
+              }}
+              disabled={Boolean(deletingPostId)}>
+              <Text style={styles.confirmDeleteText}>
+                {deletingPostId ? 'Deleting...' : 'Delete'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </Modal>
 
@@ -317,6 +408,24 @@ export const PostsScreen: React.FC = () => {
         visible={Boolean(likesPost)}
         post={likesPost}
         onClose={handleCloseLikes}
+      />
+
+      <ShareContentModal
+        visible={Boolean(sharePost)}
+        contentType="post"
+        postId={sharePost?.id || ''}
+        thumbnailUrl={sharePost?.media?.thumbnailUrl || sharePost?.imageUrl || sharePost?.mediaUrl || ''}
+        mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
+        caption={sharePost?.caption || ''}
+        authorName={sharePost?.user?.displayName || ''}
+        authorAvatar={sharePost?.user?.avatarUrl || ''}
+        authorId={sharePost?.user?.id || ''}
+        onClose={() => setSharePost(null)}
+        onShareComplete={(newCount) => {
+          if (sharePost) {
+            updatePostById(sharePost.id, post => ({...post, sharesCount: newCount}));
+          }
+        }}
       />
     </>
   );
