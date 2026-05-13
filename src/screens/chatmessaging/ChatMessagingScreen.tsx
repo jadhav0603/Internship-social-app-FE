@@ -9,6 +9,7 @@ import {
   clearConversation,
   deleteConversationMessages,
   deleteConversation,
+  ensureConversation,
   fetchChatUsers,
   fetchConversations,
   sendChatMessage,
@@ -217,7 +218,7 @@ const createTempMessage = (
   payload: {
     text: string;
     attachments: ChatAttachment[];
-    type: 'text' | 'media' | 'image' | 'emoji';
+    type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
   },
 ): ChatMessage => {
   const now = new Date().toISOString();
@@ -310,6 +311,8 @@ const ChatMessagingScreen = () => {
   const route = useRoute<RouteProp<RootStackParamList, 'Messenger'>>();
   const routeConversationId = route.params?.conversationId?.trim() || '';
   const routeParticipantUserId = route.params?.participantUserId?.trim() || '';
+  const routeParticipantDisplayName =
+    route.params?.participantDisplayName?.trim() || '';
   const {
     hydrateUnread,
     setActiveConversationId,
@@ -677,10 +680,14 @@ const ChatMessagingScreen = () => {
     }
 
     syncSelectedConversationState(selectedConversation.id, {silent: true}).catch(() => {});
-  }, [selectedConversation?.id, syncSelectedConversationState]);
+  }, [selectedConversation, selectedConversation?.id, syncSelectedConversationState]);
 
   const openConversation = useCallback(
-    async (params: {conversationId?: string; participantUserId?: string}) => {
+    async (params: {
+      conversationId?: string;
+      participantUserId?: string;
+      participantDisplayName?: string;
+    }) => {
       setConversationLoading(true);
       setTypingUserName(null);
       typingStateRef.current = false;
@@ -730,12 +737,30 @@ const ChatMessagingScreen = () => {
         }
 
         if (!targetConversation && params.participantUserId) {
-          const directoryUser = users.find(
+          let directoryUser = users.find(
             user => user.id === params.participantUserId,
           );
 
           if (!directoryUser) {
-            throw new Error('Friend not found.');
+            try {
+              const ensuredConversation = await ensureConversation(
+                params.participantUserId,
+              );
+              targetConversation = ensuredConversation;
+            } catch {
+              directoryUser = {
+                id: params.participantUserId,
+                firebaseUid: '',
+                email: '',
+                displayName:
+                  params.participantDisplayName ||
+                  routeParticipantDisplayName ||
+                  'User',
+                photoURL: '',
+                existingConversationId: null,
+                lastLoginAt: '',
+              };
+            }
           }
 
           if (
@@ -745,10 +770,37 @@ const ChatMessagingScreen = () => {
             await leaveConversationRoom(selectedConversationRef.current.id);
           }
 
-          setMessages([]);
-          setSelectedConversation(buildPendingConversationSummary(directoryUser));
-          lastReadAtRef.current = null;
-          return;
+          if (targetConversation?.id) {
+            const detail = await joinConversationRoom(targetConversation.id, {
+              messageLimit: 50,
+            });
+
+            setSelectedConversation(detail.conversation);
+            setConversations(current =>
+              upsertConversationSummary(current, detail.conversation),
+            );
+            upsertConversationUnread(
+              detail.conversation.id,
+              detail.conversation.unreadCount,
+            );
+            lastReadAtRef.current =
+              detail.readState?.lastReadAt || new Date().toISOString();
+            setMessages(
+              applyConversationReceipts(
+                detail.messages.items,
+                detail.conversation,
+                currentUserIdRef.current,
+              ),
+            );
+            return;
+          }
+
+          if (directoryUser) {
+            setMessages([]);
+            setSelectedConversation(buildPendingConversationSummary(directoryUser));
+            lastReadAtRef.current = null;
+            return;
+          }
         }
 
         if (!targetConversation) {
@@ -793,7 +845,12 @@ const ChatMessagingScreen = () => {
         setConversationLoading(false);
       }
     },
-    [conversations, upsertConversationUnread, users],
+    [
+      conversations,
+      routeParticipantDisplayName,
+      upsertConversationUnread,
+      users,
+    ],
   );
 
   useEffect(() => {
@@ -831,6 +888,9 @@ const ChatMessagingScreen = () => {
       participantUserId: routeConversationId
         ? undefined
         : routeParticipantUserId || undefined,
+      participantDisplayName: routeConversationId
+        ? undefined
+        : routeParticipantDisplayName || undefined,
     })
       .then(() => {
         openedRouteTargetRef.current = routeTargetKey;
@@ -843,6 +903,7 @@ const ChatMessagingScreen = () => {
     currentUserId,
     openConversation,
     routeConversationId,
+    routeParticipantDisplayName,
     routeParticipantUserId,
   ]);
 
@@ -893,7 +954,7 @@ const ChatMessagingScreen = () => {
     async (payload: {
       text: string;
       attachments: ChatAttachment[];
-      type: 'text' | 'media' | 'image' | 'emoji';
+      type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
     }) => {
       if (!selectedConversationRef.current || !currentUserIdRef.current) {
         return;
@@ -1127,51 +1188,68 @@ const ChatMessagingScreen = () => {
     [refreshChatDirectory],
   );
 
+
+
   const handlePressSharedContent = useCallback(
-  (
-    content: import('../../services/chatmessaging/chatApi').SharedContentPayload,
-  ) => {
-    if (content.contentType === 'reel') {
-      navigation.navigate('MainTabs', {
-        screen: 'Reels',
-        params: {focusReelId: content.postId},
-      });
-    } else {
-      navigation.navigate('MainTabs', {
-        screen: 'Home',
-        params: {sharedPostId: content.postId},
-      });
-    }
-  },
-  [navigation],
-);
+    (content: import('../../services/chatmessaging/chatApi').SharedContentPayload) => {
+      if (content.contentType === 'profile') {
+        const targetUserId = content.userId || content.authorId;
 
-const handleConversationStateUpdate = useCallback(
-  (
-    conversationId: string,
-    updates: Partial<
-      Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>
-    >,
-  ) => {
-    if (!conversationId) {
-      return;
-    }
+        if (!targetUserId) {
+          return;
+        }
 
-    setConversations(current =>
-      sortConversations(
-        current.map(conversation =>
-          conversation.id === conversationId
-            ? {...conversation, ...updates}
-            : conversation,
+        if (targetUserId === currentUserIdRef.current) {
+          navigation.navigate('Profile');
+          return;
+        }
+
+        navigation.navigate('UserProfile', {
+          userId: targetUserId,
+          displayName: content.name || content.authorName || content.username,
+          username: content.username,
+        });
+        return;
+      }
+
+      if (content.contentType === 'reel') {
+        navigation.navigate('MainTabs', {
+          screen: 'Reels',
+          params: {focusReelId: content.postId},
+        });
+      } else {
+        navigation.navigate('MainTabs', {
+          screen: 'Home',
+          params: {sharedPostId: content.postId},
+        });
+      }
+    },
+    [navigation],
+  );
+
+  const handleConversationStateUpdate = useCallback(
+    (
+      conversationId: string,
+      updates: Partial<
+        Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>
+      >,
+    ) => {
+      if (!conversationId) {
+        return;
+      }
+
+      setConversations(current =>
+        sortConversations(
+          current.map(conversation =>
+            conversation.id === conversationId
+              ? {...conversation, ...updates}
+              : conversation,
+          ),
         ),
-      ),
-    );
-
-    setSelectedConversation(current =>
-      current?.id === conversationId
-        ? {...current, ...updates}
-        : current,
-    );
+      );
+      setSelectedConversation(current =>
+        current?.id === conversationId ? {...current, ...updates} : current,
+      );
 
     if (updates.isMutedMessages !== undefined) {
       upsertConversationPreferences(conversationId, {
@@ -1181,6 +1259,8 @@ const handleConversationStateUpdate = useCallback(
   },
   [upsertConversationPreferences],
 );
+
+
 
   const screen = useMemo(() => {
     if (!selectedConversation) {

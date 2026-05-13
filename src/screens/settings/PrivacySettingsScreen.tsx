@@ -1,10 +1,11 @@
 import React, {useEffect, useState} from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {Pressable, ScrollView, StatusBar, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {ThemeToggle} from '../../components/settings/ThemeToggle';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useTheme} from '../../context/ThemeContext';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {
   loadSettings,
   PrivacySettings,
@@ -45,6 +46,8 @@ const PRIVACY_ROWS: PrivacyRowConfig[] = [
 
 export const PrivacySettingsScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode} = useTheme();
   const [privacy, setPrivacy] = useState<PrivacySettings>({
     privateAccount: false,
     showActivityStatus: true,
@@ -100,6 +103,11 @@ export const PrivacySettingsScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Privacy Settings"

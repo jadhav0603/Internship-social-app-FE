@@ -39,6 +39,7 @@ type DisplayNotification = {
   content: string;
   postId?: string | null;
   commentId?: string | null;
+  createdAt: string;
   time: string;
   isRead: boolean;
 };
@@ -186,6 +187,7 @@ const toDisplayNotification = (item: ApiNotificationItem): DisplayNotification =
   isRead: item.isRead,
   postId: item.postId,
   commentId: item.commentId,
+  createdAt: item.createdAt,
   user: {
     id: item.actor?.id || '',
     name: item.actor?.displayName || 'Someone',
@@ -210,10 +212,25 @@ const fromFriendRequest = (request: FriendRequestItem): DisplayNotification | nu
       avatar: request.sender.photoURL || '',
     },
     content: 'sent you a friend request.',
+    createdAt: request.createdAt,
     time: formatRelativeTime(request.createdAt),
     isRead: false,
   };
 };
+
+const sortByNewest = (items: DisplayNotification[]) =>
+  [...items].sort((left, right) => {
+    const leftTime = new Date(left.createdAt).getTime();
+    const rightTime = new Date(right.createdAt).getTime();
+    const safeLeft = Number.isFinite(leftTime) ? leftTime : 0;
+    const safeRight = Number.isFinite(rightTime) ? rightTime : 0;
+
+    if (safeRight !== safeLeft) {
+      return safeRight - safeLeft;
+    }
+
+    return right.id.localeCompare(left.id);
+  });
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
@@ -259,14 +276,19 @@ export const NotificationScreen: React.FC = () => {
         .filter(item => item.type === 'friend_accepted')
         .map(toDisplayNotification);
 
-      const mergedRequestItems = [...mappedRequests, ...acceptedFriendNotifications];
+      const mergedRequestItems = sortByNewest([
+        ...mappedRequests,
+        ...acceptedFriendNotifications,
+      ]);
 
       const mappedActivity = notificationsResponse.items
         .filter(item => INTERACTION_TYPES.includes(item.type))
         .map(toDisplayNotification);
 
+      const sortedActivityItems = sortByNewest(mappedActivity);
+
       setRequestItems(mergedRequestItems);
-      setActivityItems(mappedActivity);
+      setActivityItems(sortedActivityItems);
       setPendingFriendRequestCount(friendRequestsResponse.total || mappedRequests.length);
       const unreadCount = notificationsResponse.items.filter(i => !i.isRead).length;
       setUnreadNotificationCount(unreadCount);
@@ -289,13 +311,12 @@ export const NotificationScreen: React.FC = () => {
 
   const filteredNotifications = useMemo(() => {
     if (activeFilter === 'activity') {
-      return activityItems;
+      return sortByNewest(activityItems);
     }
     if (activeFilter === 'requests') {
-      return requestItems;
+      return sortByNewest(requestItems);
     }
-    // All: friend requests first, then activity sorted by time
-    return [...requestItems, ...activityItems];
+    return sortByNewest([...requestItems, ...activityItems]);
   }, [activeFilter, requestItems, activityItems]);
 
   const unreadCount = useMemo(

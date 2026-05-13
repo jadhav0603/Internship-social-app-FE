@@ -15,20 +15,68 @@ export const SharedContentBubble: React.FC<SharedContentBubbleProps> = ({
   onPress,
 }) => {
   const isReel = sharedContent.contentType === 'reel';
+  const isProfile = sharedContent.contentType === 'profile';
+  const headerAvatarUri = isProfile
+    ? sharedContent.profilePhoto ||
+      sharedContent.authorAvatar ||
+      sharedContent.thumbnailUrl ||
+      ''
+    : sharedContent.authorAvatar || '';
+  const thumbnailUri = isProfile
+    ? sharedContent.profilePhoto ||
+      sharedContent.authorAvatar ||
+      sharedContent.thumbnailUrl ||
+      ''
+    : sharedContent.thumbnailUrl || '';
+  const fallbackLabel = (
+    isProfile
+      ? sharedContent.name || sharedContent.username || 'P'
+      : sharedContent.authorName || 'S'
+  )
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+  const title = isProfile
+    ? sharedContent.name || sharedContent.username || 'Profile'
+    : sharedContent.authorName || 'Unknown';
+  const description = isProfile
+    ? sharedContent.bio?.trim() ||
+      (sharedContent.username
+        ? `@${sharedContent.username.replace(/^@+/, '')}`
+        : 'Shared profile')
+    : sharedContent.caption || 'Shared content';
+  const contentTypeLabel = isProfile
+    ? 'Shared Profile'
+    : isReel
+    ? 'Shared Reel'
+    : 'Shared Post';
+  const ctaLabel = isProfile ? 'View Profile →' : `View ${isReel ? 'Reel' : 'Post'} →`;
 
   return (
     <Pressable onPress={onPress}>
       <GlassCard style={styles.container}>
         <View style={styles.header}>
-          <Image source={{uri: sharedContent.authorAvatar}} style={styles.authorAvatar} />
+          {headerAvatarUri ? (
+            <Image source={{uri: headerAvatarUri}} style={styles.authorAvatar} />
+          ) : (
+            <View style={[styles.authorAvatar, styles.avatarFallback]}>
+              <Text style={styles.avatarFallbackText}>{fallbackLabel}</Text>
+            </View>
+          )}
           <Text style={styles.authorName} numberOfLines={1}>
-            {sharedContent.authorName}
+            {title}
           </Text>
         </View>
 
         <View style={styles.content}>
           <View style={styles.thumbContainer}>
-            <Image source={{uri: sharedContent.thumbnailUrl}} style={styles.thumbnail} />
+            {thumbnailUri ? (
+              <Image source={{uri: thumbnailUri}} style={styles.thumbnail} />
+            ) : (
+              <View style={[styles.thumbnail, styles.thumbnailFallback]}>
+                <Text style={styles.thumbnailFallbackText}>{fallbackLabel}</Text>
+              </View>
+            )}
             {isReel && (
               <View style={styles.reelBadge}>
                 <Text style={styles.badgeText}>▶</Text>
@@ -38,16 +86,16 @@ export const SharedContentBubble: React.FC<SharedContentBubbleProps> = ({
           
           <View style={styles.meta}>
             <Text style={styles.contentType}>
-              {isReel ? 'Shared Reel' : 'Shared Post'}
+              {contentTypeLabel}
             </Text>
             <Text style={styles.caption} numberOfLines={2}>
-              {sharedContent.caption || 'Shared content'}
+              {description}
             </Text>
           </View>
         </View>
 
         <View style={styles.footer}>
-          <Text style={styles.ctaText}>View {isReel ? 'Reel' : 'Post'} →</Text>
+          <Text style={styles.ctaText}>{ctaLabel}</Text>
         </View>
       </GlassCard>
     </Pressable>
@@ -74,6 +122,15 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFallbackText: {
+    color: Colors.text.primary,
+    fontSize: 10,
+    fontWeight: Fonts.weight.bold,
+  },
   authorName: {
     color: Colors.text.primary,
     fontSize: Fonts.size.xs,
@@ -94,6 +151,16 @@ const styles = StyleSheet.create({
   thumbnail: {
     width: '100%',
     height: '100%',
+  },
+  thumbnailFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  thumbnailFallbackText: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.lg,
+    fontWeight: Fonts.weight.bold,
   },
   reelBadge: {
     position: 'absolute',

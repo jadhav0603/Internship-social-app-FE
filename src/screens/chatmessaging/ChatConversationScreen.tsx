@@ -73,7 +73,7 @@ type ChatConversationScreenProps = {
   onSendMessage: (payload: {
     text: string;
     attachments: ChatAttachment[];
-    type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
+    type: 'text' | 'media' | 'image' | 'emoji';
   }) => Promise<void>;
   onDeleteMessages: (payload: {
     messageIds: string[];
@@ -594,6 +594,7 @@ const ChatConversationScreen = ({
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showAttachSheet, setShowAttachSheet] = useState(false);
   const [showConversationActions, setShowConversationActions] = useState(false);
+  const [showClearChatConfirm, setShowClearChatConfirm] = useState(false);
   const [previewAttachment, setPreviewAttachment] =
     useState<ChatAttachment | null>(null);
   const [composerHeight, setComposerHeight] = useState(46);
@@ -601,6 +602,7 @@ const ChatConversationScreen = ({
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const [showSelectionActions, setShowSelectionActions] = useState(false);
   const [deletingMessages, setDeletingMessages] = useState(false);
+  const [clearingChat, setClearingChat] = useState(false);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<FlatList<ChatMessage> | null>(null);
 
@@ -944,7 +946,9 @@ const ChatConversationScreen = ({
 
   const handleClearChat = useCallback(async () => {
     try {
+      setClearingChat(true);
       await onClearConversation();
+      setShowClearChatConfirm(false);
       setShowConversationActions(false);
       clearSelection();
     } catch (error) {
@@ -952,6 +956,8 @@ const ChatConversationScreen = ({
         'Clear failed',
         error instanceof Error ? error.message : 'Unable to clear this chat.',
       );
+    } finally {
+      setClearingChat(false);
     }
   }, [clearSelection, onClearConversation]);
 
@@ -1320,12 +1326,52 @@ const ChatConversationScreen = ({
           <Text style={styles.sheetTitle}>Conversation options</Text>
           <Pressable
             style={styles.sheetAction}
-            onPress={handleClearChat}>
+            onPress={() => {
+              setShowConversationActions(false);
+              setShowClearChatConfirm(true);
+            }}>
             <Text style={styles.sheetActionTitle}>Clear chat</Text>
             <Text style={styles.sheetActionSubtitle}>
               Remove all visible messages from this chat for you, but keep the chat in the list.
             </Text>
           </Pressable>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={showClearChatConfirm}
+        onBackdropPress={() => !clearingChat && setShowClearChatConfirm(false)}
+        onBackButtonPress={() => !clearingChat && setShowClearChatConfirm(false)}
+        style={styles.bottomModal}
+        backdropOpacity={0.45}>
+        <View
+          style={[
+            styles.sheetCard,
+            {paddingBottom: Math.max(insets.bottom, spacing.md)},
+          ]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Clear chat?</Text>
+          <Text style={styles.sheetActionSubtitle}>
+            This will remove all visible messages from this chat for you.
+          </Text>
+          <View style={styles.confirmActionRow}>
+            <Pressable
+              style={[styles.confirmActionButton, styles.confirmActionCancel]}
+              onPress={() => setShowClearChatConfirm(false)}
+              disabled={clearingChat}>
+              <Text style={styles.confirmActionCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.confirmActionButton, styles.confirmActionDanger]}
+              onPress={handleClearChat}
+              disabled={clearingChat}>
+              {clearingChat ? (
+                <ActivityIndicator color={colors.textPrimary} size="small" />
+              ) : (
+                <Text style={styles.confirmActionDangerText}>Clear chat</Text>
+              )}
+            </Pressable>
+          </View>
         </View>
       </Modal>
 
@@ -1984,6 +2030,37 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     marginTop: 4,
+  },
+  confirmActionRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  confirmActionButton: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  confirmActionCancel: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  confirmActionDanger: {
+    backgroundColor: 'rgba(255,92,92,0.16)',
+    borderColor: 'rgba(255,92,92,0.32)',
+  },
+  confirmActionCancelText: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  confirmActionDangerText: {
+    color: '#FF8A8A',
+    fontSize: 14,
+    fontWeight: '700',
   },
   emojiSelectorWrap: {
     maxHeight: 300,

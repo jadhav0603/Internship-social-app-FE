@@ -16,6 +16,15 @@ type PostFeedResponse = {
   };
 };
 
+type SoftDeletePostResponse = {
+  success: boolean;
+  message?: string;
+  data?: {
+    id: string;
+    isActive: boolean;
+  };
+};
+
 export type PostFeedQueryParams = {
   authorId?: string;
   cursor?: string | null;
@@ -165,5 +174,28 @@ export const postsApi = {
       posts: payload.data.posts || [],
       nextCursor: payload.data.nextCursor || null,
     };
+  },
+  softDeletePost: async (
+    token: string,
+    postId: string,
+  ): Promise<{id: string; isActive: boolean}> => {
+    const response = await fetch(`${API_BASE_URL}/posts/${encodeURIComponent(postId)}`, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const payload = await readJsonResponse<SoftDeletePostResponse>(
+      response,
+      'The delete post endpoint returned an unexpected response. Check backend availability.',
+    );
+
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(payload.message || 'Unable to delete post.');
+    }
+
+    return payload.data;
   },
 };

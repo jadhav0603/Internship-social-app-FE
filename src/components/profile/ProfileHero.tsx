@@ -1,6 +1,9 @@
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
+import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
+import Svg, {Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme';
 import {profileHeroStyles as styles} from './ProfileHero.style';
 import {MutualFriendsRow, type MutualFriendsRowProps} from './MutualFriendsRow';
@@ -33,9 +36,29 @@ type ProfileHeroProps = {
   onTertiaryAction?: () => void;
   onPressHero?: () => void;
   onPressFriendsCount?: () => void;
+  onPressSavedCount?: () => void;
   mutualFriendsData?: Omit<MutualFriendsRowProps, 'onPress'>;
   onPressMutualFriends?: () => void;
 };
+
+const EditIcon: React.FC = () => (
+  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 20H8L18.5 9.5C19.33 8.67 19.33 7.33 18.5 6.5C17.67 5.67 16.33 5.67 15.5 6.5L5 17V20Z"
+      stroke={Colors.text.primary}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M13.5 8.5L16.5 11.5"
+      stroke={Colors.text.primary}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
 
 export const ProfileHero: React.FC<ProfileHeroProps> = ({
   displayName,
@@ -61,9 +84,52 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   canEditCoverImage = true,
   onPressHero,
   onPressFriendsCount,
+  onPressSavedCount,
   mutualFriendsData,
   onPressMutualFriends,
 }) => {
+  const {isDarkMode} = useTheme();
+  const heroCardGradient = isDarkMode
+    ? (['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)'] as const)
+    : (['rgba(255,255,255,0.96)', 'rgba(248,250,255,0.90)'] as const);
+  const coverTintStyle = isDarkMode
+    ? styles.coverTint
+    : [styles.coverTint, {backgroundColor: 'rgba(255,255,255,0.32)'}];
+  const coverHintBadgeStyle = isDarkMode
+    ? styles.coverHintBadge
+    : [styles.coverHintBadge, {backgroundColor: 'rgba(246,248,252,0.94)', borderColor: 'rgba(11,13,18,0.16)'}];
+  const coverHintTextStyle = isDarkMode
+    ? styles.coverHintText
+    : [styles.coverHintText, {color: '#0B0D12'}];
+  const identityBlockStyle = isDarkMode
+    ? styles.identityBlock
+    : [
+        styles.identityBlock,
+        {
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.10)',
+          borderRadius: 14,
+          paddingHorizontal: 12,
+          paddingVertical: 7,
+        },
+      ];
+  const primaryActionSolidTextStyle = isDarkMode
+    ? styles.primaryActionSolidText
+    : [styles.primaryActionSolidText, {color: '#0B0D12'}];
+  const primaryActionGhostStyle = isDarkMode
+    ? styles.primaryActionGhost
+    : [
+        styles.primaryActionGhost,
+        {
+          backgroundColor: '#FFFFFF',
+          borderColor: 'rgba(11,13,18,0.18)',
+        },
+      ];
+  const primaryActionGhostTextStyle = isDarkMode
+    ? styles.primaryActionGhostText
+    : [styles.primaryActionGhostText, {color: '#0B0D12'}];
+
   return (
     <View style={styles.heroSection}>
       <Pressable
@@ -91,29 +157,58 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             <ActivityIndicator color={Colors.text.primary} size="small" />
           </View>
         ) : null}
+
+        {canEditProfilePhoto && !isUploadingPhoto ? (
+          <View pointerEvents="none" style={styles.avatarEditBadge}>
+            <EditIcon />
+          </View>
+        ) : null}
       </Pressable>
 
       <View style={styles.heroCardShell}>
-        {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
-        <View style={styles.coverTint} />
+        <View style={styles.coverMediaContainer}>
+          {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
+          <View style={coverTintStyle} />
+          <View pointerEvents="none" style={styles.coverGlassOverlay} />
 
-        <LinearGradient
-          colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)']}
-          start={{x: 0, y: 0}}
-          end={{x: 1, y: 1}}
-          style={styles.heroCard}>
           {canEditCoverImage ? (
             <View style={styles.coverHintRow}>
-              <View style={styles.coverHintBadge}>
-                <Text style={styles.coverHintText}>
-                  {isUploadingCover ? 'Updating cover...' : 'Tap the cover to update it'}
+              <View style={coverHintBadgeStyle}>
+                <Text style={coverHintTextStyle}>
                 </Text>
               </View>
             </View>
           ) : null}
 
+          {canEditCoverImage && !isUploadingCover ? (
+            <View pointerEvents="none" style={styles.coverEditBadge}>
+              <EditIcon />
+            </View>
+          ) : null}
+
+          {canEditCoverImage ? (
+            <Pressable
+              style={styles.coverTapZone}
+              onPress={onPressHero}
+              disabled={isUploadingCover || !canEditCoverImage}
+            />
+          ) : null}
+        </View>
+
+        <LinearGradient
+          colors={heroCardGradient as unknown as string[]}
+          start={{x: 0, y: 0}}
+          end={{x: 1, y: 1}}
+          style={styles.heroCard}>
+          <BlurView
+            style={styles.blurFill}
+            blurType={isDarkMode ? 'dark' : 'light'}
+            blurAmount={18}
+            reducedTransparencyFallbackColor={isDarkMode ? '#14141B' : '#FFFFFF'}
+          />
+
           <View style={styles.heroHeader}>
-            <View style={styles.identityBlock}>
+            <View style={identityBlockStyle}>
               <Text style={styles.profileName}>{displayName}</Text>
               <Text style={styles.profileMeta}>{profileMeta}</Text>
             </View>
@@ -130,10 +225,10 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
               <Text style={styles.statValue}>{friendsCount}</Text>
               <Text style={styles.statLabel}>Friends</Text>
             </Pressable>
-            <View style={styles.statItem}>
+            <Pressable style={styles.statItem} onPress={onPressSavedCount}>
               <Text style={styles.statValue}>{savedCount}</Text>
               <Text style={styles.statLabel}>Saved</Text>
-            </View>
+            </Pressable>
           </View>
 
           {mutualFriendsData?.totalCount ? (
@@ -159,23 +254,16 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
               {isPrimaryActionLoading ? (
                 <ActivityIndicator color={Colors.bg.primary} size="small" />
               ) : (
-                <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+                <Text style={primaryActionSolidTextStyle}>{primaryActionLabel}</Text>
               )}
             </Pressable>
 
-            <Pressable style={styles.primaryActionGhost} onPress={onPressSecondaryAction}>
-              <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
+            <Pressable style={primaryActionGhostStyle} onPress={onPressSecondaryAction}>
+              <Text style={primaryActionGhostTextStyle}>{secondaryActionLabel}</Text>
             </Pressable>
           </View>
         </LinearGradient>
 
-        {canEditCoverImage ? (
-          <Pressable
-            style={styles.coverTapZone}
-            onPress={onPressHero}
-            disabled={isUploadingCover || !canEditCoverImage}
-          />
-        ) : null}
       </View>
     </View>
   );

@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {
   Pressable,
   ScrollView,
+  StatusBar,
   Text,
   TextInput,
   View,
@@ -9,14 +10,18 @@ import {
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useTheme} from '../../context/ThemeContext';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {loadSettings, saveProfile} from '../../services/settingsService';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
+import {Colors} from '../../theme';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'EditProfile'>;
 
 export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode} = useTheme();
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [saving, setSaving] = useState(false);
@@ -64,6 +69,11 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Edit Profile"
@@ -83,7 +93,7 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
             onChangeText={setDisplayName}
             style={settingsStyles.textInput}
             placeholder="Your name"
-            placeholderTextColor="rgba(255,255,255,0.35)"
+            placeholderTextColor={Colors.text.tertiary}
           />
         </View>
 
@@ -94,7 +104,7 @@ export const EditProfileScreen: React.FC<Props> = ({navigation}) => {
             onChangeText={setBio}
             style={[settingsStyles.textInput, settingsStyles.textInputMulti]}
             placeholder="Tell people a little about yourself"
-            placeholderTextColor="rgba(255,255,255,0.35)"
+            placeholderTextColor={Colors.text.tertiary}
             multiline
             numberOfLines={4}
           />

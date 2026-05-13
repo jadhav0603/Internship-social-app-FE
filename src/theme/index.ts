@@ -14,20 +14,48 @@ import { Colors } from './colors';
 import { Spacing } from './spacing';
 
 export const colors = {
-  background: Colors.bg.primary,
-  card: Colors.glass.surface,
-  cardBorder: Colors.glass.borderBright,
-  inputFill: Colors.glass.surfaceLight,
-  inputBorder: Colors.glass.border,
-  buttonFill: Colors.accent.purple,
-  buttonBorder: Colors.accent.purpleLight,
-  buttonGlow: Colors.accent.purple,
-  accent: Colors.accent.purpleLight,
-  accentStrong: Colors.accent.teal,
-  google: Colors.white,
-  textPrimary: Colors.text.primary,
-  textSecondary: Colors.text.secondary,
-  textMuted: Colors.text.tertiary,
+  get background() {
+    return Colors.bg.primary;
+  },
+  get card() {
+    return Colors.glass.surface;
+  },
+  get cardBorder() {
+    return Colors.glass.borderBright;
+  },
+  get inputFill() {
+    return Colors.glass.surfaceLight;
+  },
+  get inputBorder() {
+    return Colors.glass.border;
+  },
+  get buttonFill() {
+    return Colors.accent.purple;
+  },
+  get buttonBorder() {
+    return Colors.accent.purpleLight;
+  },
+  get buttonGlow() {
+    return Colors.accent.purple;
+  },
+  get accent() {
+    return Colors.accent.purpleLight;
+  },
+  get accentStrong() {
+    return Colors.accent.teal;
+  },
+  get google() {
+    return Colors.white;
+  },
+  get textPrimary() {
+    return Colors.text.primary;
+  },
+  get textSecondary() {
+    return Colors.text.secondary;
+  },
+  get textMuted() {
+    return Colors.text.tertiary;
+  },
 };
 
 export const spacing = Spacing;

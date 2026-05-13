@@ -70,6 +70,7 @@ export interface Post {
   sharesCount: number;
   isLiked: boolean;
   isBookmarked: boolean;
+  isActive?: boolean;
   textStyle?: TextPostStyle;
   createdAt: string;
   privacy?: 'public' | 'friends' | 'private';
