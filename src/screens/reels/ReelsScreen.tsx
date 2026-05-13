@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import auth from '@react-native-firebase/auth';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useRoute, type RouteProp } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
 import { reelsApi } from '../../api/reelsApi';
@@ -23,6 +24,7 @@ import { REEL_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.style
 import { type RootStackParamList } from '../../navigation/RootNavigator';
 import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { type Post } from '../../types';
+import { type ReelsRouteParams } from '../../navigation/routeParams';
 import {
   resolveFriendshipState,
   sendFriendRequest,
@@ -52,6 +54,7 @@ interface ReelComment {
 }
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ReelsRouteProp = RouteProp<{ Reels: ReelsRouteParams }, 'Reels'>;
 
 const BackIcon = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
@@ -145,10 +148,43 @@ const getReelUpdatesFromPost = (post: Post): Partial<Reel> => ({
   thumbnailUrl: post.thumbnailUrl,
 });
 
+const buildSharedReelPreview = (params: ReelsRouteParams) => {
+  if (params?.source !== 'shared' || !params.sharedReel?.videoUrl) {
+    return null;
+  }
+
+  return {
+    id: `shared-${params.sharedReel.postId || params.sharedReel.senderId || params.sharedReel.videoUrl}`,
+    mediaUrl: params.sharedReel.videoUrl,
+    thumbnailUrl: params.sharedReel.thumbnailUrl,
+    mediaType: 'video',
+    caption: '',
+    likesCount: 0,
+    commentsCount: 0,
+    savesCount: 0,
+    sharesCount: 0,
+    isLiked: false,
+    isFollowing: false,
+    isBookmarked: false,
+    author: {
+      id: params.sharedReel.senderId || '',
+      displayName: params.sharedReel.senderName,
+      photoURL: '',
+      firebaseUid: '',
+    },
+  } satisfies Reel;
+};
+
 export const ReelsScreen = () => {
   const isFocused = useIsFocused();
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ReelsRouteProp>();
+  const listRef = useRef<FlatList<Reel>>(null);
   const currentFirebaseUid = auth().currentUser?.uid || '';
+  const sharedReelPreview = useMemo(
+    () => buildSharedReelPreview(route.params),
+    [route.params],
+  );
   const {
     reels,
     setReels,
@@ -177,6 +213,10 @@ export const ReelsScreen = () => {
   const shareSheetY = useRef(new Animated.Value(0)).current;
   const isClosingShareRef = useRef(false);
   const isFetchingRef = useRef(false);
+  const displayReels = useMemo(
+    () => (sharedReelPreview ? [sharedReelPreview, ...reels] : reels),
+    [reels, sharedReelPreview],
+  );
 
   // ─── Fetch reels logic ──────────────────────────────────────────────────
   const fetchReels = useCallback(
@@ -221,6 +261,24 @@ export const ReelsScreen = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reels.length]);
 
+  const refreshReelsFromTop = useCallback(() => {
+    listRef.current?.scrollToOffset({offset: 0, animated: true});
+    setViewableIndex(0);
+    void fetchReels(true);
+  }, [fetchReels]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('tabPress' as never, () => {
+      if (!isFocused) {
+        return;
+      }
+
+      refreshReelsFromTop();
+    });
+
+    return unsubscribe;
+  }, [isFocused, navigation, refreshReelsFromTop]);
+
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (viewableItems.length > 0) {
       setViewableIndex(viewableItems[0].index ?? 0);
@@ -230,7 +288,10 @@ export const ReelsScreen = () => {
   const viewabilityConfig = useMemo(() => ({
     itemVisiblePercentThreshold: 50,
   }), []);
-  const activeVisibleReel = reels[viewableIndex];
+  const activeVisibleReel = displayReels[viewableIndex];
+  const isSharedPreviewVisible = Boolean(
+    sharedReelPreview && activeVisibleReel?.id === sharedReelPreview.id,
+  );
   const activeVisibleReelId = activeVisibleReel?.id;
   const activeVisibleReelIsLiked = activeVisibleReel?.isLiked ?? false;
   const activeVisibleReelLikes = activeVisibleReel?.likesCount ?? 0;
@@ -282,30 +343,30 @@ export const ReelsScreen = () => {
   }, []);
 
   useEffect(() => {
-    if (activeVisibleReelId) {
+    if (activeVisibleReelId && !isSharedPreviewVisible) {
       refreshReelLikes(
         activeVisibleReelId,
         activeVisibleReelFallbackRef.current.isLiked,
         activeVisibleReelFallbackRef.current.likesCount,
       );
     }
-  }, [activeVisibleReelId, refreshReelLikes]);
+  }, [activeVisibleReelId, isSharedPreviewVisible, refreshReelLikes]);
 
   useEffect(() => {
     const activeAuthorId = activeVisibleReel?.author?.id;
 
-    if (!isFocused || !activeAuthorId) {
+    if (!isFocused || !activeAuthorId || isSharedPreviewVisible) {
       return;
     }
 
     void syncFriendshipState(activeAuthorId);
-  }, [activeVisibleReel?.author?.id, isFocused, syncFriendshipState]);
+  }, [activeVisibleReel?.author?.id, isFocused, isSharedPreviewVisible, syncFriendshipState]);
 
   useEffect(() => {
     const activeAuthorId = activeVisibleReel?.author?.id;
     const activeState = activeAuthorId ? friendshipStateByAuthorId[activeAuthorId] : undefined;
 
-    if (!isFocused || !activeAuthorId || activeState?.state !== 'outgoing_pending') {
+    if (!isFocused || !activeAuthorId || isSharedPreviewVisible || activeState?.state !== 'outgoing_pending') {
       return;
     }
 
@@ -314,7 +375,7 @@ export const ReelsScreen = () => {
     }, 12000);
 
     return () => clearInterval(intervalId);
-  }, [activeVisibleReel?.author?.id, friendshipStateByAuthorId, isFocused, syncFriendshipState]);
+  }, [activeVisibleReel?.author?.id, friendshipStateByAuthorId, isFocused, isSharedPreviewVisible, syncFriendshipState]);
 
   const handleLike = useCallback(async (reelId: string, isLiked: boolean, currentLikes: number) => {
     const nextLiked = !isLiked;
@@ -561,12 +622,15 @@ export const ReelsScreen = () => {
       senderId,
       receiverIds: userIds,
     }).catch(() => {});
-  }, [activeShareReelId, selectedShareUserIds]);
+
+    closeShareSheet();
+  }, [activeShareReelId, closeShareSheet, selectedShareUserIds]);
 
   const renderItem = useCallback(
     ({ item, index }: { item: Reel; index: number }) => {
       const isVisible = isFocused && index === viewableIndex;
       const shouldPreload = isFocused && Math.abs(index - viewableIndex) <= 4;
+      const isSharedPreviewItem = Boolean(sharedReelPreview && item.id === sharedReelPreview.id);
       const authorFirebaseUid = item.author?.firebaseUid;
       const isOwnReel = Boolean(
         currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
@@ -583,6 +647,27 @@ export const ReelsScreen = () => {
         activeFriendshipState?.state === 'outgoing_pending' ||
         activeFriendshipState?.state === 'incoming_pending' ||
         Boolean(processingFriendIds[item.id]);
+
+      if (isSharedPreviewItem) {
+        return (
+          <View style={styles.reelContainer}>
+            <View style={styles.videoFrame}>
+              <ReelPlayer
+                url={item.mediaUrl}
+                thumbnailUrl={item.thumbnailUrl}
+                isVisible={isVisible}
+                shouldPreload={shouldPreload}
+              />
+              <View style={styles.sharedReelOverlay}>
+                <Text style={styles.sharedSenderName} numberOfLines={1}>
+                  {item.author?.displayName || 'User'}
+                </Text>
+              </View>
+            </View>
+          </View>
+        );
+      }
+
       return (
         <View style={styles.reelContainer}>
           <View style={styles.videoFrame}>
@@ -617,7 +702,7 @@ export const ReelsScreen = () => {
         </View>
       );
     },
-    [commentsByReel, currentFirebaseUid, handleDoubleTapLike, handleFollow, handleLike, handleSave, isFocused, openAuthorProfile, openComments, openRelatedDetails, openShareSheet, viewableIndex]
+    [commentsByReel, currentFirebaseUid, handleDoubleTapLike, handleFollow, handleLike, handleSave, isFocused, openAuthorProfile, openComments, openRelatedDetails, openShareSheet, sharedReelPreview, viewableIndex]
   );
 
   const getItemLayout = useCallback(
@@ -687,7 +772,7 @@ export const ReelsScreen = () => {
   }, [selectedShareUserIds, sentUserIds, toggleShareUser]);
 
   // ─── Loading / Error / Empty States ──────────────────────────────────────
-  if (isLoading && reels.length === 0) {
+  if (isLoading && displayReels.length === 0) {
     return (
       <View style={[styles.container, styles.centered]}>
         <StatusBar barStyle="light-content" translucent />
@@ -697,7 +782,7 @@ export const ReelsScreen = () => {
     );
   }
 
-  if (error && reels.length === 0) {
+  if (error && displayReels.length === 0) {
     return (
       <View style={[styles.container, styles.centered]}>
         <StatusBar barStyle="light-content" translucent />
@@ -720,7 +805,8 @@ export const ReelsScreen = () => {
         <BackIcon />
       </TouchableOpacity>
       <FlatList
-        data={reels}
+        ref={listRef}
+        data={displayReels}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         pagingEnabled
@@ -730,7 +816,7 @@ export const ReelsScreen = () => {
         onEndReached={() => fetchReels(false)}
         onEndReachedThreshold={0.5}
         getItemLayout={getItemLayout}
-        contentContainerStyle={reels.length === 0 ? styles.emptyListContent : undefined}
+        contentContainerStyle={displayReels.length === 0 ? styles.emptyListContent : undefined}
         removeClippedSubviews={false}
         maxToRenderPerBatch={8}
         windowSize={11}

@@ -32,6 +32,17 @@ export type SearchResultsRouteParams = {
   initialPostId?: string;
 };
 
+export type ReelsRouteParams = {
+  source?: 'shared';
+  sharedReel?: {
+    postId?: string;
+    videoUrl: string;
+    thumbnailUrl?: string;
+    senderId?: string;
+    senderName: string;
+  };
+} | undefined;
+
 export type PostFeedSourceConfig =
   | {
       type: 'profile';

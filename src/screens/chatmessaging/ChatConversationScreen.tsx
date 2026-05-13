@@ -28,12 +28,15 @@ import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path} from 'react-native-svg';
+import {useNavigation} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   type ChatAttachment,
   type ChatConversationSummary,
   type ChatMessage,
   uploadChatImages,
 } from '../../services/chatmessaging/chatApi';
+import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {colors, spacing} from '../../theme';
 
 type DraftMedia = {
@@ -229,6 +232,52 @@ const buildDraftAttachment = (
   resourceType: uploaded?.resourceType || item.kind,
 });
 
+const getSharedReelPreview = (
+  item: ChatMessage,
+  conversation: ChatConversationSummary,
+  currentUserId: string,
+) => {
+  try {
+    const payload = JSON.parse(item.text || '{}') as {
+      kind?: string;
+      postId?: string;
+      senderId?: string;
+      receiverId?: string;
+    };
+
+    if (payload.kind !== 'reel_share') {
+      return null;
+    }
+
+    const videoAttachment = item.attachments.find(
+      attachment =>
+        attachment.kind === 'video' || attachment.resourceType === 'video',
+    );
+
+    if (!videoAttachment?.url) {
+      return null;
+    }
+
+    const senderParticipant =
+      conversation.participants.find(participant => participant.id === item.senderId) ||
+      conversation.otherParticipant ||
+      conversation.participants.find(participant => participant.id !== currentUserId);
+
+    return {
+      postId: payload.postId,
+      videoUrl: videoAttachment.url,
+      thumbnailUrl: videoAttachment.thumbnailUrl,
+      senderId: payload.senderId || item.senderId,
+      senderName:
+        senderParticipant?.displayName ||
+        senderParticipant?.email ||
+        'User',
+    };
+  } catch {
+    return null;
+  }
+};
+
 // ── Professional SVG icons ─────────────────────────────────
 const BackArrowIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
@@ -313,6 +362,8 @@ const MessageBubble = memo(
     isMine,
     maxBubbleWidth,
     onPreviewImage,
+    conversation,
+    currentUserId,
     selected,
     selectionEnabled,
     onPressMessage,
@@ -322,6 +373,8 @@ const MessageBubble = memo(
     isMine: boolean;
     maxBubbleWidth: number;
     onPreviewImage: (attachment: ChatAttachment) => void;
+    conversation: ChatConversationSummary;
+    currentUserId: string;
     selected: boolean;
     selectionEnabled: boolean;
     onPressMessage: (message: ChatMessage) => void;
@@ -344,6 +397,7 @@ const MessageBubble = memo(
           attachment.kind !== 'video'),
     );
     const isDeletedMessage = Boolean(item.deletedForEveryoneAt) || item.isActive === false;
+    const sharedReelPreview = getSharedReelPreview(item, conversation, currentUserId);
     const emojiOnly =
       (!isDeletedMessage && item.type === 'emoji') ||
       (!imageAttachments.length && isEmojiOnlyMessage(item.text));
@@ -379,7 +433,11 @@ const MessageBubble = memo(
                 return (
                   <Pressable
                     key={`${item.id}-${attachment.url}`}
-                    onPress={() => onPreviewImage(attachment)}
+                    onPress={() =>
+                      sharedReelPreview
+                        ? onPressMessage(item)
+                        : onPreviewImage(attachment)
+                    }
                     style={styles.imageWrap}>
                     <Image
                       source={{
@@ -407,7 +465,11 @@ const MessageBubble = memo(
               {videoAttachments.map(attachment => (
                 <Pressable
                   key={`${item.id}-${attachment.url}`}
-                  onPress={() => onPreviewImage(attachment)}
+                  onPress={() =>
+                    sharedReelPreview
+                      ? onPressMessage(item)
+                      : onPreviewImage(attachment)
+                  }
                   style={styles.videoCard}>
                   {attachment.thumbnailUrl ? (
                     <Image
@@ -565,6 +627,7 @@ const ChatConversationScreen = ({
   sending,
   typingUserName,
 }: ChatConversationScreenProps) => {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
   const {width} = useWindowDimensions();
   const [draftText, setDraftText] = useState('');
@@ -881,9 +944,26 @@ const ChatConversationScreen = ({
     (message: ChatMessage) => {
       if (selectedMessageIds.length > 0) {
         toggleSelection(message);
+        return;
+      }
+
+      const sharedReelPreview = getSharedReelPreview(
+        message,
+        conversation,
+        currentUserId,
+      );
+
+      if (sharedReelPreview) {
+        navigation.navigate('MainTabs', {
+          screen: 'Reels',
+          params: {
+            source: 'shared',
+            sharedReel: sharedReelPreview,
+          },
+        });
       }
     },
-    [selectedMessageIds.length, toggleSelection],
+    [conversation, currentUserId, navigation, selectedMessageIds.length, toggleSelection],
   );
 
   const handleMessageLongPress = useCallback(
@@ -1023,6 +1103,8 @@ const ChatConversationScreen = ({
           isMine={isMine}
           maxBubbleWidth={maxBubbleWidth}
           onPreviewImage={setPreviewAttachment}
+          conversation={conversation}
+          currentUserId={currentUserId}
           selected={selectedMessageIds.includes(item.id)}
           selectionEnabled={selectedMessageIds.length > 0}
           onPressMessage={handleMessagePress}

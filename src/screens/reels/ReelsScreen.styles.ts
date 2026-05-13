@@ -53,6 +53,21 @@ export const styles = StyleSheet.create({
     height: REEL_VIDEO_HEIGHT,
     overflow: 'hidden',
   },
+  sharedReelOverlay: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 28,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.28)',
+  },
+  sharedSenderName: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+  },
   statusText: {
     color: '#fff',
     marginTop: 16,

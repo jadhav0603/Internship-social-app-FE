@@ -28,10 +28,12 @@ import {
   type ProfileRouteParams,
   type SearchResultsRouteParams,
   type FriendsListRouteParams,
+  type ReelsRouteParams,
 } from './routeParams';
+import { type NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
-  MainTabs: undefined;
+  MainTabs: NavigatorScreenParams<AppTabParamList> | undefined;
   Profile: undefined;
   UserProfile: ProfileRouteParams;
   FriendsList: FriendsListRouteParams;
@@ -58,7 +60,7 @@ export type AppTabParamList = {
   Home: undefined;
   Search: undefined;
   Profile: undefined;
-  Reels: undefined;
+  Reels: ReelsRouteParams;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
