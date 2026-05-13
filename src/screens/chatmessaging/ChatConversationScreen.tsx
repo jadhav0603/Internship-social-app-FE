@@ -12,7 +12,6 @@ import {
   FlatList,
   Image,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -598,6 +597,7 @@ const ChatConversationScreen = ({
   const [previewAttachment, setPreviewAttachment] =
     useState<ChatAttachment | null>(null);
   const [composerHeight, setComposerHeight] = useState(46);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const [showSelectionActions, setShowSelectionActions] = useState(false);
   const [deletingMessages, setDeletingMessages] = useState(false);
@@ -633,6 +633,36 @@ const ChatConversationScreen = ({
     return () => clearTimeout(timer);
   }, [messages.length]);
 
+  useEffect(() => {
+    const keyboardShowEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const keyboardHideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const handleKeyboardShow = (event: any) => {
+      const keyboardHeight = event?.endCoordinates?.height || 0;
+      setKeyboardOffset(Math.max(0, keyboardHeight - insets.bottom));
+    };
+
+    const handleKeyboardHide = () => {
+      setKeyboardOffset(0);
+    };
+
+    const showSubscription = Keyboard.addListener(
+      keyboardShowEvent,
+      handleKeyboardShow,
+    );
+    const hideSubscription = Keyboard.addListener(
+      keyboardHideEvent,
+      handleKeyboardHide,
+    );
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [insets.bottom]);
+
   useEffect(
     () => () => {
       if (typingTimeoutRef.current) {
@@ -662,7 +692,12 @@ const ChatConversationScreen = ({
 
   const canDeleteForEveryone =
     selectedMessages.length > 0 &&
-    selectedMessages.every(message => message.senderId === currentUserId);
+    selectedMessages.every(
+      message =>
+        message.senderId === currentUserId &&
+        !message.deletedForEveryoneAt &&
+        message.isActive !== false,
+    );
 
   const setUploadProgress = useCallback((progress: number) => {
     setDraftMedia(current =>
@@ -1035,10 +1070,7 @@ const ChatConversationScreen = ({
       <View style={styles.background}>
         {/* Use paddingTop from insets so content clears the notch */}
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-          <KeyboardAvoidingView
-            style={styles.keyboardWrap}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}>
+          <View style={styles.keyboardWrap}>
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Pressable
@@ -1193,7 +1225,10 @@ const ChatConversationScreen = ({
               <View
                 style={[
                   styles.composerShell,
-                  {paddingBottom: Math.max(insets.bottom, spacing.xs)},
+                  {
+                    marginBottom: keyboardOffset,
+                    paddingBottom: Math.max(insets.bottom, spacing.xs),
+                  },
                 ]}>
                 {selectedMessageIds.length > 0 ? (
                   <View style={styles.selectionHintWrap}>
@@ -1266,7 +1301,7 @@ const ChatConversationScreen = ({
                 )}
               </View>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </SafeAreaView>
       </View>
 
@@ -1316,7 +1351,7 @@ const ChatConversationScreen = ({
             }}>
             <Text style={styles.sheetActionTitle}>Delete for me</Text>
             <Text style={styles.sheetActionSubtitle}>
-              Hide these messages from your chat only.
+              Delete these messages from your chat only.
             </Text>
           </Pressable>
           {canDeleteForEveryone ? (
@@ -1329,16 +1364,10 @@ const ChatConversationScreen = ({
               }}>
               <Text style={styles.sheetActionTitle}>Delete for everyone</Text>
               <Text style={styles.sheetActionSubtitle}>
-                Remove these messages for both participants.
+                Delete these messages for both participants.
               </Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.sheetAction} onPress={clearSelection}>
-            <Text style={styles.sheetActionTitle}>Clear selection</Text>
-            <Text style={styles.sheetActionSubtitle}>
-              Exit selection mode without deleting anything.
-            </Text>
-          </Pressable>
         </View>
       </Modal>
 

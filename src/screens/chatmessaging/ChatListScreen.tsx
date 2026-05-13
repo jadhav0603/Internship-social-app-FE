@@ -21,6 +21,7 @@ import {
   pinConversation,
 } from '../../services/chatmessaging/chatApi';
 import {colors, spacing} from '../../theme';
+import {settingsStyles} from '../../styles/settingsStyles';
 
 type ChatListScreenProps = {
   conversations: ChatConversationSummary[];
@@ -33,6 +34,10 @@ type ChatListScreenProps = {
     participantUserId?: string;
   }) => void;
   onConversationUpdate?: () => void;
+  onUpdateConversationState?: (
+    conversationId: string,
+    updates: Partial<Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>>,
+  ) => void;
   onDeleteConversation: (conversationId: string) => Promise<void>;
 };
 
@@ -41,7 +46,7 @@ type RowItem =
   | {kind: 'conversation'; id: string; conversation: ChatConversationSummary}
   | {kind: 'friend'; id: string; user: ChatDirectoryUser};
 
-type FilterType = 'all' | 'unread' | 'recent' | 'friends';
+type FilterType = 'unread' | 'recent' | 'friends';
 
 const getSearchableName = (value?: string | null) => value?.toLowerCase().trim() || '';
 
@@ -62,6 +67,9 @@ const formatMessageTime = (value?: string | null) => {
   return date.toLocaleDateString([], {month: 'short', day: 'numeric'});
 };
 
+const getConversationActivityTime = (conversation: ChatConversationSummary) =>
+  new Date(conversation.lastMessage?.createdAt || conversation.updatedAt).getTime();
+
 // ── SVG Icons ────────────────────────────────────────────
 const SearchIcon = ({color = 'rgba(255,255,255,0.4)'}: {color?: string}) => (
   <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
@@ -75,6 +83,18 @@ const ChevronRightIcon = () => (
     <Path
       d="M9 18l6-6-6-6"
       stroke="rgba(255,255,255,0.45)"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+const BackArrowIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 19l-7-7 7-7"
+      stroke={colors.textPrimary}
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -128,6 +148,47 @@ const MuteIcon = () => (
   </Svg>
 );
 
+const RowPinIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"
+      fill={colors.accent}
+      stroke={colors.accent}
+      strokeWidth={1.4}
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+const RowMuteIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M11 5L6 9H2v6h4l5 4V5z"
+      stroke={colors.textMuted}
+      strokeWidth={1.8}
+      strokeLinejoin="round"
+    />
+    <Line
+      x1="23"
+      y1="9"
+      x2="17"
+      y2="15"
+      stroke={colors.textMuted}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
+    <Line
+      x1="17"
+      y1="9"
+      x2="23"
+      y2="15"
+      stroke={colors.textMuted}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
 const TrashIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
     <Path
@@ -150,48 +211,60 @@ const ChatListScreen = ({
   conversations,
   users,
   loading,
+  onBack,
   onOpenConversation,
   onRefresh,
   onConversationUpdate,
+  onUpdateConversationState,
   onDeleteConversation,
 }: ChatListScreenProps) => {
   const insets = useSafeAreaInsets();
   const searchInputRef = useRef<TextInput | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearch, setShowSearch] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<FilterType>('all');
+  const [activeFilter, setActiveFilter] = useState<FilterType>('recent');
   const [optionsVisible, setOptionsVisible] = useState(false);
+  const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [selectedConversation, setSelectedConversation] =
     useState<ChatConversationSummary | null>(null);
-  const unreadCount = conversations.reduce(
-    (total, conversation) => total + conversation.unreadCount,
-    0,
-  );
+  const unreadChatsCount = conversations.filter(
+    conversation => conversation.unreadCount > 0,
+  ).length;
 
   const rows = useMemo(() => {
     const query = getSearchableName(searchQuery);
-    const matchedConversations = conversations.filter(conversation => {
-      const name = getDisplayName(conversation.otherParticipant.displayName).toLowerCase();
-      const email = getSearchableName(conversation.otherParticipant.email);
-      const matchesQuery = !query || name.includes(query) || email.includes(query);
+    const matchedConversations = conversations
+      .filter(conversation => {
+        const name = getDisplayName(
+          conversation.otherParticipant.displayName,
+        ).toLowerCase();
+        const email = getSearchableName(conversation.otherParticipant.email);
+        const matchesQuery = !query || name.includes(query) || email.includes(query);
 
-      if (!matchesQuery) {
-        return false;
-      }
+        if (!matchesQuery) {
+          return false;
+        }
 
-      if (activeFilter === 'unread') {
-        return conversation.unreadCount > 0;
-      }
+        if (activeFilter === 'unread') {
+          return conversation.unreadCount > 0;
+        }
 
-      return activeFilter !== 'friends';
-    });
+        return activeFilter === 'recent';
+      })
+      .sort((left, right) => {
+        if (activeFilter === 'recent' && Boolean(left.isPinned) !== Boolean(right.isPinned)) {
+          return left.isPinned ? -1 : 1;
+        }
+
+        return getConversationActivityTime(right) - getConversationActivityTime(left);
+      });
     const matchedFriends = users.filter(user => {
       const name = getDisplayName(user.displayName).toLowerCase();
       const email = getSearchableName(user.email);
       const matchesQuery = !query || name.includes(query) || email.includes(query);
 
-      return matchesQuery && activeFilter !== 'unread' && activeFilter !== 'recent';
+      return matchesQuery && activeFilter === 'friends';
     });
 
     const items: RowItem[] = [];
@@ -238,68 +311,82 @@ const ChatListScreen = ({
     setOptionsVisible(true);
   };
 
+  const closeDeleteConfirm = () => {
+    if (actionLoading) {
+      return;
+    }
+
+    setDeleteConfirmVisible(false);
+  };
+
+  const confirmDeleteConversation = useCallback(async () => {
+    if (!selectedConversation) {
+      return;
+    }
+
+    setActionLoading(true);
+
+    try {
+      await onDeleteConversation(selectedConversation.id);
+      setDeleteConfirmVisible(false);
+      onConversationUpdate?.();
+      await onRefresh({silent: true});
+    } catch (error) {
+      Alert.alert(
+        'Error',
+        error instanceof Error ? error.message : 'Could not delete chat.',
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  }, [onConversationUpdate, onDeleteConversation, onRefresh, selectedConversation]);
+
   const handleAction = useCallback(
     async (action: 'pin' | 'muteMessages' | 'delete') => {
       if (!selectedConversation) return;
 
       setOptionsVisible(false);
-      setActionLoading(true);
 
       try {
         if (action === 'pin') {
-          await pinConversation(selectedConversation.id);
-          Alert.alert(
-            'Pinned',
-            `${getDisplayName(selectedConversation.otherParticipant.displayName)} has been pinned.`,
+          setActionLoading(true);
+          const result = await pinConversation(selectedConversation.id);
+          const nextIsPinned = result.isPinned;
+          setSelectedConversation(current =>
+            current ? {...current, isPinned: nextIsPinned} : current,
           );
+          onUpdateConversationState?.(selectedConversation.id, {
+            isPinned: nextIsPinned,
+          });
         } else if (action === 'muteMessages') {
-          await muteConversation(selectedConversation.id, 'messages');
-          Alert.alert(
-            'Muted',
-            `Notifications from ${getDisplayName(
-              selectedConversation.otherParticipant.displayName,
-            )} are muted.`,
+          setActionLoading(true);
+          const result = await muteConversation(selectedConversation.id, 'messages');
+          const nextIsMuted = result.isMutedMessages;
+          setSelectedConversation(current =>
+            current ? {...current, isMutedMessages: nextIsMuted} : current,
           );
+          onUpdateConversationState?.(selectedConversation.id, {
+            isMutedMessages: nextIsMuted,
+          });
         } else {
-          Alert.alert(
-            'Delete chat',
-            'This removes the chat from your list and hides all current messages for you only.',
-            [
-              {text: 'Cancel', style: 'cancel'},
-              {
-                text: 'Delete',
-                style: 'destructive',
-                onPress: async () => {
-                  setActionLoading(true);
-                  try {
-                    await onDeleteConversation(selectedConversation.id);
-                    onConversationUpdate?.();
-                    await onRefresh({silent: true});
-                  } catch (error) {
-                    Alert.alert(
-                      'Error',
-                      error instanceof Error ? error.message : 'Could not delete chat.',
-                    );
-                  } finally {
-                    setActionLoading(false);
-                  }
-                },
-              },
-            ],
-          );
-          setActionLoading(false);
+          setDeleteConfirmVisible(true);
           return;
         }
 
         onConversationUpdate?.();
-        await onRefresh({silent: true});
       } catch (error) {
         Alert.alert('Error', error instanceof Error ? error.message : 'Action failed.');
       } finally {
         setActionLoading(false);
       }
     },
-    [onConversationUpdate, onDeleteConversation, onRefresh, selectedConversation],
+    [
+      onConversationUpdate,
+      onDeleteConversation,
+      onRefresh,
+      onUpdateConversationState,
+      selectedConversation,
+    ],
   );
 
   return (
@@ -309,6 +396,9 @@ const ChatListScreen = ({
       <View style={styles.background}>
         <View style={[styles.safeArea, {paddingTop: insets.top + 8}]}>
           <View style={styles.header}>
+            <Pressable style={styles.backButton} onPress={onBack} hitSlop={8}>
+              <BackArrowIcon />
+            </Pressable>
             <Text style={styles.title}>Chats</Text>
             <Pressable
               style={[styles.searchToggleButton, showSearch && styles.searchToggleButtonActive]}
@@ -335,10 +425,9 @@ const ChatListScreen = ({
             ) : null}
 
             <View style={styles.filterRow}>
-              <FilterTab type="all" label="All" activeFilter={activeFilter} onPress={setActiveFilter} />
-              <FilterTab type="unread" label="Unread" badge={unreadCount} activeFilter={activeFilter} onPress={setActiveFilter} />
+              <FilterTab type="unread" label="Unread" badge={unreadChatsCount} activeFilter={activeFilter} onPress={setActiveFilter} />
               <FilterTab type="recent" label="Recent" activeFilter={activeFilter} onPress={setActiveFilter} />
-              <FilterTab type="friends" label="People" activeFilter={activeFilter} onPress={setActiveFilter} />
+              <FilterTab type="friends" label="Friends" activeFilter={activeFilter} onPress={setActiveFilter} />
             </View>
           </View>
 
@@ -381,9 +470,21 @@ const ChatListScreen = ({
 
                       <View style={styles.body}>
                         <View style={styles.topRow}>
-                          <Text style={[styles.name, isUnread && styles.nameUnread]}>
-                            {getDisplayName(other.displayName)}
-                          </Text>
+                          <View style={styles.nameRow}>
+                            <Text style={[styles.name, isUnread && styles.nameUnread]}>
+                              {getDisplayName(other.displayName)}
+                            </Text>
+                            {conversation.isPinned ? (
+                              <View style={styles.statusIconWrap}>
+                                <RowPinIcon />
+                              </View>
+                            ) : null}
+                            {conversation.isMutedMessages ? (
+                              <View style={styles.statusIconWrap}>
+                                <RowMuteIcon />
+                              </View>
+                            ) : null}
+                          </View>
                           <Text style={[styles.time, isUnread && styles.timeUnread]}>
                             {formatMessageTime(conversation.lastMessage?.createdAt)}
                           </Text>
@@ -395,6 +496,15 @@ const ChatListScreen = ({
                             numberOfLines={1}>
                             {conversation.lastMessage?.textPreview || 'No messages yet'}
                           </Text>
+                          {conversation.unreadCount > 0 ? (
+                            <View style={styles.unreadBadge}>
+                              <Text style={styles.unreadBadgeText}>
+                                {conversation.unreadCount > 99
+                                  ? '99+'
+                                  : conversation.unreadCount}
+                              </Text>
+                            </View>
+                          ) : null}
                           <ChevronRightIcon />
                         </View>
                       </View>
@@ -474,13 +584,21 @@ const ChatListScreen = ({
               <Pressable style={styles.optionButton} onPress={() => handleAction('pin')}>
                 <View style={styles.optionRow}>
                   <PinIcon />
-                  <Text style={styles.optionText}>Pin conversation</Text>
+                  <Text style={styles.optionText}>
+                    {selectedConversation?.isPinned
+                      ? 'Unpin conversation'
+                      : 'Pin conversation'}
+                  </Text>
                 </View>
               </Pressable>
               <Pressable style={styles.optionButton} onPress={() => handleAction('muteMessages')}>
                 <View style={styles.optionRow}>
                   <MuteIcon />
-                  <Text style={styles.optionText}>Mute notifications</Text>
+                  <Text style={styles.optionText}>
+                    {selectedConversation?.isMutedMessages
+                      ? 'Unmute notifications'
+                      : 'Mute notifications'}
+                  </Text>
                 </View>
               </Pressable>
               <View style={styles.optionDivider} />
@@ -500,6 +618,40 @@ const ChatListScreen = ({
           </View>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={deleteConfirmVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeDeleteConfirm}>
+        <View style={settingsStyles.popupBackdrop}>
+          <View style={settingsStyles.popupCard}>
+            <Text style={settingsStyles.popupTitle}>Delete chat</Text>
+            <Text style={settingsStyles.popupMessage}>
+              This removes the chat from your list and hides all current
+              messages for you only.
+            </Text>
+            <View style={settingsStyles.popupButtonsRow}>
+              <Pressable
+                onPress={closeDeleteConfirm}
+                style={[
+                  settingsStyles.popupButton,
+                  settingsStyles.popupCancelButton,
+                ]}>
+                <Text style={settingsStyles.popupCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={confirmDeleteConversation}
+                style={[
+                  settingsStyles.popupButton,
+                  settingsStyles.popupLogoutButton,
+                ]}>
+                <Text style={settingsStyles.popupLogoutText}>Delete</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -511,11 +663,22 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     marginBottom: spacing.md,
     paddingHorizontal: 4,
+    gap: spacing.sm,
+  },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
   title: {
+    flex: 1,
     color: colors.textPrimary,
     fontSize: 24,
     fontWeight: '700',
@@ -652,18 +815,34 @@ const styles = StyleSheet.create({
   },
   body: {flex: 1, gap: 3},
   topRow: {flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm},
+  nameRow: {flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6},
   name: {flex: 1, color: colors.textPrimary, fontSize: 16, fontWeight: '600'},
   nameUnread: {fontWeight: '700'},
   time: {color: colors.textMuted, fontSize: 11},
   timeUnread: {color: colors.accent, fontWeight: '600'},
+  statusIconWrap: {
+    width: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   previewRow: {flexDirection: 'row', alignItems: 'center', gap: 6},
   preview: {flex: 1, color: colors.textSecondary, fontSize: 13, lineHeight: 18},
   previewUnread: {color: colors.textPrimary, fontWeight: '500'},
   metaText: {color: 'rgba(111, 169, 255, 0.8)', fontSize: 12, fontWeight: '500'},
   unreadBadge: {
-    minWidth: 22, height: 22, borderRadius: 11,
-    alignItems: 'center', justifyContent: 'center',
-    backgroundColor: colors.accent, paddingHorizontal: 4,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+    paddingHorizontal: 6,
+  },
+  unreadBadgeText: {
+    color: '#000',
+    fontSize: 10,
+    fontWeight: '800',
   },
   emptyState: {
     alignItems: 'center',
