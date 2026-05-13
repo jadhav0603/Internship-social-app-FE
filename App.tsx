@@ -64,9 +64,10 @@ const App = () => {
 
       const token = await nextUser.getIdToken(true);
       const body: {displayName?: string; fcmToken?: string} = {};
+      const normalizedDisplayName = displayName?.trim() || nextUser.displayName?.trim() || '';
 
-      if (displayName) {
-        body.displayName = displayName;
+      if (normalizedDisplayName) {
+        body.displayName = normalizedDisplayName;
       }
       if (fcmToken) {
         body.fcmToken = fcmToken;

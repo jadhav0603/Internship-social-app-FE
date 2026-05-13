@@ -1182,8 +1182,6 @@ const handleConversationStateUpdate = useCallback(
   [upsertConversationPreferences],
 );
 
-  );
-
   const screen = useMemo(() => {
     if (!selectedConversation) {
       return (
