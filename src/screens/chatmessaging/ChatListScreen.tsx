@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {
   type ChatConversationSummary,
   type ChatDirectoryUser,
@@ -155,6 +156,7 @@ const ChatListScreen = ({
   onConversationUpdate,
   onDeleteConversation,
 }: ChatListScreenProps) => {
+  const {isDarkMode} = useTheme();
   const insets = useSafeAreaInsets();
   const searchInputRef = useRef<TextInput | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -232,6 +234,21 @@ const ChatListScreen = ({
       return next;
     });
   };
+
+  const searchToggleIconColor = showSearch
+    ? isDarkMode
+      ? '#FFFFFF'
+      : '#0B0D12'
+    : isDarkMode
+      ? 'rgba(255,255,255,0.55)'
+      : 'rgba(11,13,18,0.72)';
+
+  const searchToggleButtonStyle = [
+    styles.searchToggleButton,
+    !isDarkMode ? styles.searchToggleButtonLight : null,
+    showSearch ? styles.searchToggleButtonActive : null,
+    showSearch && !isDarkMode ? styles.searchToggleButtonActiveLight : null,
+  ];
 
   const handleLongPressConversation = (conversation: ChatConversationSummary) => {
     setSelectedConversation(conversation);
@@ -311,10 +328,10 @@ const ChatListScreen = ({
           <View style={styles.header}>
             <Text style={styles.title}>Chats</Text>
             <Pressable
-              style={[styles.searchToggleButton, showSearch && styles.searchToggleButtonActive]}
+              style={searchToggleButtonStyle}
               onPress={toggleSearch}
               hitSlop={8}>
-              <SearchIcon color={showSearch ? '#FFFFFF' : 'rgba(255,255,255,0.55)'} />
+              <SearchIcon color={searchToggleIconColor} />
             </Pressable>
           </View>
 
@@ -594,8 +611,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
+  searchToggleButtonLight: {
+    backgroundColor: 'rgba(0,0,0,0.04)',
+    borderColor: 'rgba(11,13,18,0.12)',
+  },
   searchToggleButtonActive: {
     backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  searchToggleButtonActiveLight: {
+    backgroundColor: 'rgba(11,13,18,0.10)',
   },
   loadingWrap: {
     flex: 1,

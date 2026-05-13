@@ -47,6 +47,7 @@ import {
   uploadProfilePhoto,
 } from '../../services/profile';
 import {Colors, spacing} from '../../theme';
+import {useTheme} from '../../context/ThemeContext';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
@@ -158,6 +159,7 @@ const inferStateFromError = (
 };
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
@@ -750,18 +752,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }, [profile?.id]);
 
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView key={themeMode} style={styles.screen}>
       <StatusBar
         translucent
         backgroundColor="transparent"
-        barStyle="light-content"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
         <BlurView
           style={styles.absoluteFill}
-          blurType="dark"
+          blurType={isDarkMode ? 'dark' : 'light'}
           blurAmount={15}
-          reducedTransparencyFallbackColor="#0D0D0F"
+          reducedTransparencyFallbackColor={isDarkMode ? '#0D0D0F' : '#F6F6F8'}
         />
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
@@ -803,8 +805,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+    <SafeAreaView key={themeMode} style={styles.screen}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
 
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
         {isOwnProfile ? (

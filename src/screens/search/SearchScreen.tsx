@@ -1,14 +1,16 @@
 import React, {useCallback} from 'react';
-import {View, StyleSheet} from 'react-native';
+import {StatusBar, View, StyleSheet} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Search from './Search';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {RecentSearchItem} from '../../services/searchService';
+import {useTheme} from '../../context/ThemeContext';
 import {colors} from '../../theme';
 import {createSearchResultActionMapper} from './searchResultActions';
 
 export const SearchScreen = () => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const resultActions = React.useMemo(
     () => createSearchResultActionMapper(navigation),
@@ -24,7 +26,12 @@ export const SearchScreen = () => {
   }, [navigation]);
 
   return (
-    <View style={styles.root}>
+    <View key={themeMode} style={styles.root}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
       <Search
         onGoBack={handleGoBack}
         onOpenRecentSearches={handleOpenRecentSearches}

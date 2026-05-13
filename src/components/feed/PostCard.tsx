@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useState} from 'react';
+import React, {memo, useCallback, useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Extrapolation,
@@ -22,17 +22,11 @@ import {PostActions} from './PostActions';
 import {PostHeader} from './PostHeader';
 import {PostImage} from './PostImage';
 
-const DEFAULT_TEXT_POST_STYLE = {
-  backgroundColor: 'rgba(255,255,255,0.03)',
-  textColor: Colors.text.primary,
-  fontStyle: 'normal' as const,
-  fontWeight: Fonts.weight.regular,
-};
-
 interface PostCardProps {
   post: Post;
   index?: number;
   scrollY?: SharedValue<number>;
+  themeMode?: 'dark' | 'light';
   onLike: (id: string) => void | Promise<void>;
   onBookmark: (id: string) => void;
   onCommentPress?: (post: Post) => void;
@@ -41,9 +35,28 @@ interface PostCardProps {
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
+  ({post, scrollY, themeMode = 'dark', onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile}) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
+    const isDarkTheme = themeMode === 'dark';
+    const defaultTextPostStyle = useMemo(
+      () => ({
+        backgroundColor: isDarkTheme ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+        textColor: Colors.text.primary,
+        fontStyle: 'normal' as const,
+        fontWeight: Fonts.weight.regular,
+      }),
+      [isDarkTheme],
+    );
+    const dynamicTypography = useMemo(
+      () => ({
+        primary: {color: Colors.text.primary},
+        secondary: {color: Colors.text.secondary},
+        muted: {color: Colors.text.muted},
+        link: {color: isDarkTheme ? '#3897f0' : '#315CE0'},
+      }),
+      [isDarkTheme],
+    );
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
     const resolvedMediaUrl =
       resolvedMediaType === 'video'
@@ -61,13 +74,13 @@ export const PostCard: React.FC<PostCardProps> = memo(
     const shouldPlayVideo =
       resolvedMediaType === 'video' && activePostUrl === mediaUri;
     const textPostBackgroundColor =
-      post.textStyle?.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor;
+      post.textStyle?.backgroundColor || defaultTextPostStyle.backgroundColor;
     const textPostColor =
-      post.textStyle?.textColor || DEFAULT_TEXT_POST_STYLE.textColor;
+      post.textStyle?.textColor || defaultTextPostStyle.textColor;
     const textPostFontStyle =
-      post.textStyle?.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle;
+      post.textStyle?.fontStyle || defaultTextPostStyle.fontStyle;
     const textPostFontWeight =
-      post.textStyle?.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight;
+      post.textStyle?.fontWeight || defaultTextPostStyle.fontWeight;
     const relativeCreatedAt = formatRelativeTime(post.createdAt) || post.createdAt;
 
     const handleLike = useCallback(() => {
@@ -154,7 +167,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   {caption}
                 </Text>
                 {!isExpanded && caption.length > 40 ? (
-                  <Text style={[styles.readMoreText, styles.textPostReadMore]}>
+                  <Text style={[styles.readMoreText, styles.textPostReadMore, dynamicTypography.link]}>
                     Tap to read more
                   </Text>
                 ) : null}
@@ -179,7 +192,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                 disabled={!onLikesPress}
                 onPress={handleLikesPress}
                 style={styles.metricPressable}>
-                <Text style={styles.likes}>
+                <Text style={[styles.likes, dynamicTypography.primary]}>
                   {formatCompactCount(post.likesCount)} likes
                 </Text>
               </Pressable>
@@ -188,7 +201,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                 disabled={!onCommentPress}
                 onPress={handleCommentPress}
                 style={styles.metricPressable}>
-                <Text style={styles.commentsMetric}>
+                <Text style={[styles.commentsMetric, dynamicTypography.secondary]}>
                   {formatCompactCount(post.commentsCount)} comments
                 </Text>
               </Pressable>
@@ -197,10 +210,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
             {!isTextOnlyPost && caption ? (
               <View>
                 <Text
-                  style={styles.caption}
+                  style={[styles.caption, dynamicTypography.secondary]}
                   numberOfLines={isExpanded ? undefined : 2}>
                   <Text
-                    style={styles.captionUser}
+                    style={[styles.captionUser, dynamicTypography.primary]}
                     onPress={onPressProfile ? handlePressProfile : undefined}>
                     {post.user.username}{' '}
                   </Text>
@@ -210,7 +223,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   <Pressable
                     onPress={() => setIsExpanded(!isExpanded)}
                     style={styles.readMorePressable}>
-                    <Text style={styles.readMoreText}>
+                    <Text style={[styles.readMoreText, dynamicTypography.link]}>
                       {isExpanded ? 'Show less' : '... read more'}
                     </Text>
                   </Pressable>
@@ -222,11 +235,11 @@ export const PostCard: React.FC<PostCardProps> = memo(
               <Pressable
                 disabled={!onCommentPress}
                 onPress={handleCommentPress}>
-                <Text style={styles.viewComments}>View all comments</Text>
+                <Text style={[styles.viewComments, dynamicTypography.muted]}>View all comments</Text>
               </Pressable>
             ) : null}
 
-            <Text style={styles.timestamp}>{relativeCreatedAt}</Text>
+            <Text style={[styles.timestamp, dynamicTypography.muted]}>{relativeCreatedAt}</Text>
           </View>
         </GlassCard>
       </Animated.View>
@@ -249,7 +262,8 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
     prevProps.post.textStyle?.fontStyle === nextProps.post.textStyle?.fontStyle &&
     prevProps.post.textStyle?.fontWeight === nextProps.post.textStyle?.fontWeight &&
     prevProps.post.mediaUrl === nextProps.post.mediaUrl &&
-    prevProps.post.imageUrl === nextProps.post.imageUrl
+    prevProps.post.imageUrl === nextProps.post.imageUrl &&
+    prevProps.themeMode === nextProps.themeMode
   );
 }
 

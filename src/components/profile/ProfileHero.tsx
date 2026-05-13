@@ -2,6 +2,7 @@ import {BlurView} from '@react-native-community/blur';
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme';
 import {profileHeroStyles as styles} from './ProfileHero.style';
 import {MutualFriendsRow, type MutualFriendsRowProps} from './MutualFriendsRow';
@@ -65,6 +66,48 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   mutualFriendsData,
   onPressMutualFriends,
 }) => {
+  const {isDarkMode} = useTheme();
+  const heroCardGradient = isDarkMode
+    ? (['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)'] as const)
+    : (['rgba(255,255,255,0.96)', 'rgba(248,250,255,0.90)'] as const);
+  const coverTintStyle = isDarkMode
+    ? styles.coverTint
+    : [styles.coverTint, {backgroundColor: 'rgba(255,255,255,0.32)'}];
+  const coverHintBadgeStyle = isDarkMode
+    ? styles.coverHintBadge
+    : [styles.coverHintBadge, {backgroundColor: 'rgba(246,248,252,0.94)', borderColor: 'rgba(11,13,18,0.16)'}];
+  const coverHintTextStyle = isDarkMode
+    ? styles.coverHintText
+    : [styles.coverHintText, {color: '#0B0D12'}];
+  const identityBlockStyle = isDarkMode
+    ? styles.identityBlock
+    : [
+        styles.identityBlock,
+        {
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.10)',
+          borderRadius: 14,
+          paddingHorizontal: 12,
+          paddingVertical: 7,
+        },
+      ];
+  const primaryActionSolidTextStyle = isDarkMode
+    ? styles.primaryActionSolidText
+    : [styles.primaryActionSolidText, {color: '#0B0D12'}];
+  const primaryActionGhostStyle = isDarkMode
+    ? styles.primaryActionGhost
+    : [
+        styles.primaryActionGhost,
+        {
+          backgroundColor: '#FFFFFF',
+          borderColor: 'rgba(11,13,18,0.18)',
+        },
+      ];
+  const primaryActionGhostTextStyle = isDarkMode
+    ? styles.primaryActionGhostText
+    : [styles.primaryActionGhostText, {color: '#0B0D12'}];
+
   return (
     <View style={styles.heroSection}>
       <Pressable
@@ -96,24 +139,24 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
 
       <View style={styles.heroCardShell}>
         {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
-        <View style={styles.coverTint} />
+        <View style={coverTintStyle} />
 
         <LinearGradient
-          colors={['rgba(255,255,255,0.10)', 'rgba(255,255,255,0.03)']}
+          colors={heroCardGradient as unknown as string[]}
           start={{x: 0, y: 0}}
           end={{x: 1, y: 1}}
           style={styles.heroCard}>
           <BlurView
             style={styles.blurFill}
-            blurType="dark"
+            blurType={isDarkMode ? 'dark' : 'light'}
             blurAmount={18}
-            reducedTransparencyFallbackColor="#14141B"
+            reducedTransparencyFallbackColor={isDarkMode ? '#14141B' : '#FFFFFF'}
           />
 
           {canEditCoverImage ? (
             <View style={styles.coverHintRow}>
-              <View style={styles.coverHintBadge}>
-                <Text style={styles.coverHintText}>
+              <View style={coverHintBadgeStyle}>
+                <Text style={coverHintTextStyle}>
                   {isUploadingCover ? 'Updating cover...' : 'Tap the cover to update it'}
                 </Text>
               </View>
@@ -121,7 +164,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           ) : null}
 
           <View style={styles.heroHeader}>
-            <View style={styles.identityBlock}>
+            <View style={identityBlockStyle}>
               <Text style={styles.profileName}>{displayName}</Text>
               <Text style={styles.profileMeta}>{profileMeta}</Text>
             </View>
@@ -167,12 +210,12 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
               {isPrimaryActionLoading ? (
                 <ActivityIndicator color={Colors.bg.primary} size="small" />
               ) : (
-                <Text style={styles.primaryActionSolidText}>{primaryActionLabel}</Text>
+                <Text style={primaryActionSolidTextStyle}>{primaryActionLabel}</Text>
               )}
             </Pressable>
 
-            <Pressable style={styles.primaryActionGhost} onPress={onPressSecondaryAction}>
-              <Text style={styles.primaryActionGhostText}>{secondaryActionLabel}</Text>
+            <Pressable style={primaryActionGhostStyle} onPress={onPressSecondaryAction}>
+              <Text style={primaryActionGhostTextStyle}>{secondaryActionLabel}</Text>
             </Pressable>
           </View>
         </LinearGradient>

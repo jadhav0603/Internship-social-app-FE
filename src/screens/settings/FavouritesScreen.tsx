@@ -1,8 +1,9 @@
 import React, {useEffect, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
+import {useTheme} from '../../context/ThemeContext';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {
   favouriteAccount,
@@ -13,7 +14,7 @@ import {
   loadFavouriteAccounts,
   unfavouriteAccount,
 } from '../../services/settingsService';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {Colors, Fonts} from '../../theme';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'Favourites'>;
@@ -28,6 +29,8 @@ const formatFavouriteDate = (isoDate: string): string => {
 
 export const FavouritesScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode} = useTheme();
   const [accountNameInput, setAccountNameInput] = useState('');
   const [suggestions, setSuggestions] = useState<FavouriteAccountSuggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
@@ -162,6 +165,11 @@ export const FavouritesScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Favourites"
@@ -185,7 +193,7 @@ export const FavouritesScreen: React.FC<Props> = ({navigation}) => {
             style={settingsStyles.textInput}
             autoCapitalize="none"
             placeholder="Enter account name"
-            placeholderTextColor="rgba(255,255,255,0.35)"
+            placeholderTextColor={Colors.text.tertiary}
           />
         </View>
 

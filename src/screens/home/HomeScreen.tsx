@@ -25,6 +25,7 @@ import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
 import {NAV} from '../../global/constants';
+import {useTheme} from '../../context/ThemeContext';
 import {useFeed} from '../../hooks/useFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {
@@ -83,6 +84,7 @@ const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
 );
 
 export const HomeScreen: React.FC = () => {
+  const {isDarkMode, themeMode} = useTheme();
   const listRef = useRef<Animated.FlatList<Post>>(null);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -303,6 +305,7 @@ export const HomeScreen: React.FC = () => {
       <PostCard
         post={item}
         scrollY={scrollY}
+        themeMode={themeMode}
         onLike={handleLike}
         onBookmark={handleBookmark}
         onCommentPress={post => setCommentsPost(post)}
@@ -310,7 +313,7 @@ export const HomeScreen: React.FC = () => {
         onPressProfile={handleOpenProfileFromPost}
       />
     ),
-    [handleBookmark, handleLike, handleOpenProfileFromPost, scrollY],
+    [handleBookmark, handleLike, handleOpenProfileFromPost, scrollY, themeMode],
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
@@ -355,8 +358,12 @@ export const HomeScreen: React.FC = () => {
   );
 
   return (
-    <View style={styles.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+    <View key={themeMode} style={styles.root}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
 
       <Animated.View
         style={[
