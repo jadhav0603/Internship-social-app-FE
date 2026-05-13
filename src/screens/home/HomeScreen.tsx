@@ -25,6 +25,7 @@ import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
+// import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
 import {NAV} from '../../global/constants';
@@ -438,6 +439,9 @@ export const HomeScreen: React.FC = () => {
   );
 
   return (
+    <View style={styles.root}>
+      {/* <DynamicBackground /> */}
+      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
     <View key={themeMode} style={styles.root}>
       <StatusBar
         translucent
@@ -519,7 +523,7 @@ export const HomeScreen: React.FC = () => {
         mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
         caption={sharePost?.caption || ''}
         authorName={sharePost?.user?.displayName || ''}
-        authorAvatar={sharePost?.user?.photoURL || ''}
+        authorAvatar={sharePost?.user?.avatarUrl || ''}
         authorId={sharePost?.user?.id || ''}
         onClose={() => setSharePost(null)}
         onShareComplete={(newCount) => {
