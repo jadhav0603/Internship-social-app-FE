@@ -11,7 +11,6 @@ import {
   RecentSearchItem,
   TrendingSearchItem,
 } from '../../../services/searchService';
-import {getResultCountForTab} from '../search.utils';
 import {HighlightedText} from './HighlightedText';
 import {RecentSearchList} from './RecentSearchList';
 import {SearchFadeImage} from './SearchFadeImage';
@@ -164,24 +163,6 @@ const PostsGrid = memo(
           />
         </Pressable>
       ))}
-    </View>
-  ),
-);
-
-const EmptyStateCard = memo(
-  ({
-    description,
-    title,
-  }: {
-    description: string;
-    title: string;
-  }) => (
-    <View style={[styles.card, styles.stateCard]}>
-      <View style={styles.emptyStateOrb}>
-        <View style={styles.emptyStateOrbCore} />
-      </View>
-      <Text style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.stateText}>{description}</Text>
     </View>
   ),
 );
@@ -357,24 +338,6 @@ const ForYouResults = memo(
     onPressTag: (tagId: string) => void;
   results: SearchResultsByType;
   }) => {
-    const hasAnyResult =
-      results.accounts.length > 0 ||
-      results.posts.length > 0 ||
-      results.tags.length > 0 ||
-      results.places.length > 0;
-
-    if (!hasAnyResult) {
-      return (
-        <View style={styles.container}>
-          <NoResultsStateCard
-            title="No results found"
-            description="Try another keyword, handle, tag, or place."
-            query={highlightQuery}
-          />
-        </View>
-      );
-    }
-
     return (
       <View style={styles.container}>
         {results.accounts.length > 0 ? (
@@ -673,7 +636,6 @@ const TagsResults = memo(
 
 const SearchResultsContentComponent = ({
   activeTab,
-  canSearch,
   error,
   onPressAccount,
   onPressPlace,
@@ -684,7 +646,6 @@ const SearchResultsContentComponent = ({
   results,
 }: {
   activeTab: SearchTabKey;
-  canSearch: boolean;
   error: string | null;
   onPressAccount: (account: SearchResultsByType['accounts'][number]) => void;
   onPressPlace: (place: SearchResultsByType['places'][number]) => void;
@@ -694,17 +655,6 @@ const SearchResultsContentComponent = ({
   query: string;
   results: SearchResultsByType;
 }) => {
-  if (!canSearch) {
-    return (
-      <View style={styles.container}>
-        <EmptyStateCard
-          title="Keep typing"
-          description="Type at least 2 characters to search users, posts, and places."
-        />
-      </View>
-    );
-  }
-
   if (error) {
     return (
       <View style={styles.container}>
@@ -782,18 +732,6 @@ const SearchResultsContentComponent = ({
         onPressTag={handlePressTag}
         results={results}
       />
-    );
-  }
-
-  if (getResultCountForTab(results, activeTab) === 0) {
-    return (
-      <View style={styles.container}>
-        <NoResultsStateCard
-          title="No results found"
-          description={`No results found for "${query}".`}
-          query={query}
-        />
-      </View>
     );
   }
 

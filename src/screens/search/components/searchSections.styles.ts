@@ -462,21 +462,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  emptyStateOrb: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(111, 169, 255, 0.12)',
-    marginBottom: spacing.xs,
-  },
-  emptyStateOrbCore: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.accentStrong,
-  },
   stateTitle: {
     color: colors.textPrimary,
     fontSize: 18,

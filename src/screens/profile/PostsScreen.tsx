@@ -1,5 +1,11 @@
-import {useRoute, type RouteProp} from '@react-navigation/native';
-import React, {useEffect, useMemo, useState} from 'react';
+import auth from '@react-native-firebase/auth';
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
@@ -9,8 +15,10 @@ import {type PostFeedSourceConfig} from '../../navigation/routeParams';
 import {type Post} from '../../types';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
+type PostsNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const PostsScreen: React.FC = () => {
+  const navigation = useNavigation<PostsNavigationProp>();
   const route = useRoute<PostsRouteProp>();
   const params = route.params;
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
@@ -73,6 +81,31 @@ export const PostsScreen: React.FC = () => {
     }
   }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
 
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user?.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (
+        targetFirebaseUid &&
+        currentFirebaseUid &&
+        targetFirebaseUid === currentFirebaseUid
+      ) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user?.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user?.displayName || post.user?.username,
+        username: post.user?.username,
+        source: 'search',
+      });
+    },
+    [navigation],
+  );
+
   return (
     <>
       <PostFeedList
@@ -99,6 +132,11 @@ export const PostsScreen: React.FC = () => {
         onLike={handleLike}
         onLikesPress={post => setLikesPost(post)}
         onLoadMore={handleLoadMore}
+        onPressProfile={
+          params?.source === 'post' && params?.origin === 'search'
+            ? handleOpenProfileFromPost
+            : undefined
+        }
         onRefresh={handleRefresh}
         posts={filteredPosts}
         refreshing={refreshing}

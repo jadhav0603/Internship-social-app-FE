@@ -240,7 +240,6 @@ const Search = ({
         ) : (
           <SearchResultsContent
             activeTab={activeTab}
-            canSearch={canSearch}
             error={error}
             onPressAccount={handlePressAccountResult}
             onPressPlace={handlePressPlaceResult}

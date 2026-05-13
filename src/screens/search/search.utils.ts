@@ -5,7 +5,6 @@ import {
   SearchPagination,
   SearchResultsByType,
   SearchSuggestion,
-  SearchTabKey,
   TagResult,
 } from './data';
 import {
@@ -242,40 +241,6 @@ export const mergeSearchResults = (
     places: derivePlacesFromPosts(mergedPosts),
     tags: mergeById(current.tags, incoming.tags),
   };
-};
-
-export const hasSearchResults = (results: SearchResultsByType) =>
-  results.accounts.length > 0 ||
-  results.posts.length > 0 ||
-  results.places.length > 0 ||
-  results.tags.length > 0;
-
-export const getResultCountForTab = (
-  results: SearchResultsByType,
-  activeTab: SearchTabKey,
-) => {
-  if (activeTab === 'Accounts') {
-    return results.accounts.length;
-  }
-
-  if (activeTab === 'Posts') {
-    return results.posts.length;
-  }
-
-  if (activeTab === 'Places') {
-    return results.places.length;
-  }
-
-  if (activeTab === 'Tags') {
-    return results.tags.length;
-  }
-
-  return (
-    results.accounts.length +
-    results.posts.length +
-    results.places.length +
-    results.tags.length
-  );
 };
 
 const createSuggestion = (

@@ -14,6 +14,7 @@ const buildProfileParams = (account: AccountResult) => ({
 
 const buildPostParams = (post: PostResult) => ({
   source: 'post' as const,
+  origin: 'search' as const,
   initialPostId: post.id,
   title: 'Post',
 });

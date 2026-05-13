@@ -1,12 +1,16 @@
-import {useRoute} from '@react-navigation/native';
+import auth from '@react-native-firebase/auth';
+import {useNavigation, useRoute} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {type RouteProp} from '@react-navigation/native';
-import React, {useMemo} from 'react';
+import React, {useCallback, useMemo} from 'react';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {usePostResultsFeed} from '../../hooks/usePostResultsFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type PostFeedSourceConfig} from '../../navigation/routeParams';
+import {type Post} from '../../types';
 
 type SearchResultsRouteProp = RouteProp<RootStackParamList, 'SearchResults'>;
+type SearchResultsNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const getScreenCopy = (source: 'tag' | 'location') => {
   if (source === 'tag') {
@@ -25,6 +29,7 @@ const getScreenCopy = (source: 'tag' | 'location') => {
 };
 
 export const SearchResultsListingScreen: React.FC = () => {
+  const navigation = useNavigation<SearchResultsNavigationProp>();
   const route = useRoute<SearchResultsRouteProp>();
   const params = route.params;
 
@@ -56,6 +61,30 @@ export const SearchResultsListingScreen: React.FC = () => {
     refreshing,
   } = usePostResultsFeed(source);
   const copy = getScreenCopy(params.source);
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user?.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (
+        targetFirebaseUid &&
+        currentFirebaseUid &&
+        targetFirebaseUid === currentFirebaseUid
+      ) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user?.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user?.displayName || post.user?.username,
+        username: post.user?.username,
+        source: 'search',
+      });
+    },
+    [navigation],
+  );
 
   return (
     <PostFeedList
@@ -68,6 +97,7 @@ export const SearchResultsListingScreen: React.FC = () => {
       onBookmark={handleBookmark}
       onLike={handleLike}
       onLoadMore={handleLoadMore}
+      onPressProfile={handleOpenProfileFromPost}
       onRefresh={handleRefresh}
       posts={posts}
       refreshing={refreshing}
