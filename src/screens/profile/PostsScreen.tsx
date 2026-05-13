@@ -33,6 +33,7 @@ export const PostsScreen: React.FC = () => {
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [menuPost, setMenuPost] = useState<Post | null>(null);
+  const [confirmDeletePost, setConfirmDeletePost] = useState<Post | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const routeProfileIdentifiers = useMemo(
@@ -243,7 +244,9 @@ export const PostsScreen: React.FC = () => {
   }, [deletingPostId, isOwnProfileFeed]);
 
   const handleDeletePost = useCallback(async () => {
-    if (!menuPost || deletingPostId) {
+    const activePost = confirmDeletePost ?? menuPost;
+
+    if (!activePost || deletingPostId) {
       return;
     }
 
@@ -253,7 +256,7 @@ export const PostsScreen: React.FC = () => {
       return;
     }
 
-    const activePostId = menuPost.id;
+    const activePostId = activePost.id;
     setDeletingPostId(activePostId);
 
     try {
@@ -262,6 +265,7 @@ export const PostsScreen: React.FC = () => {
 
       removePostById(activePostId);
       setMenuPost(null);
+      setConfirmDeletePost(null);
       setCommentsPost(current => (current?.id === activePostId ? null : current));
       setLikesPost(current => (current?.id === activePostId ? null : current));
       setPendingFocusCommentId(current => (commentsPost?.id === activePostId ? null : current));
@@ -288,7 +292,7 @@ export const PostsScreen: React.FC = () => {
     } finally {
       setDeletingPostId(null);
     }
-  }, [commentsPost?.id, deletingPostId, menuPost, removePostById]);
+  }, [commentsPost?.id, confirmDeletePost, deletingPostId, menuPost, removePostById]);
 
   return (
     <>
@@ -335,16 +339,59 @@ export const PostsScreen: React.FC = () => {
             disabled={!menuPost || Boolean(deletingPostId)}
             style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
             onPress={() => {
-              void handleDeletePost();
+              if (!menuPost || deletingPostId) {
+                return;
+              }
+
+              setConfirmDeletePost(menuPost);
+              setMenuPost(null);
             }}>
             <Text style={styles.actionSheetButtonDangerText}>
-              {deletingPostId && menuPost?.id === deletingPostId ? 'Deleting...' : 'Delete Post'}
+              Delete Post
             </Text>
           </Pressable>
 
           <Pressable style={styles.actionSheetCancel} onPress={() => setMenuPost(null)}>
             <Text style={styles.actionSheetCancelText}>Cancel</Text>
           </Pressable>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={Boolean(confirmDeletePost)}
+        onBackdropPress={() => (deletingPostId ? null : setConfirmDeletePost(null))}
+        onBackButtonPress={() => (deletingPostId ? null : setConfirmDeletePost(null))}
+        style={styles.confirmModal}
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        backdropOpacity={0.52}
+        useNativeDriver>
+        <View style={styles.confirmCard}>
+          <Text style={styles.confirmTitle}>Delete Post</Text>
+          <Text style={styles.confirmMessage}>
+            Are you sure you want to delete this post? This action cannot be undone.
+          </Text>
+          <View style={styles.confirmActions}>
+            <Pressable
+              style={styles.confirmCancelButton}
+              onPress={() => setConfirmDeletePost(null)}
+              disabled={Boolean(deletingPostId)}>
+              <Text style={styles.confirmCancelText}>Cancel</Text>
+            </Pressable>
+            <Pressable
+              style={[
+                styles.confirmDeleteButton,
+                deletingPostId ? styles.confirmDeleteButtonDisabled : null,
+              ]}
+              onPress={() => {
+                void handleDeletePost();
+              }}
+              disabled={Boolean(deletingPostId)}>
+              <Text style={styles.confirmDeleteText}>
+                {deletingPostId ? 'Deleting...' : 'Delete'}
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </Modal>
 
