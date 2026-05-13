@@ -908,6 +908,23 @@ const ChatMessagingScreen = () => {
     [refreshChatDirectory],
   );
 
+  const handlePressSharedContent = useCallback(
+    (content: import('../../services/chatmessaging/chatApi').SharedContentPayload) => {
+      if (content.contentType === 'reel') {
+        navigation.navigate('MainTabs', {
+          screen: 'Reels',
+          params: {focusReelId: content.postId},
+        });
+      } else {
+        navigation.navigate('MainTabs', {
+          screen: 'Home',
+          params: {sharedPostId: content.postId},
+        });
+      }
+    },
+    [navigation],
+  );
+
   const screen = useMemo(() => {
     if (!selectedConversation) {
       return (
@@ -938,6 +955,7 @@ const ChatMessagingScreen = () => {
         onSendMessage={handleSendMessage}
         onDeleteMessages={handleDeleteMessages}
         onClearConversation={handleClearConversation}
+        onPressSharedContent={handlePressSharedContent}
       />
     );
   }, [
@@ -951,6 +969,7 @@ const ChatMessagingScreen = () => {
     handleDeleteMessages,
     handleSendMessage,
     handleTypingChange,
+    handlePressSharedContent,
     handleOpenParticipantProfile,
     messages,
     navigation,

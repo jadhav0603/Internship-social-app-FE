@@ -32,7 +32,10 @@ import {
 } from './routeParams';
 
 export type RootStackParamList = {
-  MainTabs: undefined;
+  MainTabs: {
+    screen?: keyof AppTabParamList;
+    params?: any;
+  } | undefined;
   Profile: undefined;
   UserProfile: ProfileRouteParams;
   FriendsList: FriendsListRouteParams;
@@ -54,10 +57,10 @@ export type RootStackParamList = {
 };
 
 export type AppTabParamList = {
-  Home: undefined;
+  Home: {sharedPostId?: string} | undefined;
   Search: undefined;
   Profile: undefined;
-  Reels: undefined;
+  Reels: {focusReelId?: string} | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
