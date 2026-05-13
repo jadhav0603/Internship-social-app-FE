@@ -269,7 +269,7 @@ export const sendChatMessage = (
   body: {
     text?: string;
     attachments?: ChatAttachment[];
-    type?: 'text' | 'media' | 'image' | 'emoji';
+    type?: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
     participantUserId?: string;
   },
 ) =>

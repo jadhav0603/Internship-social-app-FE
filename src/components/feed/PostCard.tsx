@@ -27,6 +27,7 @@ interface PostCardProps {
   index?: number;
   scrollY?: SharedValue<number>;
   themeMode?: 'dark' | 'light';
+  showMenu?: boolean;
   onLike: (id: string) => void | Promise<void>;
   onBookmark: (id: string) => void;
   onCommentPress?: (post: Post) => void;
@@ -38,7 +39,7 @@ interface PostCardProps {
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, themeMode = 'dark', onLike, onBookmark, onCommentPress, onLikesPress, onMenuPress, onPressProfile, onShare, style}) => {
+  ({post, scrollY, themeMode = 'dark', showMenu = false, onLike, onBookmark, onCommentPress, onLikesPress, onMenuPress, onPressProfile, onShare, style}) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const isDarkTheme = themeMode === 'dark';
@@ -132,7 +133,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
         <GlassCard style={styles.card}>
           <PostHeader
             post={post}
-            onMenuPress={handleMenuPress}
+            onMenuPress={showMenu ? handleMenuPress : undefined}
             onProfilePress={handlePressProfile}
           />
 

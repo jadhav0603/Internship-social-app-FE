@@ -405,7 +405,7 @@ export const sendRealtimeMessage = async (payload: {
   clientMessageId: string;
   text?: string;
   attachments?: ChatAttachment[];
-  type?: 'text' | 'media' | 'image' | 'emoji';
+  type?: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
 }) => {
   const activeSocket = await ensureChatSocketConnected();
   socketDebug('message:emit', {
