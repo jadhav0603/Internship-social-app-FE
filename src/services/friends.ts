@@ -239,18 +239,67 @@ export type PaginatedMutualFriends = {
   limit: number;
 };
 
-export const fetchMutualFriends = (targetUserId: string, page = 1, limit = 10) =>
+export type FriendListSort = 'latest' | 'oldest';
+
+type FriendListOptions = {
+  q?: string;
+  sort?: FriendListSort;
+};
+
+const buildFriendListQuery = (
+  basePath: string,
+  page: number,
+  limit: number,
+  options?: FriendListOptions,
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (options?.q?.trim()) {
+    params.set('q', options.q.trim());
+  }
+
+  if (options?.sort) {
+    params.set('sort', options.sort);
+  }
+
+  return `${basePath}?${params.toString()}`;
+};
+
+export const fetchMutualFriends = (
+  targetUserId: string,
+  page = 1,
+  limit = 10,
+  options?: FriendListOptions,
+) =>
   callFriendsApi<PaginatedMutualFriends>(
-    withPagination(`/friends/mutual/${targetUserId}`, page, limit),
+    buildFriendListQuery(`/friends/mutual/${targetUserId}`, page, limit, options),
   );
 
-export const fetchFriendList = (userId?: string, page = 1, limit = 20) => {
-  let url = `/friends/list-friends`;
+export const fetchFriendList = (
+  userId?: string,
+  page = 1,
+  limit = 20,
+  options?: FriendListOptions,
+) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
   if (userId) {
-    url += `?userId=${userId}`;
-    url = withPagination(url, page, limit).replace('?page=', '&page=');
-  } else {
-    url = withPagination(url, page, limit);
+    params.set('userId', userId);
   }
-  return callFriendsApi<PaginatedMutualFriends>(url);
+
+  if (options?.q?.trim()) {
+    params.set('q', options.q.trim());
+  }
+
+  if (options?.sort) {
+    params.set('sort', options.sort);
+  }
+
+  return callFriendsApi<PaginatedMutualFriends>(`/friends/list-friends?${params.toString()}`);
 };
