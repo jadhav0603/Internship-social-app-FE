@@ -16,7 +16,7 @@ export const profileScreenStyles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: POST.cardMarginH,
-    paddingTop: spacing.lg,
+    paddingTop: 0,
   },
   headerContainer: {
     position: 'absolute',
