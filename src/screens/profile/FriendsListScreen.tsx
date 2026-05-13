@@ -1,8 +1,9 @@
-import React, {useCallback, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Image,
+  TextInput,
   Text,
   TouchableOpacity,
   View,
@@ -18,6 +19,7 @@ import {
   fetchMutualFriends,
   unfriendUser,
   resolveFriendshipState,
+  type FriendListSort,
   type MutualFriendUser,
 } from '../../services/friends';
 import {Colors} from '../../theme';
@@ -48,22 +50,49 @@ export const FriendsListScreen: React.FC = () => {
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState<FriendListSort>('latest');
+  const requestIdRef = useRef(0);
 
   // Unfriend Modal State
   const [showUnfriendModal, setShowUnfriendModal] = useState(false);
   const [processingUnfriend, setProcessingUnfriend] = useState(false);
   const [userToUnfriend, setUserToUnfriend] = useState<UserItem | null>(null);
 
+  useEffect(() => {
+    const trimmed = searchText.trim();
+    if (trimmed.length < 2) {
+      setDebouncedQuery('');
+      return;
+    }
+
+    const timeout = setTimeout(() => {
+      setDebouncedQuery(trimmed);
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [searchText]);
+
   const loadData = useCallback(async () => {
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setLoading(true);
     setError(null);
+
     try {
       let items: MutualFriendUser[] = [];
       if (type === 'mutual' && userId) {
-        const result = await fetchMutualFriends(userId, 1, 50);
+        const result = await fetchMutualFriends(userId, 1, 50, {
+          q: debouncedQuery,
+          sort: sortOrder,
+        });
         items = result.items;
       } else {
-        const result = await fetchFriendList(userId, 1, 50);
+        const result = await fetchFriendList(userId, 1, 50, {
+          q: debouncedQuery,
+          sort: sortOrder,
+        });
         items = result.items;
       }
 
@@ -86,26 +115,34 @@ export const FriendsListScreen: React.FC = () => {
         }),
       );
 
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
       setUsers(enrichedItems);
     } catch (e) {
+      if (requestId !== requestIdRef.current) {
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Failed to load list.');
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [userId, type]);
+  }, [debouncedQuery, sortOrder, type, userId]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadData();
+      loadData();
     }, [loadData]),
   );
 
-  const handleUserPress = (targetUser: UserItem) => {
+  const handleUserPress = useCallback((targetUser: UserItem) => {
     navigation.navigate('UserProfile', {
       userId: targetUser.id,
       source: 'internal',
     });
-  };
+  }, [navigation]);
 
   const confirmUnfriend = (targetUser: UserItem) => {
     setUserToUnfriend(targetUser);
@@ -126,7 +163,7 @@ export const FriendsListScreen: React.FC = () => {
           prev.map(u => (u.id === userToUnfriend.id ? {...u, isFriend: false} : u)),
         );
       }
-    } catch (e) {
+    } catch {
       // ignore
     } finally {
       setProcessingUnfriend(false);
@@ -180,6 +217,7 @@ export const FriendsListScreen: React.FC = () => {
     },
     [handleUserPress],
   );
+  const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
 
   return (
     <View style={styles.root}>
@@ -194,6 +232,35 @@ export const FriendsListScreen: React.FC = () => {
           {title || (type === 'mutual' ? 'Mutual Friends' : 'Friends')}
         </Text>
         <View style={styles.headerSpacer} />
+      </View>
+
+      <View style={styles.controlsWrap}>
+        <TextInput
+          value={searchText}
+          onChangeText={setSearchText}
+          style={styles.searchInput}
+          placeholder="Search friends"
+          placeholderTextColor={Colors.text.secondary}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        <View style={styles.sortRow}>
+          <TouchableOpacity
+            style={[styles.sortButton, sortOrder === 'latest' && styles.sortButtonActive]}
+            onPress={() => setSortOrder('latest')}>
+            <Text style={[styles.sortButtonText, sortOrder === 'latest' && styles.sortButtonTextActive]}>
+              Latest
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.sortButton, sortOrder === 'oldest' && styles.sortButtonActive]}
+            onPress={() => setSortOrder('oldest')}>
+            <Text style={[styles.sortButtonText, sortOrder === 'oldest' && styles.sortButtonTextActive]}>
+              Oldest
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
@@ -217,7 +284,7 @@ export const FriendsListScreen: React.FC = () => {
           keyExtractor={item => item.id}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ItemSeparatorComponent={renderSeparator}
         />
       )}
 

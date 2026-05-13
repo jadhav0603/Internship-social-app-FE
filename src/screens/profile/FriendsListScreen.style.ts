@@ -27,6 +27,47 @@ export const styles = StyleSheet.create({
   headerSpacer: {
     width: 40,
   },
+  controlsWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+    gap: 10,
+  },
+  searchInput: {
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    paddingHorizontal: 12,
+    color: Colors.text.primary,
+    fontSize: Fonts.size.md,
+  },
+  sortRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  sortButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+  },
+  sortButtonActive: {
+    backgroundColor: Colors.accent.purple,
+    borderColor: Colors.accent.purple,
+  },
+  sortButtonText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.sm,
+    fontWeight: Fonts.weight.medium,
+  },
+  sortButtonTextActive: {
+    color: '#000',
+    fontWeight: Fonts.weight.bold,
+  },
   listContent: {
     paddingVertical: 8,
   },
