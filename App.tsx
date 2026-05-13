@@ -53,7 +53,7 @@ const ThemedAppShell: React.FC<ThemedAppShellProps> = ({children}) => {
     <View style={[styles.root, {backgroundColor: shellBackgroundColor}]}>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
+        backgroundColor="transparent"
         translucent
       />
       {children}

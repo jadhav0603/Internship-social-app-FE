@@ -942,7 +942,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
+        backgroundColor="transparent"
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       <View style={headerContainerStyle}>
@@ -995,7 +995,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
+        backgroundColor="transparent"
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       {isDarkMode ? (

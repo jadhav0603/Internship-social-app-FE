@@ -87,16 +87,6 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           shadowOpacity: 0.1,
         },
       ];
-  const heroCardShellStyle = isDarkMode
-    ? styles.heroCardShell
-    : [
-        styles.heroCardShell,
-        {
-          borderWidth: 1,
-          borderColor: 'rgba(11,13,18,0.10)',
-          backgroundColor: '#FFFFFF',
-        },
-      ];
   const coverHintBadgeStyle = isDarkMode
     ? styles.coverHintBadge
     : [styles.coverHintBadge, {backgroundColor: 'rgba(246,248,252,0.94)', borderColor: 'rgba(11,13,18,0.16)'}];
@@ -180,7 +170,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
         ) : null}
       </Pressable>
 
-      <View style={heroCardShellStyle}>
+      <View style={styles.heroCardShell}>
         {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
         <View style={coverTintStyle} />
 

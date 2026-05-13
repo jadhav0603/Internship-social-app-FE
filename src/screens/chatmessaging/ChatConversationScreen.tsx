@@ -36,7 +36,6 @@ import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Circle, Line, Path} from 'react-native-svg';
-import {useTheme} from '../../context/ThemeContext';
 import {
   type ChatAttachment,
   type ChatConversationSummary,
@@ -242,64 +241,46 @@ const buildDraftAttachment = (
 });
 
 // ── Professional SVG icons ─────────────────────────────────
-const BackArrowIcon = ({color = '#fff'}: {color?: string}) => (
+const BackArrowIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path d="M19 12H5M12 5l-7 7 7 7" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M19 12H5M12 5l-7 7 7 7" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-const SendPlaneIcon = ({color = '#fff'}: {color?: string}) => (
+const SendPlaneIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path d="M22 2L11 13" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M22 2L15 22l-4-9-9-4 20-7z" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M22 2L11 13" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M22 2L15 22l-4-9-9-4 20-7z" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-const AttachIcon = ({
-  color = 'rgba(255,255,255,0.8)',
-}: {
-  color?: string;
-}) => (
+const AttachIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
     <Path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
-      stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      stroke="rgba(255,255,255,0.8)" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>
 );
 
-const EmojiIcon = ({
-  color = 'rgba(255,255,255,0.6)',
-}: {
-  color?: string;
-}) => (
+const EmojiIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="10" stroke={color} strokeWidth={1.8} />
-    <Path d="M8 14s1.5 2 4 2 4-2 4-2" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
-    <Line x1="9" y1="9" x2="9.01" y2="9" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
-    <Line x1="15" y1="9" x2="15.01" y2="9" stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+    <Circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.6)" strokeWidth={1.8} />
+    <Path d="M8 14s1.5 2 4 2 4-2 4-2" stroke="rgba(255,255,255,0.6)" strokeWidth={1.8} strokeLinecap="round" />
+    <Line x1="9" y1="9" x2="9.01" y2="9" stroke="rgba(255,255,255,0.6)" strokeWidth={2.5} strokeLinecap="round" />
+    <Line x1="15" y1="9" x2="15.01" y2="9" stroke="rgba(255,255,255,0.6)" strokeWidth={2.5} strokeLinecap="round" />
   </Svg>
 );
 
-const CloseIcon = ({
-  size = 14,
-  color = '#fff',
-}: {
-  size?: number;
-  color?: string;
-}) => (
+const CloseIcon = ({size = 14}: {size?: number}) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M18 6L6 18M6 6l12 12" stroke={color} strokeWidth={2.2} strokeLinecap="round" />
+    <Path d="M18 6L6 18M6 6l12 12" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" />
   </Svg>
 );
 
-const DotsVerticalIcon = ({
-  color = 'rgba(255,255,255,0.92)',
-}: {
-  color?: string;
-}) => (
+const DotsVerticalIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="5" r="1.8" fill={color} />
-    <Circle cx="12" cy="12" r="1.8" fill={color} />
-    <Circle cx="12" cy="19" r="1.8" fill={color} />
+    <Circle cx="12" cy="5" r="1.8" fill="rgba(255,255,255,0.92)" />
+    <Circle cx="12" cy="12" r="1.8" fill="rgba(255,255,255,0.92)" />
+    <Circle cx="12" cy="19" r="1.8" fill="rgba(255,255,255,0.92)" />
   </Svg>
 );
 
@@ -312,21 +293,17 @@ const PlayIcon = () => (
   </Svg>
 );
 
-const FileIcon = ({
-  color = 'rgba(255,255,255,0.92)',
-}: {
-  color?: string;
-}) => (
+const FileIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
     <Path
       d="M8 3h6l5 5v13a1 1 0 01-1 1H8a2 2 0 01-2-2V5a2 2 0 012-2z"
-      stroke={color}
+      stroke="rgba(255,255,255,0.92)"
       strokeWidth={1.8}
       strokeLinejoin="round"
     />
     <Path
       d="M14 3v5h5"
-      stroke={color}
+      stroke="rgba(255,255,255,0.92)"
       strokeWidth={1.8}
       strokeLinejoin="round"
     />
@@ -363,10 +340,6 @@ const MessageBubble = memo(
     onLongPressMessage: (message: ChatMessage) => void;
     onPressSharedContent?: (content: SharedContentPayload) => void;
   }) => {
-    const {isDarkMode} = useTheme();
-    const fileIconColor = isDarkMode
-      ? 'rgba(255,255,255,0.92)'
-      : 'rgba(11,13,18,0.82)';
     const imageAttachments = item.attachments.filter(
       attachment =>
         attachment.kind === 'image' || attachment.resourceType === 'image',
@@ -403,12 +376,7 @@ const MessageBubble = memo(
           style={[
             styles.messageBubble,
             {maxWidth: maxBubbleWidth},
-            isMine
-              ? styles.messageBubbleMine
-              : [
-                  styles.messageBubbleOther,
-                  !isDarkMode ? styles.messageBubbleOtherLight : null,
-                ],
+            isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
             emojiOnly && styles.messageBubbleEmoji,
             selected && styles.messageBubbleSelected,
             selectionEnabled && styles.messageBubbleSelectable,
@@ -481,15 +449,13 @@ const MessageBubble = memo(
               {fileAttachments.map(attachment => (
                 <View
                   key={`${item.id}-${attachment.url}`}
-                  style={[styles.fileCard, !isDarkMode ? styles.fileCardLight : null]}>
-                  <FileIcon color={fileIconColor} />
+                  style={styles.fileCard}>
+                  <FileIcon />
                   <View style={styles.fileMeta}>
-                    <Text
-                      style={[styles.fileName, !isDarkMode ? styles.fileNameLight : null]}
-                      numberOfLines={1}>
+                    <Text style={styles.fileName} numberOfLines={1}>
                       {attachment.fileName || 'Attachment'}
                     </Text>
-                    <Text style={[styles.fileInfo, !isDarkMode ? styles.fileInfoLight : null]}>
+                    <Text style={styles.fileInfo}>
                       {attachment.mimeType || 'File'}
                       {attachment.size ? ` • ${formatSize(attachment.size)}` : ''}
                     </Text>
@@ -508,18 +474,11 @@ const MessageBubble = memo(
 
 
           {isDeletedMessage ? (
-            <Text
-              style={[
-                styles.deletedMessageText,
-                !isDarkMode ? styles.deletedMessageTextLight : null,
-              ]}>
-              Message deleted
-            </Text>
+            <Text style={styles.deletedMessageText}>Message deleted</Text>
           ) : item.text ? (
             <Text
               style={[
                 styles.messageText,
-                !isDarkMode ? styles.messageTextLight : null,
                 emojiOnly && styles.emojiMessageText,
               ]}>
               {item.text}
@@ -531,14 +490,11 @@ const MessageBubble = memo(
               styles.messageFooter,
               isMine ? styles.messageFooterMine : styles.messageFooterOther,
             ]}>
-            <Text style={[styles.messageTime, !isDarkMode ? styles.messageTimeLight : null]}>
-              {formatTime(item.createdAt)}
-            </Text>
+            <Text style={styles.messageTime}>{formatTime(item.createdAt)}</Text>
             {isMine ? (
               <Text
                 style={[
                   styles.messageTicks,
-                  !isDarkMode ? styles.messageTicksLight : null,
                   item.deliveryStatus === 'seen' || item.seenAt
                     ? styles.messageTicksSeen
                     : null,
@@ -631,7 +587,6 @@ const ChatConversationScreen = ({
   sending,
   typingUserName,
 }: ChatConversationScreenProps) => {
-  const {isDarkMode, themeMode} = useTheme();
   const insets = useSafeAreaInsets();
   const {width} = useWindowDimensions();
   const [draftText, setDraftText] = useState('');
@@ -650,13 +605,6 @@ const ChatConversationScreen = ({
   const listRef = useRef<FlatList<ChatMessage> | null>(null);
 
   const otherParticipant = conversation.otherParticipant;
-  const iconStrong = isDarkMode ? '#FFFFFF' : '#0B0D12';
-  const iconMuted = isDarkMode
-    ? 'rgba(255,255,255,0.72)'
-    : 'rgba(11,13,18,0.66)';
-  const placeholderTint = isDarkMode
-    ? colors.textMuted
-    : 'rgba(11,13,18,0.45)';
   const avatarLabel = (
     otherParticipant.displayName ||
     otherParticipant.email ||
@@ -1116,19 +1064,15 @@ const ChatConversationScreen = ({
   );
 
   return (
-    <View key={themeMode} style={[styles.root, !isDarkMode ? styles.rootLight : null]}>
-      <StatusBar
-        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor="transparent"
-        translucent
-      />
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <View style={[styles.background, !isDarkMode ? styles.backgroundLight : null]}>
+      <View style={styles.background}>
         {/* Use paddingTop from insets so content clears the notch */}
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
           <View style={styles.keyboardWrap}>
             <View style={styles.card}>
-              <View style={[styles.headerRow, !isDarkMode ? styles.headerRowLight : null]}>
+              <View style={styles.headerRow}>
                 <Pressable
                   onPress={() => {
                     if (selectedMessageIds.length > 0) {
@@ -1139,8 +1083,8 @@ const ChatConversationScreen = ({
                     onBack();
                   }}
                   hitSlop={8}
-                  style={[styles.backButton, !isDarkMode ? styles.backButtonLight : null]}>
-                  <BackArrowIcon color={iconStrong} />
+                  style={styles.backButton}>
+                  <BackArrowIcon />
                 </Pressable>
 
                 <Pressable
@@ -1151,17 +1095,10 @@ const ChatConversationScreen = ({
                     <Text style={styles.avatarText}>{avatarLabel}</Text>
                   </View>
                   <View style={styles.headerText}>
-                    <Text
-                      style={[styles.chatName, !isDarkMode ? styles.chatNameLight : null]}
-                      numberOfLines={1}>
+                    <Text style={styles.chatName} numberOfLines={1}>
                       {otherParticipant.displayName || otherParticipant.email}
                     </Text>
-                    <Text
-                      style={[
-                        styles.chatStatus,
-                        !isDarkMode ? styles.chatStatusLight : null,
-                      ]}
-                      numberOfLines={1}>
+                    <Text style={styles.chatStatus} numberOfLines={1}>
                       {headerStatus}
                     </Text>
                   </View>
@@ -1171,30 +1108,21 @@ const ChatConversationScreen = ({
                   {selectedMessageIds.length > 0 ? (
                     <>
                       <Pressable
-                        style={[
-                          styles.headerActionButton,
-                          !isDarkMode ? styles.headerActionButtonLight : null,
-                        ]}
+                        style={styles.headerActionButton}
                         onPress={() => setShowSelectionActions(true)}>
-                        <DotsVerticalIcon color={iconStrong} />
+                        <DotsVerticalIcon />
                       </Pressable>
                       <Pressable
-                        style={[
-                          styles.headerActionButton,
-                          !isDarkMode ? styles.headerActionButtonLight : null,
-                        ]}
+                        style={styles.headerActionButton}
                         onPress={clearSelection}>
-                        <CloseIcon size={16} color={iconStrong} />
+                        <CloseIcon size={16} />
                       </Pressable>
                     </>
                   ) : (
                     <Pressable
-                      style={[
-                        styles.headerActionButton,
-                        !isDarkMode ? styles.headerActionButtonLight : null,
-                      ]}
+                      style={styles.headerActionButton}
                       onPress={() => setShowConversationActions(true)}>
-                      <DotsVerticalIcon color={iconStrong} />
+                      <DotsVerticalIcon />
                     </Pressable>
                   )}
                 </View>
@@ -1214,12 +1142,8 @@ const ChatConversationScreen = ({
                 keyboardShouldPersistTaps="handled"
                 ListHeaderComponent={
                   <View style={styles.dayChipWrap}>
-                    <View style={[styles.dayChip, !isDarkMode ? styles.dayChipLight : null]}>
-                      <Text
-                        style={[
-                          styles.dayChipText,
-                          !isDarkMode ? styles.dayChipTextLight : null,
-                        ]}>
+                    <View style={styles.dayChip}>
+                      <Text style={styles.dayChipText}>
                         {formatDayLabel(
                           messages[0]?.createdAt || new Date().toISOString(),
                         )}
@@ -1232,15 +1156,8 @@ const ChatConversationScreen = ({
                     {typingUserName ? (
                       <Animated.View
                         entering={FadeIn.duration(180)}
-                        style={[
-                          styles.typingBubble,
-                          !isDarkMode ? styles.typingBubbleLight : null,
-                        ]}>
-                        <Text
-                          style={[
-                            styles.typingText,
-                            !isDarkMode ? styles.typingTextLight : null,
-                          ]}>
+                        style={styles.typingBubble}>
+                        <Text style={styles.typingText}>
                           {typingUserName} is typing...
                         </Text>
                       </Animated.View>
@@ -1271,17 +1188,14 @@ const ChatConversationScreen = ({
                   entering={FadeInDown.duration(180)}
                   style={[
                     styles.inlineEmojiSheet,
-                    !isDarkMode ? styles.inlineEmojiSheetLight : null,
                     {maxHeight: Math.min(320, Math.max(220, width * 0.64))},
                   ]}>
                   <View style={styles.emojiSheetHeader}>
-                    <Text style={[styles.sheetTitle, !isDarkMode ? styles.sheetTitleLight : null]}>
-                      Emoji
-                    </Text>
+                    <Text style={styles.sheetTitle}>Emoji</Text>
                     <Pressable
                       onPress={() => setShowEmojiPicker(false)}
                       hitSlop={8}>
-                      <CloseIcon size={18} color={iconStrong} />
+                      <CloseIcon size={18} />
                     </Pressable>
                   </View>
                   <ScrollView
@@ -1291,13 +1205,7 @@ const ChatConversationScreen = ({
                     showsVerticalScrollIndicator={false}>
                     {EMOJI_GROUPS.map(group => (
                       <View key={group.title} style={styles.emojiGroup}>
-                        <Text
-                          style={[
-                            styles.emojiGroupTitle,
-                            !isDarkMode ? styles.emojiGroupTitleLight : null,
-                          ]}>
-                          {group.title}
-                        </Text>
+                        <Text style={styles.emojiGroupTitle}>{group.title}</Text>
                         <View style={styles.emojiGrid}>
                           {group.items.map(emoji => (
                             <Pressable
@@ -1317,72 +1225,59 @@ const ChatConversationScreen = ({
               <View
                 style={[
                   styles.composerShell,
-                  !isDarkMode ? styles.composerShellLight : null,
                   {
                     marginBottom: keyboardOffset,
                     paddingBottom: Math.max(insets.bottom, spacing.xs),
                   },
                 ]}>
                 {selectedMessageIds.length > 0 ? (
-                  <View
-                    style={[
-                      styles.selectionHintWrap,
-                      !isDarkMode ? styles.selectionHintWrapLight : null,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.selectionHintText,
-                        !isDarkMode ? styles.selectionHintTextLight : null,
-                      ]}>
+                  <View style={styles.selectionHintWrap}>
+                    <Text style={styles.selectionHintText}>
                       Use the menu to delete selected messages.
                     </Text>
                   </View>
                 ) : (
                   <View style={styles.composer}>
                     <Pressable
-                      style={[
-                        styles.sideComposerButton,
-                        !isDarkMode ? styles.sideComposerButtonLight : null,
-                      ]}
+                      style={styles.sideComposerButton}
                       onPress={() => setShowAttachSheet(true)}>
-                      <AttachIcon color={iconMuted} />
+                      <AttachIcon />
                     </Pressable>
 
-                    <View style={styles.inputWrap}>
-                      <TextInput
-                        placeholder="Message"
-                        placeholderTextColor={placeholderTint}
-                        style={[
-                          styles.input,
-                          !isDarkMode ? styles.inputLight : null,
-                          {height: Math.max(46, composerHeight)},
-                        ]}
-                        multiline
-                        textAlignVertical="top"
-                        scrollEnabled
-                        blurOnSubmit={false}
-                        value={draftText}
-                        onChangeText={handleDraftChange}
-                        onContentSizeChange={event => {
-                          const nextHeight = Math.min(
-                            120,
-                            Math.max(
-                              46,
-                              event.nativeEvent.contentSize.height + 18,
-                            ),
-                          );
-                          setComposerHeight(nextHeight);
-                        }}
-                      />
-                      <Pressable
-                        style={styles.inlineEmojiButton}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setShowEmojiPicker(current => !current);
-                        }}>
-                        <EmojiIcon color={iconMuted} />
-                      </Pressable>
-                    </View>
+                  <View style={styles.inputWrap}>
+                    <TextInput
+                      placeholder="Message"
+                      placeholderTextColor={colors.textMuted}
+                      style={[
+                        styles.input,
+                        {height: Math.max(46, composerHeight)},
+                      ]}
+                      multiline
+                      textAlignVertical="top"
+                      scrollEnabled
+                      blurOnSubmit={false}
+                      value={draftText}
+                      onChangeText={handleDraftChange}
+                      onContentSizeChange={event => {
+                        const nextHeight = Math.min(
+                          120,
+                          Math.max(
+                            46,
+                            event.nativeEvent.contentSize.height + 18,
+                          ),
+                        );
+                        setComposerHeight(nextHeight);
+                      }}
+                    />
+                    <Pressable
+                      style={styles.inlineEmojiButton}
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setShowEmojiPicker(current => !current);
+                      }}>
+                      <EmojiIcon />
+                    </Pressable>
+                  </View>
 
                     <AnimatedPressable
                       style={[
@@ -1399,7 +1294,7 @@ const ChatConversationScreen = ({
                           size="small"
                         />
                       ) : (
-                        <SendPlaneIcon color="#FFFFFF" />
+                        <SendPlaneIcon />
                       )}
                     </AnimatedPressable>
                   </View>
@@ -1419,28 +1314,15 @@ const ChatConversationScreen = ({
         <View
           style={[
             styles.sheetCard,
-            !isDarkMode ? styles.sheetCardLight : null,
             {paddingBottom: Math.max(insets.bottom, spacing.md)},
           ]}>
-          <View style={[styles.sheetHandle, !isDarkMode ? styles.sheetHandleLight : null]} />
-          <Text style={[styles.sheetTitle, !isDarkMode ? styles.sheetTitleLight : null]}>
-            Conversation options
-          </Text>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Conversation options</Text>
           <Pressable
-            style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
+            style={styles.sheetAction}
             onPress={handleClearChat}>
-            <Text
-              style={[
-                styles.sheetActionTitle,
-                !isDarkMode ? styles.sheetActionTitleLight : null,
-              ]}>
-              Clear chat
-            </Text>
-            <Text
-              style={[
-                styles.sheetActionSubtitle,
-                !isDarkMode ? styles.sheetActionSubtitleLight : null,
-              ]}>
+            <Text style={styles.sheetActionTitle}>Clear chat</Text>
+            <Text style={styles.sheetActionSubtitle}>
               Remove all visible messages from this chat for you, but keep the chat in the list.
             </Text>
           </Pressable>
@@ -1456,55 +1338,32 @@ const ChatConversationScreen = ({
         <View
           style={[
             styles.sheetCard,
-            !isDarkMode ? styles.sheetCardLight : null,
             {paddingBottom: Math.max(insets.bottom, spacing.md)},
           ]}>
-          <View style={[styles.sheetHandle, !isDarkMode ? styles.sheetHandleLight : null]} />
-          <Text style={[styles.sheetTitle, !isDarkMode ? styles.sheetTitleLight : null]}>
-            Selected messages
-          </Text>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Selected messages</Text>
           <Pressable
-            style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
+            style={styles.sheetAction}
             disabled={deletingMessages}
             onPress={() => {
               setShowSelectionActions(false);
               handleDeleteSelectedMessages('self');
             }}>
-            <Text
-              style={[
-                styles.sheetActionTitle,
-                !isDarkMode ? styles.sheetActionTitleLight : null,
-              ]}>
-              Delete for me
-            </Text>
-            <Text
-              style={[
-                styles.sheetActionSubtitle,
-                !isDarkMode ? styles.sheetActionSubtitleLight : null,
-              ]}>
+            <Text style={styles.sheetActionTitle}>Delete for me</Text>
+            <Text style={styles.sheetActionSubtitle}>
               Delete these messages from your chat only.
             </Text>
           </Pressable>
           {canDeleteForEveryone ? (
             <Pressable
-              style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
+              style={styles.sheetAction}
               disabled={deletingMessages}
               onPress={() => {
                 setShowSelectionActions(false);
                 handleDeleteSelectedMessages('everyone');
               }}>
-              <Text
-                style={[
-                  styles.sheetActionTitle,
-                  !isDarkMode ? styles.sheetActionTitleLight : null,
-                ]}>
-                Delete for everyone
-              </Text>
-              <Text
-                style={[
-                  styles.sheetActionSubtitle,
-                  !isDarkMode ? styles.sheetActionSubtitleLight : null,
-                ]}>
+              <Text style={styles.sheetActionTitle}>Delete for everyone</Text>
+              <Text style={styles.sheetActionSubtitle}>
                 Delete these messages for both participants.
               </Text>
             </Pressable>
@@ -1521,82 +1380,31 @@ const ChatConversationScreen = ({
         <View
           style={[
             styles.sheetCard,
-            !isDarkMode ? styles.sheetCardLight : null,
             {paddingBottom: Math.max(insets.bottom, spacing.md)},
           ]}>
-          <View style={[styles.sheetHandle, !isDarkMode ? styles.sheetHandleLight : null]} />
-          <Text style={[styles.sheetTitle, !isDarkMode ? styles.sheetTitleLight : null]}>
-            Add to message
-          </Text>
-          <Pressable
-            style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
-            onPress={handleOpenCamera}>
-            <Text
-              style={[
-                styles.sheetActionTitle,
-                !isDarkMode ? styles.sheetActionTitleLight : null,
-              ]}>
-              Camera photo
-            </Text>
-            <Text
-              style={[
-                styles.sheetActionSubtitle,
-                !isDarkMode ? styles.sheetActionSubtitleLight : null,
-              ]}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Add to message</Text>
+          <Pressable style={styles.sheetAction} onPress={handleOpenCamera}>
+            <Text style={styles.sheetActionTitle}>Camera photo</Text>
+            <Text style={styles.sheetActionSubtitle}>
               Capture a photo and send it instantly.
             </Text>
           </Pressable>
-          <Pressable
-            style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
-            onPress={handleOpenVideoCamera}>
-            <Text
-              style={[
-                styles.sheetActionTitle,
-                !isDarkMode ? styles.sheetActionTitleLight : null,
-              ]}>
-              Camera video
-            </Text>
-            <Text
-              style={[
-                styles.sheetActionSubtitle,
-                !isDarkMode ? styles.sheetActionSubtitleLight : null,
-              ]}>
+          <Pressable style={styles.sheetAction} onPress={handleOpenVideoCamera}>
+            <Text style={styles.sheetActionTitle}>Camera video</Text>
+            <Text style={styles.sheetActionSubtitle}>
               Record a short video and send it with a Cloudinary link.
             </Text>
           </Pressable>
-          <Pressable
-            style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
-            onPress={handleOpenGallery}>
-            <Text
-              style={[
-                styles.sheetActionTitle,
-                !isDarkMode ? styles.sheetActionTitleLight : null,
-              ]}>
-              Media library
-            </Text>
-            <Text
-              style={[
-                styles.sheetActionSubtitle,
-                !isDarkMode ? styles.sheetActionSubtitleLight : null,
-              ]}>
+          <Pressable style={styles.sheetAction} onPress={handleOpenGallery}>
+            <Text style={styles.sheetActionTitle}>Media library</Text>
+            <Text style={styles.sheetActionSubtitle}>
               Choose images or videos from your library.
             </Text>
           </Pressable>
-          <Pressable
-            style={[styles.sheetAction, !isDarkMode ? styles.sheetActionLight : null]}
-            onPress={handleOpenFiles}>
-            <Text
-              style={[
-                styles.sheetActionTitle,
-                !isDarkMode ? styles.sheetActionTitleLight : null,
-              ]}>
-              Files
-            </Text>
-            <Text
-              style={[
-                styles.sheetActionSubtitle,
-                !isDarkMode ? styles.sheetActionSubtitleLight : null,
-              ]}>
+          <Pressable style={styles.sheetAction} onPress={handleOpenFiles}>
+            <Text style={styles.sheetActionTitle}>Files</Text>
+            <Text style={styles.sheetActionSubtitle}>
               Choose documents or other files to upload and send.
             </Text>
           </Pressable>
@@ -1651,15 +1459,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  rootLight: {
-    backgroundColor: '#FFFFFF',
-  },
   background: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  backgroundLight: {
-    backgroundColor: '#FFFFFF',
   },
   safeArea: {
     flex: 1,
@@ -1683,9 +1485,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: 'rgba(255,255,255,0.08)',
   },
-  headerRowLight: {
-    borderBottomColor: 'rgba(11,13,18,0.10)',
-  },
   backButton: {
     width: 42,
     height: 42,
@@ -1695,10 +1494,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  backButtonLight: {
-    backgroundColor: 'rgba(11,13,18,0.05)',
-    borderColor: 'rgba(11,13,18,0.12)',
   },
   backButtonText: {
     color: colors.textPrimary,
@@ -1735,16 +1530,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 2,
   },
-  chatNameLight: {
-    color: '#0B0D12',
-  },
   chatStatus: {
     color: colors.accent,
     fontSize: 11,
     fontWeight: '600',
-  },
-  chatStatusLight: {
-    color: 'rgba(11,13,18,0.62)',
   },
   headerActions: {
     flexDirection: 'row',
@@ -1759,10 +1548,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
-  },
-  headerActionButtonLight: {
-    backgroundColor: 'rgba(11,13,18,0.05)',
-    borderColor: 'rgba(11,13,18,0.12)',
   },
   messagesContent: {
     paddingTop: 2,
@@ -1782,17 +1567,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.1)',
   },
-  dayChipLight: {
-    backgroundColor: 'rgba(11,13,18,0.06)',
-    borderColor: 'rgba(11,13,18,0.12)',
-  },
   dayChipText: {
     color: colors.textSecondary,
     fontSize: 12,
     fontWeight: '600',
-  },
-  dayChipTextLight: {
-    color: 'rgba(11,13,18,0.72)',
   },
   messageBlock: {
     marginBottom: 12,
@@ -1820,10 +1598,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.08)',
     borderBottomLeftRadius: 8,
   },
-  messageBubbleOtherLight: {
-    backgroundColor: 'rgba(11,13,18,0.04)',
-    borderColor: 'rgba(11,13,18,0.12)',
-  },
   messageBubbleEmoji: {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -1840,16 +1614,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
   },
-  messageTextLight: {
-    color: '#0B0D12',
-  },
   deletedMessageText: {
     color: colors.textMuted,
     fontSize: 14,
     fontStyle: 'italic',
-  },
-  deletedMessageTextLight: {
-    color: 'rgba(11,13,18,0.56)',
   },
   emojiMessageText: {
     fontSize: 30,
@@ -1907,10 +1675,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
-  fileCardLight: {
-    backgroundColor: 'rgba(11,13,18,0.04)',
-    borderColor: 'rgba(11,13,18,0.12)',
-  },
   fileMeta: {
     flex: 1,
   },
@@ -1919,16 +1683,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  fileNameLight: {
-    color: '#0B0D12',
-  },
   fileInfo: {
     color: colors.textSecondary,
     fontSize: 11,
     marginTop: 2,
-  },
-  fileInfoLight: {
-    color: 'rgba(11,13,18,0.62)',
   },
   messageImage: {
     width: 168,
@@ -1953,16 +1711,10 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 11,
   },
-  messageTimeLight: {
-    color: 'rgba(11,13,18,0.54)',
-  },
   messageTicks: {
     color: colors.textMuted,
     fontSize: 11,
     fontWeight: '700',
-  },
-  messageTicksLight: {
-    color: 'rgba(11,13,18,0.54)',
   },
   messageTicksSeen: {
     color: '#4FC3F7',
@@ -1982,17 +1734,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  typingBubbleLight: {
-    backgroundColor: 'rgba(11,13,18,0.06)',
-    borderColor: 'rgba(11,13,18,0.12)',
-  },
   typingText: {
     color: colors.textMuted,
     fontSize: 12,
     fontStyle: 'italic',
-  },
-  typingTextLight: {
-    color: 'rgba(11,13,18,0.56)',
   },
   loadingState: {
     paddingVertical: spacing.md,
@@ -2014,10 +1759,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(17, 24, 39, 0.96)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
-  },
-  inlineEmojiSheetLight: {
-    backgroundColor: '#FFFFFF',
-    borderColor: 'rgba(11,13,18,0.10)',
   },
   draftAttachmentCard: {
     width: 96,
@@ -2107,9 +1848,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
   },
-  composerShellLight: {
-    borderTopColor: 'rgba(11,13,18,0.10)',
-  },
   selectionHintWrap: {
     minHeight: 46,
     borderRadius: 18,
@@ -2120,17 +1858,10 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.1)',
     paddingHorizontal: spacing.md,
   },
-  selectionHintWrapLight: {
-    backgroundColor: 'rgba(11,13,18,0.04)',
-    borderColor: 'rgba(11,13,18,0.12)',
-  },
   selectionHintText: {
     color: colors.textSecondary,
     fontSize: 13,
     textAlign: 'center',
-  },
-  selectionHintTextLight: {
-    color: 'rgba(11,13,18,0.66)',
   },
   composer: {
     flexDirection: 'row',
@@ -2146,10 +1877,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  sideComposerButtonLight: {
-    backgroundColor: 'rgba(11,13,18,0.05)',
-    borderColor: 'rgba(11,13,18,0.12)',
   },
   quickActionText: {
     fontSize: 18,
@@ -2175,11 +1902,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20,
     textAlignVertical: 'top',
-  },
-  inputLight: {
-    backgroundColor: 'rgba(11,13,18,0.04)',
-    borderColor: 'rgba(11,13,18,0.12)',
-    color: '#0B0D12',
   },
   inlineEmojiButton: {
     position: 'absolute',
@@ -2227,10 +1949,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
-  sheetCardLight: {
-    backgroundColor: '#FFFFFF',
-    borderColor: 'rgba(11,13,18,0.10)',
-  },
   sheetHandle: {
     alignSelf: 'center',
     width: 48,
@@ -2238,9 +1956,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.2)',
     marginBottom: spacing.md,
-  },
-  sheetHandleLight: {
-    backgroundColor: 'rgba(11,13,18,0.20)',
   },
   emojiSheetHeader: {
     flexDirection: 'row',
@@ -2254,33 +1969,21 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: spacing.sm,
   },
-  sheetTitleLight: {
-    color: '#0B0D12',
-  },
   sheetAction: {
     paddingVertical: spacing.md,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
-  },
-  sheetActionLight: {
-    borderTopColor: 'rgba(11,13,18,0.10)',
   },
   sheetActionTitle: {
     color: colors.textPrimary,
     fontSize: 15,
     fontWeight: '700',
   },
-  sheetActionTitleLight: {
-    color: '#0B0D12',
-  },
   sheetActionSubtitle: {
     color: colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
     marginTop: 4,
-  },
-  sheetActionSubtitleLight: {
-    color: 'rgba(11,13,18,0.62)',
   },
   emojiSelectorWrap: {
     maxHeight: 300,
@@ -2296,9 +1999,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 10,
-  },
-  emojiGroupTitleLight: {
-    color: 'rgba(11,13,18,0.66)',
   },
   emojiGrid: {
     flexDirection: 'row',
