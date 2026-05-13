@@ -341,5 +341,10 @@ export const shareContentToChats = (body: {
 }) =>
   callChatApi<ShareContentResult>('/chat/share-content', {
     method: 'POST',
-    body,
+    body: {
+      recipientUserIds: body.recipientUserIds,
+      contentType: body.sharedContent.contentType,
+      postId: body.sharedContent.postId,
+      sharedContent: body.sharedContent,
+    },
   });

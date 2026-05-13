@@ -49,6 +49,7 @@ type PostFeedListProps = {
   loadingMore: boolean;
   message: string | null;
   onBookmark: (id: string) => void;
+  onBackPress?: () => void;
   onCommentPress?: (post: Post) => void;
   onLike: (id: string) => void;
   onLoadMore: () => void;
@@ -93,6 +94,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   loadingMore,
   message,
   onBookmark,
+  onBackPress,
   onCommentPress,
   onLike,
   onLoadMore,
@@ -203,8 +205,13 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   );
 
   const handleGoBack = useCallback(() => {
+    if (onBackPress) {
+      onBackPress();
+      return;
+    }
+
     navigation.goBack();
-  }, [navigation]);
+  }, [navigation, onBackPress]);
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
 
