@@ -15,6 +15,8 @@ import {EditProfileActions} from '../../components/profile/EditProfileActions/Ed
 import {EditProfileForm} from '../../components/profile/EditProfileForm/EditProfileForm';
 import {EditProfileHeader} from '../../components/profile/EditProfileHeader/EditProfileHeader';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
+import {cleanupCroppedImage} from '../../services/imageCropper';
+import {createImageCropRequest} from '../../services/imageCropRequests';
 import {launchImageLibrary} from '../../services/mediaPicker';
 import {
   getCachedProfile,
@@ -61,6 +63,10 @@ export const EditProfileScreen: React.FC = () => {
   const saveDisabled = saving || uploadingPhoto || !hasChanges;
 
   const handlePickPhoto = async () => {
+    if (uploadingPhoto) {
+      return;
+    }
+
     if (!user) {
       setMessage('No authenticated user found.');
       return;
@@ -88,17 +94,44 @@ export const EditProfileScreen: React.FC = () => {
         return;
       }
 
-      setUploadingPhoto(true);
-      setMessage(null);
-
-      const token = await user.getIdToken();
-      const nextPhotoUrl = await uploadProfilePhoto(token, {
-        uri: asset.uri,
-        type: asset.type || 'image/jpeg',
-        name: asset.fileName || `profile-${Date.now()}.jpg`,
+      const {requestId, result} = createImageCropRequest({
+        asset: {
+          uri: asset.uri,
+          type: asset.type || 'image/jpeg',
+          name: asset.fileName || `profile-${Date.now()}.jpg`,
+        },
+        target: 'avatar',
       });
 
-      setProfileImage(nextPhotoUrl);
+      navigation.navigate('CropImage', {requestId});
+
+      const croppedAsset = await result;
+
+      if (!croppedAsset?.uri) {
+        return;
+      }
+
+      const previousProfileImage = profileImage;
+
+      setUploadingPhoto(true);
+      setMessage(null);
+      setProfileImage(croppedAsset.uri);
+
+      try {
+        const token = await user.getIdToken();
+        const nextPhotoUrl = await uploadProfilePhoto(token, {
+          uri: croppedAsset.uri,
+          type: croppedAsset.type,
+          name: croppedAsset.name,
+        });
+
+        setProfileImage(nextPhotoUrl);
+      } catch (error) {
+        setProfileImage(previousProfileImage);
+        throw error;
+      } finally {
+        await cleanupCroppedImage(croppedAsset.cleanupUri);
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to upload profile picture.');
     } finally {
