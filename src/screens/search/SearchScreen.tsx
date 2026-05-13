@@ -23,8 +23,15 @@ export const SearchScreen = () => {
   );
 
   const handleGoBack = useCallback(() => {
-    rootNavigation?.goBack();
-  }, [rootNavigation]);
+    if (rootNavigation?.canGoBack()) {
+      rootNavigation.goBack();
+      return;
+    }
+
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation, rootNavigation]);
 
   const handleOpenRecentSearches = useCallback((recentSearches: RecentSearchItem[]) => {
     rootNavigation?.navigate('RecentSearches', {recentSearches});

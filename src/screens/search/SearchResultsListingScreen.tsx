@@ -93,6 +93,17 @@ export const SearchResultsListingScreen: React.FC = () => {
     [navigation],
   );
 
+  const handleBackPress = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
+    navigation.navigate('MainTabs', {
+      screen: 'Search',
+    });
+  }, [navigation]);
+
   const handleCommentPress = useCallback((post: Post) => {
     setCommentsPost(post);
   }, []);
@@ -119,6 +130,7 @@ export const SearchResultsListingScreen: React.FC = () => {
         loadingMore={loadingMore}
         loadingText={copy.loadingText}
         message={message}
+        onBackPress={handleBackPress}
         onBookmark={handleBookmark}
         onCommentPress={handleCommentPress}
         onLike={handleLike}
