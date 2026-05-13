@@ -888,14 +888,64 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
   }, [profile?.id]);
 
+  const screenStyle = [
+    styles.screen,
+    !isDarkMode ? {backgroundColor: '#FFFFFF'} : null,
+  ];
+  const headerContainerStyle = [
+    styles.headerContainer,
+    {paddingTop: insets.top},
+    !isDarkMode
+      ? {
+          backgroundColor: 'rgba(255,255,255,0.96)',
+          borderBottomWidth: 1,
+          borderBottomColor: 'rgba(11,13,18,0.08)',
+        }
+      : null,
+  ];
+  const headerIconButtonStyle = [
+    styles.headerIconButton,
+    !isDarkMode
+      ? {
+          borderRadius: 19,
+          backgroundColor: 'rgba(11,13,18,0.05)',
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.12)',
+        }
+      : null,
+  ];
+  const headerIconColor = isDarkMode ? '#FFFFFF' : '#0B0D12';
+  const sectionBlockStyle = [
+    styles.sectionBlock,
+    !isDarkMode
+      ? {
+          marginTop: spacing.sm,
+          borderRadius: 24,
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.08)',
+          backgroundColor: '#FFFFFF',
+          paddingHorizontal: spacing.sm,
+          paddingTop: spacing.md,
+          paddingBottom: spacing.sm,
+        }
+      : null,
+  ];
+  const contentContainerStyle = [
+    styles.content,
+    {
+      paddingTop: insets.top + HEADER.height + spacing.sm,
+      paddingBottom: bottomPad,
+    },
+  ];
+
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
-    <SafeAreaView key={themeMode} style={styles.screen}>
+    <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor="transparent"
+        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
-      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+      <View style={headerContainerStyle}>
         <BlurView
           style={styles.absoluteFill}
           blurType={isDarkMode ? 'dark' : 'light'}
@@ -906,9 +956,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           <View style={styles.headerSpacer} />
         ) : (
           <Pressable
-            style={styles.headerIconButton}
+            style={headerIconButtonStyle}
             onPress={() => navigation.goBack()}>
-            <BackIcon />
+            <BackIcon color={headerIconColor} />
           </Pressable>
         )}
         <Text style={styles.headerTitle}>
@@ -942,36 +992,38 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }
 
   return (
-    <SafeAreaView key={themeMode} style={styles.screen}>
+    <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor="transparent"
+        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
-      <LinearGradient
-        colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
-        style={styles.absoluteFill}
-        pointerEvents="none"
-      />
+      {isDarkMode ? (
+        <LinearGradient
+          colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
+          style={styles.absoluteFill}
+          pointerEvents="none"
+        />
+      ) : null}
 
-      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+      <View style={headerContainerStyle}>
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
           <Pressable
-            style={styles.headerIconButton}
+            style={headerIconButtonStyle}
             onPress={() => navigation.goBack()}>
-            <BackIcon />
+            <BackIcon color={headerIconColor} />
           </Pressable>
         )}
         <Text style={styles.headerTitle}>{isOwnProfile ? '' : profileHeaderTitle}</Text>
         {isOwnProfile ? (
           <View style={styles.headerActions}>
             <TouchableOpacity
-              style={styles.headerIconButton}
+              style={headerIconButtonStyle}
               activeOpacity={0.7}
               onPress={() => navigation.navigate('Settings')}>
-              <SettingsIcon />
+              <SettingsIcon color={headerIconColor} />
             </TouchableOpacity>
 
           </View>
@@ -981,13 +1033,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: insets.top + HEADER.height + spacing.sm,
-            paddingBottom: bottomPad,
-          },
-        ]}
+        contentContainerStyle={contentContainerStyle}
         showsVerticalScrollIndicator={false}>
         <ProfileHero
           displayName={
@@ -1059,7 +1105,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           />
         ) : null}
 
-        <View style={styles.sectionBlock}>
+        <View style={sectionBlockStyle}>
           <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
           <ProfilePostGrid
             loading={loadingProfile}

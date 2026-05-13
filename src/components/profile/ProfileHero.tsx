@@ -72,7 +72,31 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
     : (['rgba(255,255,255,0.96)', 'rgba(248,250,255,0.90)'] as const);
   const coverTintStyle = isDarkMode
     ? styles.coverTint
-    : [styles.coverTint, {backgroundColor: 'rgba(255,255,255,0.32)'}];
+    : [
+        styles.coverTint,
+        {backgroundColor: coverImage ? 'rgba(255,255,255,0.32)' : 'transparent'},
+      ];
+  const heroCardStyle = isDarkMode
+    ? styles.heroCard
+    : [
+        styles.heroCard,
+        {
+          backgroundColor: '#FFFFFF',
+          borderColor: 'rgba(11,13,18,0.12)',
+          shadowColor: 'rgba(11,13,18,0.16)',
+          shadowOpacity: 0.1,
+        },
+      ];
+  const heroCardShellStyle = isDarkMode
+    ? styles.heroCardShell
+    : [
+        styles.heroCardShell,
+        {
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.10)',
+          backgroundColor: '#FFFFFF',
+        },
+      ];
   const coverHintBadgeStyle = isDarkMode
     ? styles.coverHintBadge
     : [styles.coverHintBadge, {backgroundColor: 'rgba(246,248,252,0.94)', borderColor: 'rgba(11,13,18,0.16)'}];
@@ -94,7 +118,17 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
       ];
   const primaryActionSolidTextStyle = isDarkMode
     ? styles.primaryActionSolidText
-    : [styles.primaryActionSolidText, {color: '#0B0D12'}];
+    : [styles.primaryActionSolidText, {color: '#FFFFFF'}];
+  const primaryActionSolidStyle = isDarkMode
+    ? styles.primaryActionSolid
+    : [
+        styles.primaryActionSolid,
+        {
+          backgroundColor: '#0F1118',
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.22)',
+        },
+      ];
   const primaryActionGhostStyle = isDarkMode
     ? styles.primaryActionGhost
     : [
@@ -107,6 +141,15 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   const primaryActionGhostTextStyle = isDarkMode
     ? styles.primaryActionGhostText
     : [styles.primaryActionGhostText, {color: '#0B0D12'}];
+  const profileMetaStyle = isDarkMode
+    ? styles.profileMeta
+    : [styles.profileMeta, {color: 'rgba(11,13,18,0.72)'}];
+  const profileBioStyle = isDarkMode
+    ? styles.profileBio
+    : [styles.profileBio, {color: 'rgba(11,13,18,0.64)'}];
+  const statLabelStyle = isDarkMode
+    ? styles.statLabel
+    : [styles.statLabel, {color: 'rgba(11,13,18,0.66)'}];
 
   return (
     <View style={styles.heroSection}>
@@ -137,7 +180,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
         ) : null}
       </Pressable>
 
-      <View style={styles.heroCardShell}>
+      <View style={heroCardShellStyle}>
         {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
         <View style={coverTintStyle} />
 
@@ -145,7 +188,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           colors={heroCardGradient as unknown as string[]}
           start={{x: 0, y: 0}}
           end={{x: 1, y: 1}}
-          style={styles.heroCard}>
+          style={heroCardStyle}>
           <BlurView
             style={styles.blurFill}
             blurType={isDarkMode ? 'dark' : 'light'}
@@ -166,24 +209,24 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           <View style={styles.heroHeader}>
             <View style={identityBlockStyle}>
               <Text style={styles.profileName}>{displayName}</Text>
-              <Text style={styles.profileMeta}>{profileMeta}</Text>
+              <Text style={profileMetaStyle}>{profileMeta}</Text>
             </View>
           </View>
 
-          <Text style={styles.profileBio}>{bio}</Text>
+          <Text style={profileBioStyle}>{bio}</Text>
 
           <View style={styles.statsStrip}>
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{postsCount}</Text>
-              <Text style={styles.statLabel}>Posts</Text>
+              <Text style={statLabelStyle}>Posts</Text>
             </View>
             <Pressable style={styles.statItem} onPress={onPressFriendsCount}>
               <Text style={styles.statValue}>{friendsCount}</Text>
-              <Text style={styles.statLabel}>Friends</Text>
+              <Text style={statLabelStyle}>Friends</Text>
             </Pressable>
             <View style={styles.statItem}>
               <Text style={styles.statValue}>{savedCount}</Text>
-              <Text style={styles.statLabel}>Saved</Text>
+              <Text style={statLabelStyle}>Saved</Text>
             </View>
           </View>
 
@@ -200,7 +243,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           <View style={styles.actionRow}>
             <Pressable
               style={[
-                styles.primaryActionSolid,
+                primaryActionSolidStyle,
                 isPrimaryActionDisabled || isPrimaryActionLoading
                   ? styles.primaryActionDisabled
                   : null,

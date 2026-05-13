@@ -19,13 +19,13 @@ import {CropImageScreen} from '../screens/profile/CropImageScreen';
 import {SearchResultsListingScreen} from '../screens/search/SearchResultsListingScreen';
 import {ReelsScreen} from '../screens/reels/ReelsScreen';
 import ChatMessagingScreen from '../screens/chatmessaging/ChatMessagingScreen';
-import {Colors} from '../theme';
 import {CreatePostScreen} from '../screens/createPost/CreatePostScreen';
 import {BottomNavBar} from '../components/navigation/BottomNavBar';
 import {RecentSearchItem} from '../services/searchService';
 import {SettingsNavigator} from './SettingsNavigator';
 import {NotificationScreen} from '../screens/notifications/NotificationScreen';
 import {ChatMessageToast} from '../components/chat/ChatMessageToast';
+import {useTheme} from '../context/ThemeContext';
 import {
   type PostsRouteParams,
   type ProfileRouteParams,
@@ -209,99 +209,108 @@ const renderBottomNavBar = (props: BottomTabBarProps) => (
   props.state.routes[props.state.index]?.name === 'Reels' ? null : <BottomNavBar {...props} />
 );
 
-const MainTabs: React.FC = () => (
-  <Tab.Navigator
-    initialRouteName="Home"
-    screenOptions={{
-      headerShown: false,
-      lazy: true,
-      freezeOnBlur: true,
-      animation: 'none',
-      sceneStyle: {backgroundColor: Colors.bg.primary},
-    }}
-    tabBar={renderBottomNavBar}>
-    <Tab.Screen name="Home" component={HomeScreen} />
-    <Tab.Screen name="Search" component={SearchScreen} />
+const MainTabs: React.FC = () => {
+  const {isDarkMode} = useTheme();
+  const sceneBackgroundColor = isDarkMode ? '#0D0D0F' : '#FFFFFF';
 
-    <Tab.Screen name="Reels" component={ReelsScreen} />
-    <Tab.Screen name="Profile" component={ProfileRouteScreen} />
-  </Tab.Navigator>
-);
+  return (
+    <Tab.Navigator
+      initialRouteName="Home"
+      screenOptions={{
+        headerShown: false,
+        lazy: true,
+        freezeOnBlur: true,
+        animation: 'none',
+        sceneStyle: {backgroundColor: sceneBackgroundColor},
+      }}
+      tabBar={renderBottomNavBar}>
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Search" component={SearchScreen} />
+      <Tab.Screen name="Reels" component={ReelsScreen} />
+      <Tab.Screen name="Profile" component={ProfileRouteScreen} />
+    </Tab.Navigator>
+  );
+};
 
 export const RootNavigator: React.FC<RootNavigatorProps> = ({
   onSignOut,
-}) => (
-  <SignOutContext.Provider value={onSignOut}>
-    <>
-      <NavigationContainer
-        ref={navigationRef}
-        onReady={flushPendingNavigation}>
-        <Stack.Navigator
-          initialRouteName="MainTabs"
-          screenOptions={{
-            headerShown: false,
-            animation: 'default',
-            contentStyle: {backgroundColor: Colors.bg.primary},
-          }}>
-          <Stack.Screen name="MainTabs" component={MainTabs} />
-          <Stack.Screen name="Profile" component={ProfileRouteScreen} />
-          <Stack.Screen name="UserProfile" component={ProfileRouteScreen} />
-          <Stack.Screen
-            name="EditProfile"
-            component={EditProfileScreen}
-          />
-          <Stack.Screen
-            name="CropImage"
-            component={CropImageScreen}
-            options={{animation: 'slide_from_right'}}
-          />
-          <Stack.Screen
-            name="FriendsList"
-            component={FriendsListScreen}
-            options={{
-              animation: 'slide_from_right',
-            }}
-          />
-          <Stack.Screen
-            name="Posts"
-            component={PostsScreen}
-          />
-          <Stack.Screen
-            name="SearchResults"
-            component={SearchResultsListingScreen}
-          />
-          <Stack.Screen
-            name="Settings"
-            options={{animation: 'slide_from_right'}}>
-            {() => <SettingsNavigator onSignOut={onSignOut} />}
-          </Stack.Screen>
-          <Stack.Screen
-            name="RecentSearches"
-            component={RecentSearchesScreen}
-            options={{animation: 'slide_from_right'}}
-          />
-          <Stack.Screen
-            name="Messenger"
-            component={ChatMessagingScreen}
-            options={{animation: 'slide_from_right'}}
-          />
-          <Stack.Screen
-            name="Notifications"
-            component={NotificationScreen}
-            options={{animation: 'slide_from_right'}}
-          />
-          <Stack.Screen
-            name="CreatePost"
-            component={CreatePostScreen}
-            options={{
-              presentation: 'transparentModal',
-              animation: 'fade_from_bottom',
-              contentStyle: {backgroundColor: 'transparent'},
-            }}
-          />
-        </Stack.Navigator>
-      </NavigationContainer>
-      <ChatMessageToast />
-    </>
-  </SignOutContext.Provider>
-);
+}) => {
+  const {isDarkMode} = useTheme();
+  const contentBackgroundColor = isDarkMode ? '#0D0D0F' : '#FFFFFF';
+
+  return (
+    <SignOutContext.Provider value={onSignOut}>
+      <>
+        <NavigationContainer
+          ref={navigationRef}
+          onReady={flushPendingNavigation}>
+          <Stack.Navigator
+            initialRouteName="MainTabs"
+            screenOptions={{
+              headerShown: false,
+              animation: 'default',
+              contentStyle: {backgroundColor: contentBackgroundColor},
+            }}>
+            <Stack.Screen name="MainTabs" component={MainTabs} />
+            <Stack.Screen name="Profile" component={ProfileRouteScreen} />
+            <Stack.Screen name="UserProfile" component={ProfileRouteScreen} />
+            <Stack.Screen
+              name="EditProfile"
+              component={EditProfileScreen}
+            />
+            <Stack.Screen
+              name="CropImage"
+              component={CropImageScreen}
+              options={{animation: 'slide_from_right'}}
+            />
+            <Stack.Screen
+              name="FriendsList"
+              component={FriendsListScreen}
+              options={{
+                animation: 'slide_from_right',
+              }}
+            />
+            <Stack.Screen
+              name="Posts"
+              component={PostsScreen}
+            />
+            <Stack.Screen
+              name="SearchResults"
+              component={SearchResultsListingScreen}
+            />
+            <Stack.Screen
+              name="Settings"
+              options={{animation: 'slide_from_right'}}>
+              {() => <SettingsNavigator onSignOut={onSignOut} />}
+            </Stack.Screen>
+            <Stack.Screen
+              name="RecentSearches"
+              component={RecentSearchesScreen}
+              options={{animation: 'slide_from_right'}}
+            />
+            <Stack.Screen
+              name="Messenger"
+              component={ChatMessagingScreen}
+              options={{animation: 'slide_from_right'}}
+            />
+            <Stack.Screen
+              name="Notifications"
+              component={NotificationScreen}
+              options={{animation: 'slide_from_right'}}
+            />
+            <Stack.Screen
+              name="CreatePost"
+              component={CreatePostScreen}
+              options={{
+                presentation: 'transparentModal',
+                animation: 'fade_from_bottom',
+                contentStyle: {backgroundColor: 'transparent'},
+              }}
+            />
+          </Stack.Navigator>
+        </NavigationContainer>
+        <ChatMessageToast />
+      </>
+    </SignOutContext.Provider>
+  );
+};
