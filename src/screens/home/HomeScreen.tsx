@@ -25,6 +25,7 @@ import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
+// import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
 import {NAV} from '../../global/constants';
@@ -436,6 +437,7 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
+      {/* <DynamicBackground /> */}
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
 
       <Animated.View
