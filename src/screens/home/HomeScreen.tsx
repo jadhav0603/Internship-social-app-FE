@@ -439,9 +439,6 @@ export const HomeScreen: React.FC = () => {
   );
 
   return (
-    <View style={styles.root}>
-      {/* <DynamicBackground /> */}
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
     <View key={themeMode} style={styles.root}>
       <StatusBar
         translucent
