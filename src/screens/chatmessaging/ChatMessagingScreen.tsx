@@ -677,7 +677,7 @@ const ChatMessagingScreen = () => {
     }
 
     syncSelectedConversationState(selectedConversation.id, {silent: true}).catch(() => {});
-  }, [selectedConversation?.id, syncSelectedConversationState]);
+  }, [selectedConversation, selectedConversation?.id, syncSelectedConversationState]);
 
   const openConversation = useCallback(
     async (params: {conversationId?: string; participantUserId?: string}) => {

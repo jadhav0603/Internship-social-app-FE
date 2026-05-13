@@ -73,7 +73,7 @@ type ChatConversationScreenProps = {
   onSendMessage: (payload: {
     text: string;
     attachments: ChatAttachment[];
-    type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
+    type: 'text' | 'media' | 'image' | 'emoji';
   }) => Promise<void>;
   onDeleteMessages: (payload: {
     messageIds: string[];

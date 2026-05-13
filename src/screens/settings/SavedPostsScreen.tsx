@@ -5,9 +5,10 @@ import {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {socialApi} from '../../api/socialApi';
 import {PostCard} from '../../components/feed/PostCard';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
+import {useTheme} from '../../context/ThemeContext';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {useFeedStore} from '../../store/feedStore';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {Post} from '../../types';
 import {Colors, Fonts} from '../../theme';
 
@@ -15,6 +16,8 @@ type Props = NativeStackScreenProps<SettingsStackParamList, 'SavedPosts'>;
 
 export const SavedPostsScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode, themeMode} = useTheme();
   const posts = useFeedStore(state => state.posts);
   const toggleLike = useFeedStore(state => state.toggleLike);
   const toggleBookmark = useFeedStore(state => state.toggleBookmark);
@@ -51,6 +54,7 @@ export const SavedPostsScreen: React.FC<Props> = ({navigation}) => {
     ({item, index}: {item: Post; index: number}) => (
       <PostCard
         post={item}
+        themeMode={themeMode}
         index={index}
         onLike={handleLike}
         onBookmark={handleBookmark}
@@ -63,7 +67,11 @@ export const SavedPostsScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={settingsStyles.root}>
-      <StatusBar translucent barStyle="light-content" backgroundColor="transparent" />
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader
           title="Saved"

@@ -4,6 +4,7 @@
 import React from 'react';
 import {View, Text, TouchableOpacity, StyleSheet} from 'react-native';
 import Svg, {Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
 import {Glass} from '../../theme/glass';
@@ -61,10 +62,11 @@ export const FeedHeader: React.FC<FeedHeaderProps> = ({
   onHeartPress,
   heartUnreadCount = 0,
 }) => {
+  const {themeMode} = useTheme();
   const {totalUnread} = useChatStore();
 
   return (
-    <View style={styles.container}>
+    <View key={themeMode} style={styles.container}>
       <Text style={styles.title}>Community</Text>
 
       <View style={styles.actions}>

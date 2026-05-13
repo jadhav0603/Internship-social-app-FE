@@ -78,6 +78,13 @@ export const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
     title: 'Preferences',
     options: [
       {
+        id: 'theme-mode',
+        title: 'Dark Mode',
+        subtitle: 'Turn off to switch to light mode',
+        type: 'toggle',
+        iconKey: 'theme',
+      },
+      {
         id: 'time-management',
         title: 'Time Management',
         subtitle: 'Set your daily app usage limits and reminders',

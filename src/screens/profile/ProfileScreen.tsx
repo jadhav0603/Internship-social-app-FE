@@ -18,6 +18,7 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
@@ -55,6 +56,7 @@ import {
   uploadProfilePhoto,
 } from '../../services/profile';
 import {Colors, spacing} from '../../theme';
+import {useTheme} from '../../context/ThemeContext';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
@@ -213,6 +215,7 @@ const GalleryPickerIcon: React.FC = () => (
 );
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
@@ -911,13 +914,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }, [profile?.id]);
 
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView key={themeMode} style={styles.screen}>
       <StatusBar
         translucent
         backgroundColor="transparent"
-        barStyle="light-content"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+        <BlurView
+          style={styles.absoluteFill}
+          blurType={isDarkMode ? 'dark' : 'light'}
+          blurAmount={15}
+          reducedTransparencyFallbackColor={isDarkMode ? '#0D0D0F' : '#F6F6F8'}
+        />
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
@@ -958,8 +967,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+    <SafeAreaView key={themeMode} style={styles.screen}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
       <LinearGradient
         colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
         style={styles.absoluteFill}
