@@ -1,5 +1,6 @@
 import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
+import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme';
