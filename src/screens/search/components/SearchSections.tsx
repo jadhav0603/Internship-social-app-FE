@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { DotLottie } from '@lottiefiles/dotlottie-react-native';
+import LottieView from 'lottie-react-native';
 
 import { SearchResultsByType, SearchSuggestion, SearchTabKey } from '../data';
 import {
@@ -198,10 +198,10 @@ const NoResultsStateCard = memo(
       </View>
 
       <View style={styles.noResultsAnimationShell}>
-        <DotLottie
-          autoplay
-          loop
+        <LottieView
           source={noResultsAnimation}
+          autoPlay
+          loop
           style={styles.noResultsAnimation}
         />
       </View>
