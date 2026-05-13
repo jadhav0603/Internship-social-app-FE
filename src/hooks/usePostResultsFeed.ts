@@ -1,9 +1,15 @@
 import auth from '@react-native-firebase/auth';
-import {useFocusEffect} from '@react-navigation/native';
-import {useCallback, useEffect, useRef, useState} from 'react';
-import {postsApi} from '../api/postsApi';
-import {PostFeedSourceConfig} from '../navigation/routeParams';
-import {type Post} from '../types';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { postsApi } from '../api/postsApi';
+import { PostFeedSourceConfig } from '../navigation/routeParams';
+import { socialApi } from '../api/socialApi';
+import {
+  applySyncedPostState,
+  extractSyncedPostState,
+  useFeedStore,
+} from '../store/feedStore';
+import { type Post } from '../types';
 
 const RESULTS_PAGE_LIMIT = 10;
 
@@ -31,7 +37,11 @@ const movePostToFront = (posts: Post[], postId?: string) => {
     return posts;
   }
 
-  return [posts[selectedIndex], ...posts.slice(0, selectedIndex), ...posts.slice(selectedIndex + 1)];
+  return [
+    posts[selectedIndex],
+    ...posts.slice(0, selectedIndex),
+    ...posts.slice(selectedIndex + 1),
+  ];
 };
 
 const buildPostFeedParams = (
@@ -74,6 +84,8 @@ const buildPostFeedParams = (
 
 export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   const user = auth().currentUser;
+  const syncedPostsById = useFeedStore(state => state.syncedPostsById);
+  const syncPostState = useFeedStore(state => state.syncPostState);
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,6 +107,12 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   useEffect(() => {
     postsRef.current = posts;
   }, [posts]);
+
+  const resolvedPosts = useMemo(
+    () =>
+      posts.map(post => applySyncedPostState(post, syncedPostsById[post.id])),
+    [posts, syncedPostsById],
+  );
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
@@ -140,7 +158,11 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         );
         const orderedPosts = movePostToFront(
           response.posts,
-          source.type === 'profile' ? undefined : mode === 'loadMore' ? undefined : source.postId,
+          source.type === 'profile'
+            ? undefined
+            : mode === 'loadMore'
+            ? undefined
+            : source.postId,
         );
 
         setPosts(currentPosts => {
@@ -157,7 +179,9 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         setMessage(null);
       } catch (error) {
         if (mode !== 'loadMore' || postsRef.current.length === 0) {
-          setMessage(error instanceof Error ? error.message : 'Unable to load posts.');
+          setMessage(
+            error instanceof Error ? error.message : 'Unable to load posts.',
+          );
         }
       } finally {
         setLoading(false);
@@ -171,7 +195,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
   useFocusEffect(
     useCallback(() => {
-      void loadPosts('initial');
+      loadPosts('initial').catch(() => {});
     }, [loadPosts]),
   );
 
@@ -184,36 +208,141 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
       return;
     }
 
-    void loadPosts('loadMore');
+    loadPosts('loadMore').catch(() => {});
   }, [loadPosts, loading, nextCursor, refreshing]);
 
-  const handleLike = useCallback((postId: string) => {
-    setPosts(currentPosts =>
-      currentPosts.map(post =>
-        post.id === postId
-          ? {
-              ...post,
-              isLiked: !post.isLiked,
-              likesCount: post.likesCount + (post.isLiked ? -1 : 1),
-            }
-          : post,
-      ),
-    );
-  }, []);
+  const handleLike = useCallback(
+    async (postId: string) => {
+      const currentPost = postsRef.current.find(post => post.id === postId);
 
-  const handleBookmark = useCallback((postId: string) => {
-    setPosts(currentPosts =>
-      currentPosts.map(post =>
-        post.id === postId ? {...post, isBookmarked: !post.isBookmarked} : post,
-      ),
-    );
-  }, []);
+      if (!currentPost) {
+        return;
+      }
 
-  const updatePostById = useCallback((postId: string, updater: (post: Post) => Post) => {
-    setPosts(currentPosts =>
-      currentPosts.map(post => (post.id === postId ? updater(post) : post)),
-    );
-  }, []);
+      const resolvedCurrentPost = applySyncedPostState(
+        currentPost,
+        syncedPostsById[postId],
+      );
+      const optimisticLiked = !resolvedCurrentPost.isLiked;
+      const optimisticCount = Math.max(
+        0,
+        resolvedCurrentPost.likesCount + (optimisticLiked ? 1 : -1),
+      );
+      const optimisticState = {
+        isLiked: optimisticLiked,
+        likesCount: optimisticCount,
+      };
+
+      setPosts(currentPosts =>
+        currentPosts.map(post =>
+          post.id === postId ? { ...post, ...optimisticState } : post,
+        ),
+      );
+      syncPostState(postId, optimisticState);
+
+      try {
+        const result = await socialApi.togglePostLike(postId);
+        const settledState = {
+          isLiked: result.action === 'liked',
+          likesCount: optimisticCount,
+        };
+
+        setPosts(currentPosts =>
+          currentPosts.map(post =>
+            post.id === postId ? { ...post, ...settledState } : post,
+          ),
+        );
+        syncPostState(postId, settledState);
+      } catch {
+        const rollbackState = {
+          isLiked: resolvedCurrentPost.isLiked,
+          likesCount: resolvedCurrentPost.likesCount,
+        };
+
+        setPosts(currentPosts =>
+          currentPosts.map(post =>
+            post.id === postId ? { ...post, ...rollbackState } : post,
+          ),
+        );
+        syncPostState(postId, rollbackState);
+      }
+    },
+    [syncPostState, syncedPostsById],
+  );
+
+  const handleBookmark = useCallback(
+    async (postId: string) => {
+      const currentPost = postsRef.current.find(post => post.id === postId);
+
+      if (!currentPost) {
+        return;
+      }
+
+      const resolvedCurrentPost = applySyncedPostState(
+        currentPost,
+        syncedPostsById[postId],
+      );
+      const optimisticState = {
+        isBookmarked: !resolvedCurrentPost.isBookmarked,
+      };
+
+      setPosts(currentPosts =>
+        currentPosts.map(post =>
+          post.id === postId ? { ...post, ...optimisticState } : post,
+        ),
+      );
+      syncPostState(postId, optimisticState);
+
+      try {
+        const result = await socialApi.toggleSavePost(postId);
+
+        if (result.isBookmarked !== optimisticState.isBookmarked) {
+          const settledState = {
+            isBookmarked: result.isBookmarked,
+          };
+
+          setPosts(currentPosts =>
+            currentPosts.map(post =>
+              post.id === postId ? { ...post, ...settledState } : post,
+            ),
+          );
+          syncPostState(postId, settledState);
+        }
+      } catch {
+        const rollbackState = {
+          isBookmarked: resolvedCurrentPost.isBookmarked,
+        };
+
+        setPosts(currentPosts =>
+          currentPosts.map(post =>
+            post.id === postId ? { ...post, ...rollbackState } : post,
+          ),
+        );
+        syncPostState(postId, rollbackState);
+      }
+    },
+    [syncPostState, syncedPostsById],
+  );
+
+  const updatePostById = useCallback(
+    (postId: string, updater: (post: Post) => Post) => {
+      const currentPost = postsRef.current.find(post => post.id === postId);
+
+      if (!currentPost) {
+        return;
+      }
+
+      const nextPost = updater(
+        applySyncedPostState(currentPost, syncedPostsById[postId]),
+      );
+
+      setPosts(currentPosts =>
+        currentPosts.map(post => (post.id === postId ? nextPost : post)),
+      );
+      syncPostState(postId, extractSyncedPostState(nextPost));
+    },
+    [syncPostState, syncedPostsById],
+  );
 
   const removePostById = useCallback((postId: string) => {
     setPosts(currentPosts => {
@@ -231,7 +360,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     loading,
     loadingMore,
     message,
-    posts,
+    posts: resolvedPosts,
     refreshing,
     removePostById,
     updatePostById,

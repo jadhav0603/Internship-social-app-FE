@@ -12,7 +12,11 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
-import {AppTabParamList, RootStackParamList} from '../../navigation/RootNavigator';
+
+import {
+  AppTabParamList,
+  RootStackParamList,
+} from '../../navigation/RootNavigator';
 import {NAV} from '../../global/constants';
 import {Colors} from '../../theme/colors';
 import {Gradients} from '../../theme/gradients';
@@ -21,6 +25,8 @@ import {useKeyboardVisibility} from '../../hooks/useKeyboardVisibility';
 import {useTheme} from '../../context/ThemeContext';
 
 const SCREEN_W = Dimensions.get('window').width;
+
+/* ───────────── Icons ───────────── */
 
 const HomeIcon: React.FC<{active: boolean}> = ({active}) => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
@@ -95,6 +101,8 @@ const ProfileIcon: React.FC<{active: boolean}> = ({active}) => (
   </Svg>
 );
 
+/* ───────────── Tab Button ───────────── */
+
 type TabButtonProps = {
   active: boolean;
   children: React.ReactNode;
@@ -102,57 +110,62 @@ type TabButtonProps = {
   onPress: () => void;
 };
 
-const TabButton: React.FC<TabButtonProps> = memo(({active, children, isAdd, onPress}) => {
-  const scale = useRef(new Animated.Value(1)).current;
+const TabButton: React.FC<TabButtonProps> = memo(
+  ({active, children, isAdd, onPress}) => {
+    const scale = useRef(new Animated.Value(1)).current;
 
-  const runSpring = useCallback(
-    (toValue: number) => {
-      Animated.spring(scale, {
-        toValue,
-        useNativeDriver: true,
-        damping: 18,
-        stiffness: 260,
-        mass: 0.7,
-      } as never).start();
-    },
-    [scale],
-  );
+    const runSpring = useCallback(
+      (toValue: number) => {
+        Animated.spring(scale, {
+          toValue,
+          useNativeDriver: true,
+          damping: 18,
+          stiffness: 260,
+          mass: 0.7,
+        } as never).start();
+      },
+      [scale],
+    );
 
-  return (
-    <TouchableOpacity
-      style={styles.tabBtn}
-      onPress={onPress}
-      onPressIn={() => runSpring(0.92)}
-      onPressOut={() => runSpring(1)}
-      activeOpacity={1}>
-      <Animated.View style={[!isAdd && styles.tabInner, {transform: [{scale}]}]}>
-        {children}
-        {!isAdd && active ? <View style={styles.activeDot} /> : null}
-      </Animated.View>
-    </TouchableOpacity>
-  );
-});
+    return (
+      <TouchableOpacity
+        style={styles.tabBtn}
+        onPress={onPress}
+        onPressIn={() => runSpring(0.92)}
+        onPressOut={() => runSpring(1)}
+        activeOpacity={1}>
+        <Animated.View
+          style={[!isAdd && styles.tabInner, {transform: [{scale}]}]}>
+          {children}
+          {!isAdd && active ? <View style={styles.activeDot} /> : null}
+        </Animated.View>
+      </TouchableOpacity>
+    );
+  },
+);
 
-// ── Main NavBar ────────────────────────────────
+/* ───────────── Bottom Nav ───────────── */
+
 export const BottomNavBar: React.FC<BottomTabBarProps> = ({
   state,
   navigation,
 }) => {
   const {isDarkMode, themeMode} = useTheme();
-  const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
+  const rootNavigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const activeRouteName = state.routes[state.index]
+    ?.name as keyof AppTabParamList;
+
   const {setActiveTab} = useFeedStore();
   const isKeyboardVisible = useKeyboardVisibility();
 
   const handlePress = useCallback(
     (name: keyof AppTabParamList) => {
-      if (!navigation || !state) {
-        return;
-      }
+      if (!navigation || !state) return;
 
-      // Find the route being pressed
       const route = state.routes.find(r => r.name === name);
-      
+
       const event = navigation.emit({
         type: 'tabPress',
         target: route?.key,
@@ -171,14 +184,12 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
   const navBarStyle = useMemo(
     () => [
       styles.navBar,
-      !isDarkMode
-        ? {
-            borderColor: 'rgba(11,13,18,0.16)',
-            backgroundColor: 'rgba(255,255,255,0.84)',
-            shadowColor: 'rgba(15,23,42,0.25)',
-            shadowOpacity: 0.16,
-          }
-        : null,
+      !isDarkMode && {
+        borderColor: 'rgba(11,13,18,0.16)',
+        backgroundColor: 'rgba(255,255,255,0.84)',
+        shadowColor: 'rgba(15,23,42,0.25)',
+        shadowOpacity: 0.16,
+      },
     ],
     [isDarkMode],
   );
@@ -191,7 +202,12 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
     [isDarkMode],
   );
 
-  if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {
+  if (
+    !navigation ||
+    !state?.routes?.length ||
+    !activeRouteName ||
+    isKeyboardVisible
+  ) {
     return null;
   }
 
@@ -202,19 +218,22 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
           style={StyleSheet.absoluteFill}
           blurType={isDarkMode ? 'dark' : 'light'}
           blurAmount={18}
-          reducedTransparencyFallbackColor={isDarkMode ? '#12121A' : '#F4F7FB'}
+          reducedTransparencyFallbackColor={
+            isDarkMode ? '#12121A' : '#F4F7FB'
+          }
         />
 
-        <LinearGradient
-          colors={navGlossColors}
-          style={styles.navGloss}
-        />
+        <LinearGradient colors={navGlossColors} style={styles.navGloss} />
 
-        <TabButton active={activeRouteName === 'Home'} onPress={() => handlePress('Home')}>
+        <TabButton
+          active={activeRouteName === 'Home'}
+          onPress={() => handlePress('Home')}>
           <HomeIcon active={activeRouteName === 'Home'} />
         </TabButton>
 
-        <TabButton active={activeRouteName === 'Search'} onPress={() => handlePress('Search')}>
+        <TabButton
+          active={activeRouteName === 'Search'}
+          onPress={() => handlePress('Search')}>
           <SearchIcon active={activeRouteName === 'Search'} />
         </TabButton>
 
@@ -238,17 +257,23 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
           </LinearGradient>
         </TabButton>
 
-        <TabButton active={activeRouteName === 'Reels'} onPress={() => handlePress('Reels')}>
+        <TabButton
+          active={activeRouteName === 'Reels'}
+          onPress={() => handlePress('Reels')}>
           <ReelsIcon active={activeRouteName === 'Reels'} />
         </TabButton>
 
-        <TabButton active={activeRouteName === 'Profile'} onPress={() => handlePress('Profile')}>
+        <TabButton
+          active={activeRouteName === 'Profile'}
+          onPress={() => handlePress('Profile')}>
           <ProfileIcon active={activeRouteName === 'Profile'} />
         </TabButton>
       </View>
     </View>
   );
 };
+
+/* ───────────── Styles ───────────── */
 
 const styles = StyleSheet.create({
   container: {

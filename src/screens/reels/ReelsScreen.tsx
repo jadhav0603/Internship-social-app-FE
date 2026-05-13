@@ -15,6 +15,7 @@ import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native
 import { RootStackParamList } from '../../navigation/RootNavigator';
 import { ShareContentModal } from '../../components/common/ShareContentModal';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
+import { useFeedStore } from '../../store/feedStore';
 import { reelsApi } from '../../api/reelsApi';
 import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
 import { ReelPlayer } from '../../components/reels/ReelPlayer';
@@ -147,6 +148,28 @@ export const ReelsScreen = () => {
     updateReel,
   } = useReelsStore();
 
+  // ─── Cross-screen like sync ─────────────────────────────────────────────
+  // feedStore.syncedPostsById is the single source of truth for like state
+  // across Feed, Profile, Search and now Reels.
+  const syncedPostsById = useFeedStore(state => state.syncedPostsById);
+  const syncPostState   = useFeedStore(state => state.syncPostState);
+
+  // Derive a view of reels with the synced like state applied so that likes
+  // made on the Home feed (or any other screen) are immediately visible here.
+  const resolvedReels = useMemo(
+    () =>
+      reels.map(reel => {
+        const synced = syncedPostsById[reel.id];
+        if (!synced) return reel;
+        return {
+          ...reel,
+          ...(synced.isLiked    !== undefined && { isLiked:    synced.isLiked }),
+          ...(synced.likesCount !== undefined && { likesCount: synced.likesCount }),
+        };
+      }),
+    [reels, syncedPostsById],
+  );
+
   const [viewableIndex, setViewableIndex] = useState(0);
   const [activeCommentReelId, setActiveCommentReelId] = useState<string | null>(null);
   const [commentsByReel, setCommentsByReel] = useState<Record<string, ReelComment[]>>({});
@@ -227,20 +250,20 @@ export const ReelsScreen = () => {
   const viewabilityConfig = useMemo(() => ({
     itemVisiblePercentThreshold: 50,
   }), []);
-  const activeVisibleReel = reels[viewableIndex];
+  const activeVisibleReel = resolvedReels[viewableIndex];
   const activeVisibleReelId = activeVisibleReel?.id;
   const activeVisibleReelIsLiked = activeVisibleReel?.isLiked ?? false;
   const activeVisibleReelLikes = activeVisibleReel?.likesCount ?? 0;
 
   // ─── Interaction Handlers ───────────────────────────────────────────────
   const applyLikeResult = useCallback((reelId: string, response: any, fallbackLiked: boolean, fallbackLikes: number) => {
-    const summary = getLikeSummary(response);
-    updateReel(reelId, {
-      isLiked: getLikedByCurrentUser(summary, fallbackLiked),
-      likesCount: getTotalLikes(summary, fallbackLikes),
-      likeSummary: summary,
-    });
-  }, [updateReel]);
+    const summary   = getLikeSummary(response);
+    const nextLiked = getLikedByCurrentUser(summary, fallbackLiked);
+    const nextLikes = getTotalLikes(summary, fallbackLikes);
+    updateReel(reelId, { isLiked: nextLiked, likesCount: nextLikes, likeSummary: summary });
+    // Write back so Feed / Profile / Search see the correct state too.
+    syncPostState(reelId, { isLiked: nextLiked, likesCount: nextLikes });
+  }, [updateReel, syncPostState]);
 
   const refreshReelLikes = useCallback(async (reelId: string, fallbackLiked: boolean, fallbackLikes: number) => {
     try {
@@ -255,16 +278,18 @@ export const ReelsScreen = () => {
     if (activeVisibleReelId) {
       refreshReelLikes(activeVisibleReelId, activeVisibleReelIsLiked, activeVisibleReelLikes);
     }
-  }, [activeVisibleReelId, activeVisibleReelIsLiked, activeVisibleReelLikes, refreshReelLikes]);
+    // Intentionally exclude like-state deps: including them causes an infinite
+    // re-fetch loop (applyLikeResult → updateReel → state change → effect fires again).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeVisibleReelId, refreshReelLikes]);
 
   const handleLike = useCallback(async (reelId: string, isLiked: boolean, currentLikes: number) => {
     const nextLiked = !isLiked;
     const nextLikes = nextLiked ? currentLikes + 1 : Math.max(0, currentLikes - 1);
 
-    updateReel(reelId, {
-      isLiked: nextLiked,
-      likesCount: nextLikes,
-    });
+    // Optimistic update — also write to feedStore so Feed/Profile see it immediately.
+    updateReel(reelId, { isLiked: nextLiked, likesCount: nextLikes });
+    syncPostState(reelId, { isLiked: nextLiked, likesCount: nextLikes });
 
     try {
       const response = nextLiked
@@ -272,9 +297,11 @@ export const ReelsScreen = () => {
         : await reelsApi.unlikeReel(reelId);
       applyLikeResult(reelId, response, nextLiked, nextLikes);
     } catch {
+      // Rollback on both stores.
       updateReel(reelId, { isLiked, likesCount: currentLikes });
+      syncPostState(reelId, { isLiked, likesCount: currentLikes });
     }
-  }, [applyLikeResult, updateReel]);
+  }, [applyLikeResult, updateReel, syncPostState]);
 
   const handleDoubleTapLike = useCallback(async (reel: Reel) => {
     if (reel.isLiked) {
@@ -284,14 +311,16 @@ export const ReelsScreen = () => {
     const currentLikes = reel.likesCount ?? 0;
     const nextLikes = currentLikes + 1;
     updateReel(reel.id, { isLiked: true, likesCount: nextLikes });
+    syncPostState(reel.id, { isLiked: true, likesCount: nextLikes });
 
     try {
       const response = await reelsApi.likeReel(reel.id);
       applyLikeResult(reel.id, response, true, nextLikes);
     } catch {
       updateReel(reel.id, { isLiked: false, likesCount: currentLikes });
+      syncPostState(reel.id, { isLiked: false, likesCount: currentLikes });
     }
-  }, [applyLikeResult, updateReel]);
+  }, [applyLikeResult, updateReel, syncPostState]);
 
   const handleFollow = useCallback(async (userId: string | undefined, reelId: string, isFollowing: boolean) => {
     if (!userId || isFollowing) return;
@@ -358,9 +387,9 @@ export const ReelsScreen = () => {
     }
   }, [commentsByReel, fetchComments]);
 
-  const activeShareReel = useMemo(() => 
-    reels.find(r => r.id === activeShareReelId) || null
-  , [reels, activeShareReelId]);
+  const activeShareReel = useMemo(() =>
+    resolvedReels.find(r => r.id === activeShareReelId) || null
+  , [resolvedReels, activeShareReelId]);
 
 
   const renderItem = useCallback(
@@ -408,11 +437,11 @@ export const ReelsScreen = () => {
 
 
   const activeCommentReel = activeCommentReelId
-    ? reels.find((reel) => reel.id === activeCommentReelId)
+    ? resolvedReels.find((reel) => reel.id === activeCommentReelId)
     : null;
   const activeCommentPost = activeCommentReel ? reelToPost(activeCommentReel) : null;
   const activeDetailsReel = activeDetailsReelId
-    ? reels.find((reel) => reel.id === activeDetailsReelId)
+    ? resolvedReels.find((reel) => reel.id === activeDetailsReelId)
     : null;
   const activeDetailsComments = activeDetailsReelId ? commentsByReel[activeDetailsReelId] || [] : [];
   const activeDetailsFlatComments = flattenComments(activeDetailsComments);
@@ -422,15 +451,21 @@ export const ReelsScreen = () => {
   );
   const handleCommentPostUpdate = useCallback(
     (postId: string, updater: (post: Post) => Post) => {
-      const sourceReel = reels.find((reel) => reel.id === postId);
+      const sourceReel = resolvedReels.find((reel) => reel.id === postId);
 
       if (!sourceReel) {
         return;
       }
 
-      updateReel(postId, getReelUpdatesFromPost(updater(reelToPost(sourceReel))));
+      const updatedPost = updater(reelToPost(sourceReel));
+      updateReel(postId, getReelUpdatesFromPost(updatedPost));
+      syncPostState(postId, {
+        isLiked:      updatedPost.isLiked,
+        likesCount:   updatedPost.likesCount,
+        commentsCount: updatedPost.commentsCount,
+      });
     },
-    [reels, updateReel],
+    [resolvedReels, updateReel, syncPostState],
   );
 
 
@@ -463,7 +498,7 @@ export const ReelsScreen = () => {
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       <FlatList
         ref={flatListRef}
-        data={reels}
+        data={resolvedReels}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         pagingEnabled
