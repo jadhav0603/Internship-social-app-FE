@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { DotLottie } from '@lottiefiles/dotlottie-react-native';
+import LottieView from 'lottie-react-native';
 
 import { SearchResultsByType, SearchSuggestion, SearchTabKey } from '../data';
 import {
@@ -198,10 +198,11 @@ const NoResultsStateCard = memo(
       </View>
 
       <View style={styles.noResultsAnimationShell}>
-        <DotLottie
-          autoplay
+        <LottieView
+          autoPlay
           loop
           source={noResultsAnimation}
+          resizeMode="contain"
           style={styles.noResultsAnimation}
         />
       </View>
@@ -348,6 +349,24 @@ const ForYouResults = memo(
     onPressTag: (tagId: string) => void;
     results: SearchResultsByType;
   }) => {
+    const hasAnyResults =
+      results.accounts.length > 0 ||
+      results.posts.length > 0 ||
+      results.tags.length > 0 ||
+      results.places.length > 0;
+
+    if (!hasAnyResults) {
+      return (
+        <View style={styles.container}>
+          <NoResultsStateCard
+            title="No results found"
+            description="Try broader keywords or switch to a more specific tab."
+            query={highlightQuery}
+          />
+        </View>
+      );
+    }
+
     return (
       <View style={styles.container}>
         {results.accounts.length > 0 ? (

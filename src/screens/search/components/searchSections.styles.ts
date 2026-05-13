@@ -418,10 +418,12 @@ const styles = StyleSheet.create({
   },
   noResultsAnimationShell: {
     width: '100%',
+    minHeight: 220,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
+    overflow: 'visible',
     zIndex: 1,
   },
   noResultsAnimation: {
