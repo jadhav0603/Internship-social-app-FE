@@ -268,6 +268,7 @@ export const PostsScreen: React.FC = () => {
         onLoadMore={handleLoadMore}
         onMenuPress={isOwnProfileFeed ? handleOpenPostMenu : undefined}
         onRefresh={handleRefresh}
+        showMenu={true}
         posts={filteredPosts}
         refreshing={refreshing}
         title={title}
