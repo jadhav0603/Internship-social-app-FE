@@ -512,7 +512,7 @@ export const HomeScreen: React.FC = () => {
         mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
         caption={sharePost?.caption || ''}
         authorName={sharePost?.user?.displayName || ''}
-        authorAvatar={sharePost?.user?.photoURL || ''}
+        authorAvatar={sharePost?.user?.avatarUrl || ''}
         authorId={sharePost?.user?.id || ''}
         onClose={() => setSharePost(null)}
         onShareComplete={(newCount) => {
