@@ -19,7 +19,6 @@ import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {postsApi} from '../../api/postsApi';
-import {showAlert} from '../../components/common/ThemedAlert';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -243,6 +242,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
+  const [hasResolvedProfilePosts, setHasResolvedProfilePosts] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [imageSourceTarget, setImageSourceTarget] = useState<'avatar' | 'cover' | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
@@ -299,6 +299,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       const cachedProfile = getCachedProfile();
       if (cachedProfile) {
         setProfile(cachedProfile);
+        const cachedProfilePosts = normalizeProfilePosts(cachedProfile.profilePosts);
+        const activeProfilePostIds = new Set(
+          cachedProfilePosts
+            .filter(post => post.isActive !== false)
+            .map(post => post.id),
+        );
+
+        setProfilePosts(current =>
+          current.filter(post => activeProfilePostIds.has(post.id)),
+        );
       }
     }, [isOwnProfile]),
   );
@@ -379,6 +389,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       setProfile(nextProfile);
       setProfilePosts(normalizePosts(nextPosts));
+      setHasResolvedProfilePosts(true);
       setMessage(null);
 
       if (isOwnProfile) {
@@ -397,6 +408,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       setProfile(fallbackProfile);
       setProfilePosts([]);
+      setHasResolvedProfilePosts(true);
       setMessage(null);
     } finally {
       setLoadingProfile(false);
@@ -510,20 +522,28 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     profile?.displayName ||
     profileParams?.displayName ||
     'Profile';
-  const safeProfilePosts = normalizePosts(profilePosts);
+  const safeProfilePosts = useMemo(
+    () => normalizePosts(profilePosts).filter(post => post.isActive !== false),
+    [profilePosts],
+  );
   const profilePayloadPosts = useMemo(
-    () => normalizeProfilePosts(profile?.profilePosts),
+    () => normalizeProfilePosts(profile?.profilePosts).filter(post => post.isActive !== false),
     [profile?.profilePosts],
   );
   const profileHighlights = Array.isArray(profile?.profileHighlights)
     ? profile.profileHighlights
     : [];
   const stats = {
-    posts: Math.max(
-      profile?.profileStats?.posts || 0,
-      safeProfilePosts.length,
-      profilePayloadPosts.length,
-    ),
+    posts: hasResolvedProfilePosts
+      ? Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+        )
+      : Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+          profilePayloadPosts.length,
+        ),
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = profileHighlights.length;
@@ -531,33 +551,38 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const gridPosts = useMemo(
     () => {
-      const sourcePosts = safeProfilePosts.length > 0
+      const sourcePosts = hasResolvedProfilePosts
         ? safeProfilePosts
-        : profilePayloadPosts;
+        : safeProfilePosts.length > 0
+          ? safeProfilePosts
+          : profilePayloadPosts;
 
-      return sourcePosts.map(post => ({
-        id: post.id,
-        image:
-          ('image' in post ? post.image : undefined) ||
-          post.thumbnailUrl ||
-          ('imageUrl' in post ? post.imageUrl : undefined) ||
-          post.mediaUrl ||
-          '',
-        caption: 'caption' in post ? post.caption : undefined,
-        mediaUrl: post.mediaUrl,
-        mediaType: post.mediaType,
-        postType:
-          ('postType' in post ? post.postType : undefined) ||
-          (post.mediaType === 'video'
-            ? 'video'
-            : post.mediaType === 'image'
-              ? 'image'
-              : 'text'),
-        thumbnailUrl: post.thumbnailUrl,
-        textStyle: 'textStyle' in post ? post.textStyle : undefined,
-      }));
+      return sourcePosts
+        .filter(post => post.isActive !== false)
+        .map(post => ({
+          id: post.id,
+          image:
+            ('image' in post ? post.image : undefined) ||
+            post.thumbnailUrl ||
+            ('imageUrl' in post ? post.imageUrl : undefined) ||
+            post.mediaUrl ||
+            '',
+          caption: 'caption' in post ? post.caption : undefined,
+          mediaUrl: post.mediaUrl,
+          mediaType: post.mediaType,
+          isActive: post.isActive,
+          postType:
+            ('postType' in post ? post.postType : undefined) ||
+            (post.mediaType === 'video'
+              ? 'video'
+              : post.mediaType === 'image'
+                ? 'image'
+                : 'text'),
+          thumbnailUrl: post.thumbnailUrl,
+          textStyle: 'textStyle' in post ? post.textStyle : undefined,
+        }));
     },
-    [profilePayloadPosts, safeProfilePosts],
+    [hasResolvedProfilePosts, profilePayloadPosts, safeProfilePosts],
   );
 
   const handleSignOut = useCallback(async () => {

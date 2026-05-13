@@ -37,13 +37,14 @@ interface PostCardProps {
   onBookmark: (id: string) => void;
   onCommentPress?: (post: Post) => void;
   onLikesPress?: (post: Post) => void;
+  onMenuPress?: (post: Post) => void;
   onPressProfile?: (post: Post) => void;
   onShare?: (post: Post) => void;
   style?: any;
 }
 
 export const PostCard: React.FC<PostCardProps> = memo(
-  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onPressProfile, onShare, style}) => {
+  ({post, scrollY, onLike, onBookmark, onCommentPress, onLikesPress, onMenuPress, onPressProfile, onShare, style}) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const resolvedMediaType = post.media?.resourceType || post.mediaType;
@@ -92,6 +93,10 @@ export const PostCard: React.FC<PostCardProps> = memo(
       onPressProfile?.(post);
     }, [onPressProfile, post]);
 
+    const handleMenuPress = useCallback(() => {
+      onMenuPress?.(post);
+    }, [onMenuPress, post]);
+
     const animatedStyle = useAnimatedStyle(() => {
       if (!scrollY) {
         return {};
@@ -114,6 +119,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
         <GlassCard style={styles.card}>
           <PostHeader
             post={post}
+            onMenuPress={handleMenuPress}
             onProfilePress={handlePressProfile}
           />
 
@@ -250,7 +256,8 @@ function areEqual(prevProps: PostCardProps, nextProps: PostCardProps) {
     prevProps.post.textStyle?.fontStyle === nextProps.post.textStyle?.fontStyle &&
     prevProps.post.textStyle?.fontWeight === nextProps.post.textStyle?.fontWeight &&
     prevProps.post.mediaUrl === nextProps.post.mediaUrl &&
-    prevProps.post.imageUrl === nextProps.post.imageUrl
+    prevProps.post.imageUrl === nextProps.post.imageUrl &&
+    prevProps.onMenuPress === nextProps.onMenuPress
   );
 }
 
