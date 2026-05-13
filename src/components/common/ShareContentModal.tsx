@@ -156,11 +156,13 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       setSentUserIds(newSent);
       
       onShareComplete?.(result.sharesCount);
+      
+      // Close immediately after success without toast
       handleClose();
     } catch (error) {
       hideToast(toastId);
       console.error('[ShareContentModal] Error sharing:', error);
-      showToast('failed sent', 'error');
+      showToast('Sharing failed', 'error');
     } finally {
       setSharing(false);
     }
@@ -217,8 +219,8 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
             styles.sheet,
             {
               transform: [{translateY: sheetY}],
-              height: SHEET_HEIGHT + insets.bottom + 20, // Extra bleed for safety
-              paddingBottom: insets.bottom + 10,
+              height: SHEET_HEIGHT + insets.bottom,
+              paddingBottom: insets.bottom > 0 ? insets.bottom : 20,
             },
           ]}
           {...panResponder.panHandlers}
