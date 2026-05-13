@@ -217,7 +217,7 @@ const createTempMessage = (
   payload: {
     text: string;
     attachments: ChatAttachment[];
-    type: 'text' | 'media' | 'image' | 'emoji';
+    type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
   },
 ): ChatMessage => {
   const now = new Date().toISOString();
@@ -677,7 +677,7 @@ const ChatMessagingScreen = () => {
     }
 
     syncSelectedConversationState(selectedConversation.id, {silent: true}).catch(() => {});
-  }, [selectedConversation?.id, syncSelectedConversationState]);
+  }, [selectedConversation, selectedConversation?.id, syncSelectedConversationState]);
 
   const openConversation = useCallback(
     async (params: {conversationId?: string; participantUserId?: string}) => {
@@ -893,7 +893,7 @@ const ChatMessagingScreen = () => {
     async (payload: {
       text: string;
       attachments: ChatAttachment[];
-      type: 'text' | 'media' | 'image' | 'emoji';
+      type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
     }) => {
       if (!selectedConversationRef.current || !currentUserIdRef.current) {
         return;
@@ -1127,60 +1127,57 @@ const ChatMessagingScreen = () => {
     [refreshChatDirectory],
   );
 
+
+
   const handlePressSharedContent = useCallback(
-  (
-    content: import('../../services/chatmessaging/chatApi').SharedContentPayload,
-  ) => {
-    if (content.contentType === 'reel') {
-      navigation.navigate('MainTabs', {
-        screen: 'Reels',
-        params: {focusReelId: content.postId},
-      });
-    } else {
-      navigation.navigate('MainTabs', {
-        screen: 'Home',
-        params: {sharedPostId: content.postId},
-      });
-    }
-  },
-  [navigation],
-);
+    (content: import('../../services/chatmessaging/chatApi').SharedContentPayload) => {
+      if (content.contentType === 'reel') {
+        navigation.navigate('MainTabs', {
+          screen: 'Reels',
+          params: {focusReelId: content.postId},
+        });
+      } else {
+        navigation.navigate('MainTabs', {
+          screen: 'Home',
+          params: {sharedPostId: content.postId},
+        });
+      }
+    },
+    [navigation],
+  );
 
-const handleConversationStateUpdate = useCallback(
-  (
-    conversationId: string,
-    updates: Partial<
-      Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>
-    >,
-  ) => {
-    if (!conversationId) {
-      return;
-    }
+  const handleConversationStateUpdate = useCallback(
+    (
+      conversationId: string,
+      updates: Partial<
+        Pick<ChatConversationSummary, 'isPinned' | 'isMutedMessages'>
+      >,
+    ) => {
+      if (!conversationId) {
+        return;
+      }
 
-    setConversations(current =>
-      sortConversations(
-        current.map(conversation =>
-          conversation.id === conversationId
-            ? {...conversation, ...updates}
-            : conversation,
+      setConversations(current =>
+        sortConversations(
+          current.map(conversation =>
+            conversation.id === conversationId
+              ? {...conversation, ...updates}
+              : conversation,
+          ),
         ),
-      ),
-    );
+      );
+      setSelectedConversation(current =>
+        current?.id === conversationId ? {...current, ...updates} : current,
+      );
 
-    setSelectedConversation(current =>
-      current?.id === conversationId
-        ? {...current, ...updates}
-        : current,
-    );
-
-    if (updates.isMutedMessages !== undefined) {
-      upsertConversationPreferences(conversationId, {
-        isMutedMessages: updates.isMutedMessages,
-      });
-    }
-  },
-  [upsertConversationPreferences],
-);
+      if (updates.isMutedMessages !== undefined) {
+        upsertConversationPreferences(conversationId, {
+          isMutedMessages: updates.isMutedMessages,
+        });
+      }
+    },
+    [upsertConversationPreferences],
+  );
 
   const screen = useMemo(() => {
     if (!selectedConversation) {

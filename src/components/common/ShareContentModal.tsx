@@ -94,7 +94,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
     isClosingRef.current = true;
     
     Animated.timing(sheetY, {
-      toValue: SHEET_HEIGHT,
+      toValue: 600, // Move past SHEET_HEIGHT + insets.bottom
       duration: 200,
       useNativeDriver: true,
     }).start(() => {
@@ -156,15 +156,13 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       setSentUserIds(newSent);
       
       onShareComplete?.(result.sharesCount);
-
-      // Auto close after brief success state
-      setTimeout(() => {
-        handleClose();
-      }, 800);
+      
+      // Close immediately after success without toast
+      handleClose();
     } catch (error) {
       hideToast(toastId);
       console.error('[ShareContentModal] Error sharing:', error);
-      showToast('failed sent', 'error');
+      showToast('Sharing failed', 'error');
     } finally {
       setSharing(false);
     }
@@ -207,6 +205,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
+      statusBarTranslucent
       onRequestClose={handleClose}
     >
       <View style={styles.backdrop}>
@@ -220,7 +219,8 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
             styles.sheet,
             {
               transform: [{translateY: sheetY}],
-              paddingBottom: Math.max(insets.bottom, 20),
+              height: SHEET_HEIGHT + insets.bottom,
+              paddingBottom: insets.bottom > 0 ? insets.bottom : 20,
             },
           ]}
           {...panResponder.panHandlers}
@@ -288,17 +288,19 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.25)',
-    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.4)',
   },
   backdropPress: {
     flex: 1,
   },
   sheet: {
-    height: SHEET_HEIGHT,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: '#16161a',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
     paddingTop: 12,
     paddingHorizontal: Spacing.md,
   },

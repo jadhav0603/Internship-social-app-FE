@@ -1,11 +1,12 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Pressable, ScrollView, StyleSheet, Text, TextInput, View} from 'react-native';
+import {Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {NativeStackScreenProps} from '@react-navigation/native-stack';
+import {useTheme} from '../../context/ThemeContext';
 import {SettingsStackParamList} from '../../navigation/SettingsNavigator';
 import {TimeManagementSettings} from '../../services/settingsService';
 import {buildWeeklyUsage, useAppUsageStore} from '../../store/appUsageStore';
-import {settingsStyles} from '../../styles/settingsStyles';
+import {useSettingsStyles} from '../../styles/settingsStyles';
 import {Colors, Fonts} from '../../theme';
 import {SettingsHeader} from '../../components/settings/SettingsHeader';
 import {ThemeToggle} from '../../components/settings/ThemeToggle';
@@ -13,6 +14,7 @@ import {savePersistedUsageByDaySeconds} from '../../services/appUsagePersistence
 import {
   fetchTimeManagementFromBackend,
   saveTimeManagementToBackend,
+  syncTimeUsageSnapshotToBackend,
 } from '../../services/timeManagementBackend';
 
 type Props = NativeStackScreenProps<SettingsStackParamList, 'TimeManagement'>;
@@ -59,8 +61,29 @@ const formatMinutes = (minutes: number): string => {
   return `${mins}m`;
 };
 
+const mergeUsageByDaySeconds = (
+  primary: Record<string, number>,
+  secondary: Record<string, number>,
+): Record<string, number> => {
+  const merged: Record<string, number> = {...secondary};
+
+  Object.entries(primary).forEach(([dayKey, rawSeconds]) => {
+    const seconds = Number(rawSeconds || 0);
+    if (!Number.isFinite(seconds) || seconds < 0) {
+      return;
+    }
+
+    const existing = Number(merged[dayKey] || 0);
+    merged[dayKey] = Math.max(existing, Math.round(seconds));
+  });
+
+  return merged;
+};
+
 export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
   const insets = useSafeAreaInsets();
+  const settingsStyles = useSettingsStyles();
+  const {isDarkMode} = useTheme();
   const [form, setForm] = useState<TimeManagementFormState>({
     dailyLimitMinutes: '120',
     reminderEveryMinutes: '30',
@@ -86,9 +109,15 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
       try {
         const data = await fetchTimeManagementFromBackend();
         if (mounted) {
+          const localUsage = useAppUsageStore.getState().getUsageByDayWithLiveSession(Date.now());
+          const mergedUsage = mergeUsageByDaySeconds(localUsage, data.usageByDaySeconds || {});
+
           setForm(toFormState(data.timeManagement));
-          setUsageByDaySeconds(data.usageByDaySeconds);
-          await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
+          setUsageByDaySeconds(mergedUsage);
+          await savePersistedUsageByDaySeconds(mergedUsage);
+          syncTimeUsageSnapshotToBackend(mergedUsage).catch(() => {
+            // Best effort sync for keeping backend usage history complete.
+          });
         }
       } catch {
         if (mounted) {
@@ -208,6 +237,11 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
 
   return (
     <View style={styles.screenRoot}>
+      <StatusBar
+        translucent
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+      />
       <View style={{paddingTop: insets.top}}>
         <SettingsHeader title="Time management" showBackButton onBackPress={navigation.goBack} />
       </View>
@@ -249,7 +283,7 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
                 style={settingsStyles.textInput}
                 keyboardType="number-pad"
                 placeholder="120"
-                placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholderTextColor={Colors.text.tertiary}
               />
 
               <Text style={[settingsStyles.inputLabel, styles.inputSpacer]}>Reminder every (minutes)</Text>
@@ -259,7 +293,7 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
                 style={settingsStyles.textInput}
                 keyboardType="number-pad"
                 placeholder="30"
-                placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholderTextColor={Colors.text.tertiary}
               />
 
               <View style={styles.inlineToggleRow}>
@@ -300,7 +334,7 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
                 onChangeText={value => setForm(prev => ({...prev, bedtimeStart: value}))}
                 style={settingsStyles.textInput}
                 placeholder="23:00"
-                placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholderTextColor={Colors.text.tertiary}
               />
 
               <Text style={[settingsStyles.inputLabel, styles.inputSpacer]}>Ends (HH:MM)</Text>
@@ -309,7 +343,7 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
                 onChangeText={value => setForm(prev => ({...prev, bedtimeEnd: value}))}
                 style={settingsStyles.textInput}
                 placeholder="07:00"
-                placeholderTextColor="rgba(255,255,255,0.35)"
+                placeholderTextColor={Colors.text.tertiary}
               />
             </View>
           ) : null}

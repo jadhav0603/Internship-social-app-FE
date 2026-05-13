@@ -98,7 +98,7 @@ export const DynamicBackground: React.FC = () => {
           source={{uri: bg1}}
           style={[StyleSheet.absoluteFill, style1]}
           resizeMode="cover"
-          blurRadius={5}
+          blurRadius={10}
         />
       ) : null}
 
@@ -107,7 +107,7 @@ export const DynamicBackground: React.FC = () => {
           source={{uri: bg2}}
           style={[StyleSheet.absoluteFill, style2]}
           resizeMode="cover"
-          blurRadius={5}
+          blurRadius={10}
         />
       ) : null}
 
@@ -115,12 +115,12 @@ export const DynamicBackground: React.FC = () => {
 
       <LinearGradient
         colors={[
-          'rgba(11,11,16,0.32)',
-          'rgba(11,11,16,0.52)',
-          'rgba(11,11,16,0.70)',
-          'rgba(11,11,16,0.90)',
+          'rgba(11,11,16,0.15)',
+          'rgba(11,11,16,0.30)',
+          'rgba(11,11,16,0.50)',
+          'rgba(11,11,16,0.80)',
         ]}
-        locations={[0, 0.28, 0.62, 1]}
+        locations={[0, 0.35, 0.7, 1]}
         style={StyleSheet.absoluteFill}
       />
     </View>
@@ -130,6 +130,6 @@ export const DynamicBackground: React.FC = () => {
 const styles = StyleSheet.create({
   scrim: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(8,8,12,0.36)',
+    backgroundColor: 'rgba(8,8,12,0.18)',
   },
 });

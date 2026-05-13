@@ -344,6 +344,14 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     [syncPostState, syncedPostsById],
   );
 
+  const removePostById = useCallback((postId: string) => {
+    setPosts(currentPosts => {
+      const nextPosts = currentPosts.filter(post => post.id !== postId);
+      postsRef.current = nextPosts;
+      return nextPosts;
+    });
+  }, []);
+
   return {
     handleBookmark,
     handleLike,
@@ -354,6 +362,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     message,
     posts: resolvedPosts,
     refreshing,
+    removePostById,
     updatePostById,
   };
 };
