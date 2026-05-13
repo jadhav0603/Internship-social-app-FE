@@ -24,7 +24,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {useFeedStore} from '../../store/feedStore';
-import {Colors, Fonts, spacing} from '../../theme';
+import {Colors, Fonts, Glass, spacing} from '../../theme';
 import {type Post} from '../../types';
 import {PostCard} from './PostCard';
 
@@ -113,6 +113,13 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   const screenBackgroundColor = useMemo(
     () => StyleSheet.flatten(styles.root).backgroundColor ?? 'transparent',
     [],
+  );
+  const headerSurfaceStyle = useMemo(
+    () =>
+      useAnimatedSearchResultHeader
+        ? styles.searchResultGlassHeader
+        : {backgroundColor: screenBackgroundColor},
+    [screenBackgroundColor, useAnimatedSearchResultHeader],
   );
   const headerContentInset = useMemo(
     () => insets.top + HEADER_HEIGHT,
@@ -280,7 +287,8 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
     <Animated.View
       style={[
         styles.header,
-        {paddingTop: insets.top, backgroundColor: screenBackgroundColor},
+        {paddingTop: insets.top},
+        headerSurfaceStyle,
         useAnimatedSearchResultHeader ? headerAnimatedStyle : null,
       ]}>
       <Pressable style={styles.backButton} onPress={handleGoBack}>
@@ -383,6 +391,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  searchResultGlassHeader: {
+    ...Glass.header,
   },
   backButton: {
     width: 44,
