@@ -16,6 +16,7 @@ import {
 import Animated, {useAnimatedScrollHandler, useSharedValue} from 'react-native-reanimated';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import Svg, {Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {useFeedStore} from '../../store/feedStore';
 import {Colors, Fonts, spacing} from '../../theme';
@@ -85,6 +86,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   title,
   initialPostId,
 }) => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
@@ -204,7 +206,11 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   if (loading && posts.length === 0) {
     return (
       <View style={styles.root}>
-        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+        <StatusBar
+          translucent
+          backgroundColor="transparent"
+          barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+        />
         <View style={[styles.header, {paddingTop: insets.top}]}>
           <Pressable style={styles.backButton} onPress={handleGoBack}>
             <BackIcon />
@@ -222,7 +228,11 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
 
   return (
     <View style={styles.root}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
 
       <View style={[styles.header, {paddingTop: insets.top}]}>
         <Pressable style={styles.backButton} onPress={handleGoBack}>
