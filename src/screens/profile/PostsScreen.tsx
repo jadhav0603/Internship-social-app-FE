@@ -1,13 +1,19 @@
+import auth from '@react-native-firebase/auth';
 import {useRoute, type RouteProp} from '@react-navigation/native';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import {Pressable, Text, View} from 'react-native';
+import Modal from 'react-native-modal';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
+import {postsApi} from '../../api/postsApi';
 import {usePostResultsFeed} from '../../hooks/usePostResultsFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type PostFeedSourceConfig} from '../../navigation/routeParams';
-import {getCachedProfile} from '../../services/profile';
+import {getCachedProfile, setCachedProfile} from '../../services/profile';
+import {showAlert} from '../../components/common/ThemedAlert';
 import {type Post} from '../../types';
+import {postsScreenStyles as styles} from './PostsScreen.style';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
 
@@ -17,6 +23,8 @@ export const PostsScreen: React.FC = () => {
   const cachedProfile = getCachedProfile();
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
+  const [menuPost, setMenuPost] = useState<Post | null>(null);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const routeProfileIdentifiers = useMemo(
     () =>
@@ -65,8 +73,27 @@ export const PostsScreen: React.FC = () => {
     message,
     posts,
     refreshing,
+    removePostById,
     updatePostById,
   } = usePostResultsFeed(source);
+
+  const ownProfileIdentifierSet = useMemo(
+    () => new Set(ownProfileIdentifiers),
+    [ownProfileIdentifiers],
+  );
+  const isOwnProfileFeed = useMemo(() => {
+    if (source.type !== 'profile') {
+      return false;
+    }
+
+    if (routeProfileIdentifiers.length === 0) {
+      return true;
+    }
+
+    return routeProfileIdentifiers.some(identifier =>
+      ownProfileIdentifierSet.has(identifier),
+    );
+  }, [ownProfileIdentifierSet, routeProfileIdentifiers, source.type]);
 
   const filteredPosts = useMemo(() => {
     const resolvePostType = (post: Post) =>
@@ -169,6 +196,62 @@ export const PostsScreen: React.FC = () => {
     setLikesPost(null);
   }, []);
 
+  const handleOpenPostMenu = useCallback((post: Post) => {
+    if (!isOwnProfileFeed || deletingPostId) {
+      return;
+    }
+
+    setMenuPost(post);
+  }, [deletingPostId, isOwnProfileFeed]);
+
+  const handleDeletePost = useCallback(async () => {
+    if (!menuPost || deletingPostId) {
+      return;
+    }
+
+    const user = auth().currentUser;
+    if (!user) {
+      showAlert('Unable to delete post', 'No authenticated user found.');
+      return;
+    }
+
+    const activePostId = menuPost.id;
+    setDeletingPostId(activePostId);
+
+    try {
+      const token = await user.getIdToken();
+      await postsApi.softDeletePost(token, activePostId);
+
+      removePostById(activePostId);
+      setMenuPost(null);
+      setCommentsPost(current => (current?.id === activePostId ? null : current));
+      setLikesPost(current => (current?.id === activePostId ? null : current));
+      setPendingFocusCommentId(current => (commentsPost?.id === activePostId ? null : current));
+
+      const cachedProfile = getCachedProfile();
+      if (cachedProfile) {
+        const nextProfilePosts = (cachedProfile.profilePosts || []).filter(
+          post => post.id !== activePostId,
+        );
+        setCachedProfile({
+          ...cachedProfile,
+          profilePosts: nextProfilePosts,
+          profileStats: {
+            posts: nextProfilePosts.length,
+            friends: cachedProfile.profileStats?.friends || 0,
+          },
+        });
+      }
+    } catch (error) {
+      showAlert(
+        'Unable to delete post',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setDeletingPostId(null);
+    }
+  }, [commentsPost?.id, deletingPostId, menuPost, removePostById]);
+
   return (
     <>
       <PostFeedList
@@ -183,12 +266,42 @@ export const PostsScreen: React.FC = () => {
         onLike={handleLike}
         onLikesPress={handleLikesPress}
         onLoadMore={handleLoadMore}
+        onMenuPress={isOwnProfileFeed ? handleOpenPostMenu : undefined}
         onRefresh={handleRefresh}
         posts={filteredPosts}
         refreshing={refreshing}
         title={title}
         initialPostId={params?.initialPostId}
       />
+
+      <Modal
+        isVisible={Boolean(menuPost)}
+        onBackdropPress={() => setMenuPost(null)}
+        onBackButtonPress={() => setMenuPost(null)}
+        style={styles.actionModal}
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        backdropOpacity={0}
+        useNativeDriver>
+        <View style={styles.actionSheet}>
+          <Text style={styles.actionTitle}>Post actions</Text>
+
+          <Pressable
+            disabled={!menuPost || Boolean(deletingPostId)}
+            style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
+            onPress={() => {
+              void handleDeletePost();
+            }}>
+            <Text style={styles.actionSheetButtonDangerText}>
+              {deletingPostId && menuPost?.id === deletingPostId ? 'Deleting...' : 'Delete Post'}
+            </Text>
+          </Pressable>
+
+          <Pressable style={styles.actionSheetCancel} onPress={() => setMenuPost(null)}>
+            <Text style={styles.actionSheetCancelText}>Cancel</Text>
+          </Pressable>
+        </View>
+      </Modal>
 
       <PostCommentsModal
         visible={Boolean(commentsPost)}

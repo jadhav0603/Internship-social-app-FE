@@ -47,6 +47,7 @@ type PostFeedListProps = {
   onLike: (id: string) => void;
   onLoadMore: () => void;
   onLikesPress?: (post: Post) => void;
+  onMenuPress?: (post: Post) => void;
   onRefresh: () => void;
   posts: Post[];
   refreshing: boolean;
@@ -80,6 +81,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   onLike,
   onLoadMore,
   onLikesPress,
+  onMenuPress,
   onRefresh,
   posts,
   refreshing,
@@ -130,9 +132,10 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
         onBookmark={onBookmark}
         onCommentPress={onCommentPress}
         onLikesPress={onLikesPress}
+        onMenuPress={onMenuPress}
       />
     ),
-    [onBookmark, onCommentPress, onLike, onLikesPress, scrollY],
+    [onBookmark, onCommentPress, onLike, onLikesPress, onMenuPress, scrollY],
   );
 
   const refreshControl = useMemo(
