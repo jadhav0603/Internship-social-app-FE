@@ -256,44 +256,44 @@ export const FriendsListScreen: React.FC = () => {
       </View>
 
       <View style={styles.controlsWrap}>
-        <View style={styles.tabsWrap}>
-          {!isOwnList ? (
+        {!isOwnList ? (
+          <>
+            <View style={styles.tabsWrap}>
+              <TouchableOpacity
+                style={styles.tabButton}
+                onPress={() => setActiveTab('mutual')}
+              >
+                <Text
+                  style={[
+                    styles.tabText,
+                    activeTab === 'mutual' ? styles.tabTextActive : styles.tabTextInactive,
+                  ]}>
+                  Mutual
+                </Text>
+              </TouchableOpacity>
             <TouchableOpacity
               style={styles.tabButton}
-              onPress={() => setActiveTab('mutual')}
+              onPress={() => setActiveTab('friends')}
             >
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'mutual' ? styles.tabTextActive : styles.tabTextInactive,
+                  activeTab === 'friends' ? styles.tabTextActive : styles.tabTextInactive,
                 ]}>
-                Mutual
+                Friends
               </Text>
             </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity
-            style={styles.tabButton}
-            onPress={() => setActiveTab('friends')}
-          >
-            <Text
-              style={[
-                styles.tabText,
-                activeTab === 'friends' ? styles.tabTextActive : styles.tabTextInactive,
-              ]}>
-              Friends
-            </Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.tabsUnderlineTrack}>
-          {!isOwnList ? (
-            <View style={styles.tabsUnderlineSegment}>
-              {activeTab === 'mutual' ? <View style={styles.tabsUnderlineActive} /> : null}
             </View>
-          ) : null}
-          <View style={styles.tabsUnderlineSegment}>
-            {activeTab === 'friends' ? <View style={styles.tabsUnderlineActive} /> : null}
-          </View>
-        </View>
+            <View style={styles.tabsUnderlineTrack}>
+              <View style={styles.tabsUnderlineSegment}>
+                {activeTab === 'mutual' ? <View style={styles.tabsUnderlineActive} /> : null}
+              </View>
+              <View style={styles.tabsUnderlineSegment}>
+                {activeTab === 'friends' ? <View style={styles.tabsUnderlineActive} /> : null}
+              </View>
+            </View>
+          </>
+        ) : null}
 
         <View style={styles.searchRow}>
           <TextInput
