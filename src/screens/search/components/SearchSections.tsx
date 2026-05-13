@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { DotLottie } from '@lottiefiles/dotlottie-react-native';
+import LottieView from 'lottie-react-native';
 
 import { SearchResultsByType, SearchSuggestion, SearchTabKey } from '../data';
 import {
@@ -198,10 +198,11 @@ const NoResultsStateCard = memo(
       </View>
 
       <View style={styles.noResultsAnimationShell}>
-        <DotLottie
-          autoplay
+        <LottieView
+          autoPlay
           loop
           source={noResultsAnimation}
+          resizeMode="contain"
           style={styles.noResultsAnimation}
         />
       </View>
@@ -348,18 +349,18 @@ const ForYouResults = memo(
     onPressTag: (tagId: string) => void;
     results: SearchResultsByType;
   }) => {
-    const hasAnyResult =
+    const hasAnyResults =
       results.accounts.length > 0 ||
       results.posts.length > 0 ||
       results.tags.length > 0 ||
       results.places.length > 0;
 
-    if (!hasAnyResult) {
+    if (!hasAnyResults) {
       return (
         <View style={styles.container}>
           <NoResultsStateCard
             title="No results found"
-            description="Try another keyword, handle, tag, or place."
+            description="Try broader keywords or switch to a more specific tab."
             query={highlightQuery}
           />
         </View>
@@ -668,7 +669,6 @@ const TagsResults = memo(
 
 const SearchResultsContentComponent = ({
   activeTab,
-  canSearch,
   error,
   onPressAccount,
   onPressPlace,
@@ -679,7 +679,6 @@ const SearchResultsContentComponent = ({
   results,
 }: {
   activeTab: SearchTabKey;
-  canSearch: boolean;
   error: string | null;
   onPressAccount: (account: SearchResultsByType['accounts'][number]) => void;
   onPressPlace: (place: SearchResultsByType['places'][number]) => void;
@@ -689,17 +688,6 @@ const SearchResultsContentComponent = ({
   query: string;
   results: SearchResultsByType;
 }) => {
-  if (!canSearch) {
-    return (
-      <View style={styles.container}>
-        <EmptyStateCard
-          title="Keep typing"
-          description="Type at least 2 characters to search users, posts, and places."
-        />
-      </View>
-    );
-  }
-
   if (error) {
     return (
       <View style={styles.container}>
@@ -777,18 +765,6 @@ const SearchResultsContentComponent = ({
         onPressTag={handlePressTag}
         results={results}
       />
-    );
-  }
-
-  if (getResultCountForTab(results, activeTab) === 0) {
-    return (
-      <View style={styles.container}>
-        <NoResultsStateCard
-          title="No results found"
-          description={`No results found for "${query}".`}
-          query={query}
-        />
-      </View>
     );
   }
 

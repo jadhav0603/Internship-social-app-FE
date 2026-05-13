@@ -379,13 +379,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
     paddingHorizontal: spacing.lg,
-    borderColor: 'rgba(155, 132, 255, 0.18)',
-    backgroundColor: 'rgba(22, 18, 34, 0.92)',
+    borderColor: colors.cardBorder,
+    backgroundColor: colors.card,
   },
   noResultsBackdrop: {
     ...StyleSheet.absoluteFill,
     opacity: 0.95,
-    backgroundColor: 'rgba(123, 97, 255, 0.08)',
+    backgroundColor: colors.background,
   },
   noResultsHeader: {
     width: '100%',
@@ -418,10 +418,12 @@ const styles = StyleSheet.create({
   },
   noResultsAnimationShell: {
     width: '100%',
+    minHeight: 220,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: spacing.sm,
     marginBottom: spacing.sm,
+    overflow: 'visible',
     zIndex: 1,
   },
   noResultsAnimation: {
@@ -461,21 +463,6 @@ const styles = StyleSheet.create({
     color: '#E9DEFF',
     fontSize: 13,
     fontWeight: '700',
-  },
-  emptyStateOrb: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(111, 169, 255, 0.12)',
-    marginBottom: spacing.xs,
-  },
-  emptyStateOrbCore: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: colors.accentStrong,
   },
   stateTitle: {
     color: colors.textPrimary,

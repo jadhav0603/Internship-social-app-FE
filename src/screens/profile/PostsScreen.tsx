@@ -1,8 +1,14 @@
 import auth from '@react-native-firebase/auth';
-import {useRoute, type RouteProp} from '@react-navigation/native';
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from '@react-navigation/native';
+import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {Pressable, Text, View} from 'react-native';
 import Modal from 'react-native-modal';
+import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostFeedList} from '../../components/feed/PostFeedList';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
@@ -16,13 +22,16 @@ import {type Post} from '../../types';
 import {postsScreenStyles as styles} from './PostsScreen.style';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
+type PostsNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const PostsScreen: React.FC = () => {
+  const navigation = useNavigation<PostsNavigationProp>();
   const route = useRoute<PostsRouteProp>();
   const params = route.params;
   const cachedProfile = getCachedProfile();
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
+  const [sharePost, setSharePost] = useState<Post | null>(null);
   const [menuPost, setMenuPost] = useState<Post | null>(null);
   const [confirmDeletePost, setConfirmDeletePost] = useState<Post | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
@@ -140,6 +149,31 @@ export const PostsScreen: React.FC = () => {
     }
   }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
 
+  const handleOpenProfileFromPost = useCallback(
+    (post: Post) => {
+      const targetFirebaseUid = post.user?.firebaseUid;
+      const currentFirebaseUid = auth().currentUser?.uid;
+
+      if (
+        targetFirebaseUid &&
+        currentFirebaseUid &&
+        targetFirebaseUid === currentFirebaseUid
+      ) {
+        navigation.navigate('Profile');
+        return;
+      }
+
+      navigation.navigate('UserProfile', {
+        userId: post.user?.id,
+        firebaseUid: targetFirebaseUid,
+        displayName: post.user?.displayName || post.user?.username,
+        username: post.user?.username,
+        source: 'search',
+      });
+    },
+    [navigation],
+  );
+
   const emptyText = useMemo(
     () =>
       params?.filter === 'videos'
@@ -166,6 +200,10 @@ export const PostsScreen: React.FC = () => {
   );
 
   const title = useMemo(() => params?.title || 'Posts', [params?.title]);
+  const useAnimatedSearchResultHeader = useMemo(
+    () => params?.source === 'post' && params?.origin === 'search',
+    [params?.origin, params?.source],
+  );
 
   const handleCommentPress = useCallback((post: Post) => {
     setCommentsPost(post);
@@ -270,13 +308,19 @@ export const PostsScreen: React.FC = () => {
         onLike={handleLike}
         onLikesPress={handleLikesPress}
         onLoadMore={handleLoadMore}
-        onMenuPress={isOwnProfileFeed ? handleOpenPostMenu : undefined}
+        onPressProfile={
+          params?.source === 'post' && params?.origin === 'search'
+            ? handleOpenProfileFromPost
+            : undefined
+        }
         onRefresh={handleRefresh}
+        onShare={setSharePost}
         showMenu={true}
         posts={filteredPosts}
         refreshing={refreshing}
         title={title}
         initialPostId={params?.initialPostId}
+        useAnimatedSearchResultHeader={useAnimatedSearchResultHeader}
       />
 
       <Modal
@@ -364,6 +408,24 @@ export const PostsScreen: React.FC = () => {
         visible={Boolean(likesPost)}
         post={likesPost}
         onClose={handleCloseLikes}
+      />
+
+      <ShareContentModal
+        visible={Boolean(sharePost)}
+        contentType="post"
+        postId={sharePost?.id || ''}
+        thumbnailUrl={sharePost?.media?.thumbnailUrl || sharePost?.imageUrl || sharePost?.mediaUrl || ''}
+        mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
+        caption={sharePost?.caption || ''}
+        authorName={sharePost?.user?.displayName || ''}
+        authorAvatar={sharePost?.user?.avatarUrl || ''}
+        authorId={sharePost?.user?.id || ''}
+        onClose={() => setSharePost(null)}
+        onShareComplete={(newCount) => {
+          if (sharePost) {
+            updatePostById(sharePost.id, post => ({...post, sharesCount: newCount}));
+          }
+        }}
       />
     </>
   );
