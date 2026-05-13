@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useRef} from 'react';
+import React, {memo, useCallback, useMemo, useRef} from 'react';
 import {
   Animated,
   Dimensions,
@@ -18,6 +18,7 @@ import {Colors} from '../../theme/colors';
 import {Gradients} from '../../theme/gradients';
 import {useFeedStore} from '../../store/feedStore';
 import {useKeyboardVisibility} from '../../hooks/useKeyboardVisibility';
+import {useTheme} from '../../context/ThemeContext';
 
 const SCREEN_W = Dimensions.get('window').width;
 
@@ -137,6 +138,7 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
   state,
   navigation,
 }) => {
+  const {isDarkMode, themeMode} = useTheme();
   const rootNavigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const activeRouteName = state.routes[state.index]?.name as keyof AppTabParamList;
   const {setActiveTab} = useFeedStore();
@@ -166,22 +168,45 @@ export const BottomNavBar: React.FC<BottomTabBarProps> = ({
     [activeRouteName, navigation, setActiveTab, state],
   );
 
+  const navBarStyle = useMemo(
+    () => [
+      styles.navBar,
+      !isDarkMode
+        ? {
+            borderColor: 'rgba(11,13,18,0.16)',
+            backgroundColor: 'rgba(255,255,255,0.84)',
+            shadowColor: 'rgba(15,23,42,0.25)',
+            shadowOpacity: 0.16,
+          }
+        : null,
+    ],
+    [isDarkMode],
+  );
+
+  const navGlossColors = useMemo(
+    () =>
+      isDarkMode
+        ? ['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.015)']
+        : ['rgba(255,255,255,0.62)', 'rgba(255,255,255,0.22)'],
+    [isDarkMode],
+  );
+
   if (!navigation || !state?.routes?.length || !activeRouteName || isKeyboardVisible) {
     return null;
   }
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
-      <View style={styles.navBar}>
+    <View key={themeMode} style={styles.container} pointerEvents="box-none">
+      <View style={navBarStyle}>
         <BlurView
           style={StyleSheet.absoluteFill}
-          blurType="dark"
+          blurType={isDarkMode ? 'dark' : 'light'}
           blurAmount={18}
-          reducedTransparencyFallbackColor="#12121A"
+          reducedTransparencyFallbackColor={isDarkMode ? '#12121A' : '#F4F7FB'}
         />
 
         <LinearGradient
-          colors={['rgba(255,255,255,0.07)', 'rgba(255,255,255,0.015)']}
+          colors={navGlossColors}
           style={styles.navGloss}
         />
 

@@ -29,6 +29,7 @@ import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
 import {NAV} from '../../global/constants';
+import {useTheme} from '../../context/ThemeContext';
 import {useFeed} from '../../hooks/useFeed';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {
@@ -130,6 +131,7 @@ const FeedItem = React.memo(({
 });
 
 export const HomeScreen: React.FC = () => {
+  const {isDarkMode, themeMode} = useTheme();
   const listRef = useRef<Animated.FlatList<Post>>(null);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -376,6 +378,7 @@ export const HomeScreen: React.FC = () => {
         item={item}
         index={index}
         scrollY={scrollY}
+        themeMode={themeMode}
         handleLike={handleLike}
         handleBookmark={handleBookmark}
         setCommentsPost={setCommentsPost}
@@ -439,6 +442,12 @@ export const HomeScreen: React.FC = () => {
     <View style={styles.root}>
       {/* <DynamicBackground /> */}
       <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+    <View key={themeMode} style={styles.root}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
 
       <Animated.View
         style={[

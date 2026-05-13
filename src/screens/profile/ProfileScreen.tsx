@@ -18,8 +18,8 @@ import {
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
-import {showAlert} from '../../components/common/ThemedAlert';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -56,6 +56,7 @@ import {
   uploadProfilePhoto,
 } from '../../services/profile';
 import {Colors, spacing} from '../../theme';
+import {useTheme} from '../../context/ThemeContext';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
@@ -214,6 +215,7 @@ const GalleryPickerIcon: React.FC = () => (
 );
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+  const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
   const insets = useSafeAreaInsets();
@@ -243,6 +245,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
+  const [hasResolvedProfilePosts, setHasResolvedProfilePosts] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [imageSourceTarget, setImageSourceTarget] = useState<'avatar' | 'cover' | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
@@ -299,6 +302,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       const cachedProfile = getCachedProfile();
       if (cachedProfile) {
         setProfile(cachedProfile);
+        const cachedProfilePosts = normalizeProfilePosts(cachedProfile.profilePosts);
+        const activeProfilePostIds = new Set(
+          cachedProfilePosts
+            .filter(post => post.isActive !== false)
+            .map(post => post.id),
+        );
+
+        setProfilePosts(current =>
+          current.filter(post => activeProfilePostIds.has(post.id)),
+        );
       }
     }, [isOwnProfile]),
   );
@@ -379,6 +392,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       setProfile(nextProfile);
       setProfilePosts(normalizePosts(nextPosts));
+      setHasResolvedProfilePosts(true);
       setMessage(null);
 
       if (isOwnProfile) {
@@ -397,6 +411,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       setProfile(fallbackProfile);
       setProfilePosts([]);
+      setHasResolvedProfilePosts(true);
       setMessage(null);
     } finally {
       setLoadingProfile(false);
@@ -510,20 +525,28 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     profile?.displayName ||
     profileParams?.displayName ||
     'Profile';
-  const safeProfilePosts = normalizePosts(profilePosts);
+  const safeProfilePosts = useMemo(
+    () => normalizePosts(profilePosts).filter(post => post.isActive !== false),
+    [profilePosts],
+  );
   const profilePayloadPosts = useMemo(
-    () => normalizeProfilePosts(profile?.profilePosts),
+    () => normalizeProfilePosts(profile?.profilePosts).filter(post => post.isActive !== false),
     [profile?.profilePosts],
   );
   const profileHighlights = Array.isArray(profile?.profileHighlights)
     ? profile.profileHighlights
     : [];
   const stats = {
-    posts: Math.max(
-      profile?.profileStats?.posts || 0,
-      safeProfilePosts.length,
-      profilePayloadPosts.length,
-    ),
+    posts: hasResolvedProfilePosts
+      ? Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+        )
+      : Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+          profilePayloadPosts.length,
+        ),
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = profileHighlights.length;
@@ -531,33 +554,38 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
   const gridPosts = useMemo(
     () => {
-      const sourcePosts = safeProfilePosts.length > 0
+      const sourcePosts = hasResolvedProfilePosts
         ? safeProfilePosts
-        : profilePayloadPosts;
+        : safeProfilePosts.length > 0
+          ? safeProfilePosts
+          : profilePayloadPosts;
 
-      return sourcePosts.map(post => ({
-        id: post.id,
-        image:
-          ('image' in post ? post.image : undefined) ||
-          post.thumbnailUrl ||
-          ('imageUrl' in post ? post.imageUrl : undefined) ||
-          post.mediaUrl ||
-          '',
-        caption: 'caption' in post ? post.caption : undefined,
-        mediaUrl: post.mediaUrl,
-        mediaType: post.mediaType,
-        postType:
-          ('postType' in post ? post.postType : undefined) ||
-          (post.mediaType === 'video'
-            ? 'video'
-            : post.mediaType === 'image'
-              ? 'image'
-              : 'text'),
-        thumbnailUrl: post.thumbnailUrl,
-        textStyle: 'textStyle' in post ? post.textStyle : undefined,
-      }));
+      return sourcePosts
+        .filter(post => post.isActive !== false)
+        .map(post => ({
+          id: post.id,
+          image:
+            ('image' in post ? post.image : undefined) ||
+            post.thumbnailUrl ||
+            ('imageUrl' in post ? post.imageUrl : undefined) ||
+            post.mediaUrl ||
+            '',
+          caption: 'caption' in post ? post.caption : undefined,
+          mediaUrl: post.mediaUrl,
+          mediaType: post.mediaType,
+          isActive: post.isActive,
+          postType:
+            ('postType' in post ? post.postType : undefined) ||
+            (post.mediaType === 'video'
+              ? 'video'
+              : post.mediaType === 'image'
+                ? 'image'
+                : 'text'),
+          thumbnailUrl: post.thumbnailUrl,
+          textStyle: 'textStyle' in post ? post.textStyle : undefined,
+        }));
     },
-    [profilePayloadPosts, safeProfilePosts],
+    [hasResolvedProfilePosts, profilePayloadPosts, safeProfilePosts],
   );
 
   const handleSignOut = useCallback(async () => {
@@ -886,13 +914,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }, [profile?.id]);
 
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView key={themeMode} style={styles.screen}>
       <StatusBar
         translucent
         backgroundColor="transparent"
-        barStyle="light-content"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+        <BlurView
+          style={styles.absoluteFill}
+          blurType={isDarkMode ? 'dark' : 'light'}
+          blurAmount={15}
+          reducedTransparencyFallbackColor={isDarkMode ? '#0D0D0F' : '#F6F6F8'}
+        />
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
@@ -933,8 +967,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   }
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+    <SafeAreaView key={themeMode} style={styles.screen}>
+      <StatusBar
+        translucent
+        backgroundColor="transparent"
+        barStyle={isDarkMode ? 'light-content' : 'dark-content'}
+      />
       <LinearGradient
         colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
         style={styles.absoluteFill}

@@ -215,6 +215,14 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     );
   }, []);
 
+  const removePostById = useCallback((postId: string) => {
+    setPosts(currentPosts => {
+      const nextPosts = currentPosts.filter(post => post.id !== postId);
+      postsRef.current = nextPosts;
+      return nextPosts;
+    });
+  }, []);
+
   return {
     handleBookmark,
     handleLike,
@@ -225,6 +233,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
     message,
     posts,
     refreshing,
+    removePostById,
     updatePostById,
   };
 };
