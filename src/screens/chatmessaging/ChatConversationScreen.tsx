@@ -12,7 +12,6 @@ import {
   FlatList,
   Image,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -23,8 +22,16 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
-import {errorCodes, isErrorWithCode, pick, types} from '@react-native-documents/picker';
+import {
+  launchCamera,
+  launchImageLibrary,
+} from 'react-native-image-picker';
+import {
+  errorCodes,
+  isErrorWithCode,
+  pick,
+  types,
+} from '@react-native-documents/picker';
 import Modal from 'react-native-modal';
 import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -33,8 +40,10 @@ import {
   type ChatAttachment,
   type ChatConversationSummary,
   type ChatMessage,
+  type SharedContentPayload,
   uploadChatImages,
 } from '../../services/chatmessaging/chatApi';
+import {SharedContentBubble} from '../../components/chatmessaging/SharedContentBubble';
 import {colors, spacing} from '../../theme';
 
 type DraftMedia = {
@@ -64,13 +73,14 @@ type ChatConversationScreenProps = {
   onSendMessage: (payload: {
     text: string;
     attachments: ChatAttachment[];
-    type: 'text' | 'media' | 'image' | 'emoji';
+    type: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
   }) => Promise<void>;
   onDeleteMessages: (payload: {
     messageIds: string[];
     scope: 'self' | 'everyone';
   }) => Promise<void>;
   onClearConversation: () => Promise<void>;
+  onPressSharedContent?: (content: SharedContentPayload) => void;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -318,6 +328,7 @@ const MessageBubble = memo(
     selectionEnabled,
     onPressMessage,
     onLongPressMessage,
+    onPressSharedContent,
   }: {
     item: ChatMessage;
     isMine: boolean;
@@ -327,6 +338,7 @@ const MessageBubble = memo(
     selectionEnabled: boolean;
     onPressMessage: (message: ChatMessage) => void;
     onLongPressMessage: (message: ChatMessage) => void;
+    onPressSharedContent?: (content: SharedContentPayload) => void;
   }) => {
     const imageAttachments = item.attachments.filter(
       attachment =>
@@ -453,6 +465,14 @@ const MessageBubble = memo(
             </View>
           ) : null}
 
+          {item.type === 'shared_content' && item.sharedContent ? (
+            <SharedContentBubble
+              sharedContent={item.sharedContent}
+              onPress={() => onPressSharedContent?.(item.sharedContent!)}
+            />
+          ) : null}
+
+
           {isDeletedMessage ? (
             <Text style={styles.deletedMessageText}>Message deleted</Text>
           ) : item.text ? (
@@ -563,6 +583,7 @@ const ChatConversationScreen = ({
   onPressProfile,
   onSendMessage,
   onTypingChange,
+  onPressSharedContent,
   sending,
   typingUserName,
 }: ChatConversationScreenProps) => {
@@ -576,6 +597,7 @@ const ChatConversationScreen = ({
   const [previewAttachment, setPreviewAttachment] =
     useState<ChatAttachment | null>(null);
   const [composerHeight, setComposerHeight] = useState(46);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
   const [selectedMessageIds, setSelectedMessageIds] = useState<string[]>([]);
   const [showSelectionActions, setShowSelectionActions] = useState(false);
   const [deletingMessages, setDeletingMessages] = useState(false);
@@ -611,6 +633,36 @@ const ChatConversationScreen = ({
     return () => clearTimeout(timer);
   }, [messages.length]);
 
+  useEffect(() => {
+    const keyboardShowEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const keyboardHideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const handleKeyboardShow = (event: any) => {
+      const keyboardHeight = event?.endCoordinates?.height || 0;
+      setKeyboardOffset(Math.max(0, keyboardHeight - insets.bottom));
+    };
+
+    const handleKeyboardHide = () => {
+      setKeyboardOffset(0);
+    };
+
+    const showSubscription = Keyboard.addListener(
+      keyboardShowEvent,
+      handleKeyboardShow,
+    );
+    const hideSubscription = Keyboard.addListener(
+      keyboardHideEvent,
+      handleKeyboardHide,
+    );
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [insets.bottom]);
+
   useEffect(
     () => () => {
       if (typingTimeoutRef.current) {
@@ -640,7 +692,12 @@ const ChatConversationScreen = ({
 
   const canDeleteForEveryone =
     selectedMessages.length > 0 &&
-    selectedMessages.every(message => message.senderId === currentUserId);
+    selectedMessages.every(
+      message =>
+        message.senderId === currentUserId &&
+        !message.deletedForEveryoneAt &&
+        message.isActive !== false,
+    );
 
   const setUploadProgress = useCallback((progress: number) => {
     setDraftMedia(current =>
@@ -992,6 +1049,7 @@ const ChatConversationScreen = ({
           selectionEnabled={selectedMessageIds.length > 0}
           onPressMessage={handleMessagePress}
           onLongPressMessage={handleMessageLongPress}
+          onPressSharedContent={onPressSharedContent}
         />
       );
     },
@@ -1001,6 +1059,7 @@ const ChatConversationScreen = ({
       handleMessagePress,
       maxBubbleWidth,
       selectedMessageIds,
+      onPressSharedContent,
     ],
   );
 
@@ -1011,10 +1070,7 @@ const ChatConversationScreen = ({
       <View style={styles.background}>
         {/* Use paddingTop from insets so content clears the notch */}
         <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-          <KeyboardAvoidingView
-            style={styles.keyboardWrap}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 12 : 0}>
+          <View style={styles.keyboardWrap}>
             <View style={styles.card}>
               <View style={styles.headerRow}>
                 <Pressable
@@ -1169,7 +1225,10 @@ const ChatConversationScreen = ({
               <View
                 style={[
                   styles.composerShell,
-                  {paddingBottom: Math.max(insets.bottom, spacing.xs)},
+                  {
+                    marginBottom: keyboardOffset,
+                    paddingBottom: Math.max(insets.bottom, spacing.xs),
+                  },
                 ]}>
                 {selectedMessageIds.length > 0 ? (
                   <View style={styles.selectionHintWrap}>
@@ -1242,7 +1301,7 @@ const ChatConversationScreen = ({
                 )}
               </View>
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </SafeAreaView>
       </View>
 
@@ -1292,7 +1351,7 @@ const ChatConversationScreen = ({
             }}>
             <Text style={styles.sheetActionTitle}>Delete for me</Text>
             <Text style={styles.sheetActionSubtitle}>
-              Hide these messages from your chat only.
+              Delete these messages from your chat only.
             </Text>
           </Pressable>
           {canDeleteForEveryone ? (
@@ -1305,16 +1364,10 @@ const ChatConversationScreen = ({
               }}>
               <Text style={styles.sheetActionTitle}>Delete for everyone</Text>
               <Text style={styles.sheetActionSubtitle}>
-                Remove these messages for both participants.
+                Delete these messages for both participants.
               </Text>
             </Pressable>
           ) : null}
-          <Pressable style={styles.sheetAction} onPress={clearSelection}>
-            <Text style={styles.sheetActionTitle}>Clear selection</Text>
-            <Text style={styles.sheetActionSubtitle}>
-              Exit selection mode without deleting anything.
-            </Text>
-          </Pressable>
         </View>
       </Modal>
 

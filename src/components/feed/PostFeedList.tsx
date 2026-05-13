@@ -1,8 +1,10 @@
 import {useNavigation} from '@react-navigation/native';
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
-import React, {useCallback} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef} from 'react';
 import {
   ActivityIndicator,
+  FlatList,
+  ListRenderItem,
   Pressable,
   RefreshControl,
   StatusBar,
@@ -49,11 +51,12 @@ type PostFeedListProps = {
   posts: Post[];
   refreshing: boolean;
   title: string;
+  initialPostId?: string;
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-const BackIcon = () => (
+const BackIcon = React.memo(() => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
     <Path
       d="M15 18l-6-6 6-6"
@@ -63,9 +66,9 @@ const BackIcon = () => (
       strokeLinejoin="round"
     />
   </Svg>
-);
+));
 
-export const PostFeedList: React.FC<PostFeedListProps> = ({
+export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   emptyText,
   emptyTitle,
   loading,
@@ -81,12 +84,15 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
   posts,
   refreshing,
   title,
+  initialPostId,
 }) => {
   const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const scrollY = useSharedValue(0);
   const {setActivePostUrl} = useFeedStore();
+  const listRef = useRef<FlatList<Post>>(null);
+  const hasAppliedInitialScrollRef = useRef(false);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: event => {
@@ -109,6 +115,94 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
     [setActivePostUrl],
   );
 
+  const handleGoBack = useCallback(() => {
+    navigation.goBack();
+  }, [navigation]);
+
+  const keyExtractor = useCallback((item: Post) => item.id, []);
+
+  const renderItem = useCallback<ListRenderItem<Post>>(
+    ({item}) => (
+      <PostCard
+        post={item}
+        scrollY={scrollY}
+        onLike={onLike}
+        onBookmark={onBookmark}
+        onCommentPress={onCommentPress}
+        onLikesPress={onLikesPress}
+      />
+    ),
+    [onBookmark, onCommentPress, onLike, onLikesPress, scrollY],
+  );
+
+  const refreshControl = useMemo(
+    () => (
+      <RefreshControl
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        tintColor={Colors.accent.purple}
+        colors={[Colors.accent.purple, Colors.accent.pink]}
+        progressBackgroundColor="rgba(18,18,26,0.95)"
+      />
+    ),
+    [onRefresh, refreshing],
+  );
+
+  const contentContainerStyle = useMemo(
+    () => ({
+      paddingTop: insets.top + 76,
+      paddingBottom: insets.bottom + spacing.xl,
+    }),
+    [insets.bottom, insets.top],
+  );
+
+  const listEmptyComponent = useMemo(
+    () => (
+      <View style={styles.emptyWrap}>
+        <Text style={styles.emptyTitle}>{emptyTitle}</Text>
+        <Text style={styles.emptyText}>{emptyText}</Text>
+      </View>
+    ),
+    [emptyText, emptyTitle],
+  );
+
+  const listFooterComponent = useMemo(
+    () =>
+      loadingMore ? (
+        <View style={styles.footer}>
+          <ActivityIndicator color={Colors.accent.purple} size="small" />
+        </View>
+      ) : (
+        <View style={styles.footerSpacer} />
+      ),
+    [loadingMore],
+  );
+
+  useEffect(() => {
+    hasAppliedInitialScrollRef.current = false;
+  }, [initialPostId]);
+
+  useEffect(() => {
+    if (!initialPostId || hasAppliedInitialScrollRef.current || posts.length === 0) {
+      return;
+    }
+
+    const index = posts.findIndex(post => post.id === initialPostId);
+
+    if (index < 0) {
+      return;
+    }
+
+    hasAppliedInitialScrollRef.current = true;
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToIndex({
+        index,
+        animated: false,
+        viewPosition: 0,
+      });
+    });
+  }, [initialPostId, posts]);
+
   if (loading && posts.length === 0) {
     return (
       <View style={styles.root}>
@@ -118,7 +212,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
           barStyle={isDarkMode ? 'light-content' : 'dark-content'}
         />
         <View style={[styles.header, {paddingTop: insets.top}]}>
-          <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
+          <Pressable style={styles.backButton} onPress={handleGoBack}>
             <BackIcon />
           </Pressable>
           <Text style={styles.title}>{title}</Text>
@@ -141,7 +235,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
       />
 
       <View style={[styles.header, {paddingTop: insets.top}]}>
-        <Pressable style={styles.backButton} onPress={() => navigation.goBack()}>
+        <Pressable style={styles.backButton} onPress={handleGoBack}>
           <BackIcon />
         </Pressable>
         <Text style={styles.title}>{title}</Text>
@@ -155,59 +249,40 @@ export const PostFeedList: React.FC<PostFeedListProps> = ({
         </View>
       ) : (
         <Animated.FlatList
+          ref={listRef}
           data={posts}
-          keyExtractor={item => item.id}
-          renderItem={({item}) => (
-            <PostCard
-              post={item}
-              scrollY={scrollY}
-              themeMode={themeMode}
-              onLike={onLike}
-              onBookmark={onBookmark}
-              onCommentPress={onCommentPress}
-              onLikesPress={onLikesPress}
-            />
-          )}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
           onScroll={scrollHandler}
           scrollEventThrottle={16}
           onEndReached={onLoadMore}
           onEndReachedThreshold={0.5}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={Colors.accent.purple}
-              colors={[Colors.accent.purple, Colors.accent.pink]}
-              progressBackgroundColor="rgba(18,18,26,0.95)"
-            />
-          }
-          contentContainerStyle={{
-            paddingTop: insets.top + 76,
-            paddingBottom: insets.bottom + spacing.xl,
-          }}
-          ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-              <Text style={styles.emptyText}>{emptyText}</Text>
-            </View>
-          }
-          ListFooterComponent={
-            loadingMore ? (
-              <View style={styles.footer}>
-                <ActivityIndicator color={Colors.accent.purple} size="small" />
-              </View>
-            ) : (
-              <View style={styles.footerSpacer} />
-            )
-          }
+          refreshControl={refreshControl}
+          contentContainerStyle={contentContainerStyle}
+          ListEmptyComponent={listEmptyComponent}
+          ListFooterComponent={listFooterComponent}
           showsVerticalScrollIndicator={false}
+          removeClippedSubviews
+          maxToRenderPerBatch={4}
+          windowSize={7}
+          initialNumToRender={4}
+          updateCellsBatchingPeriod={16}
+          onScrollToIndexFailed={info => {
+            requestAnimationFrame(() => {
+              listRef.current?.scrollToIndex({
+                index: info.index,
+                animated: false,
+                viewPosition: 0,
+              });
+            });
+          }}
         />
       )}
     </View>
   );
-};
+});
 
 const viewabilityConfig = {
   itemVisiblePercentThreshold: 50,
