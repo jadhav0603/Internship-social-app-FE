@@ -54,11 +54,14 @@ type UserItem = MutualFriendUser & {
   isFriend?: boolean; // Resolved dynamically for non-own lists
 };
 
+type ListTabType = 'friends' | 'mutual';
+
 export const FriendsListScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute();
   const {userId, type, title} = route.params as FriendsListRouteParams;
+  const isOwnList = !userId;
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,6 +70,9 @@ export const FriendsListScreen: React.FC = () => {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<FriendListSort>('latest');
   const [showSortSheet, setShowSortSheet] = useState(false);
+  const [activeTab, setActiveTab] = useState<ListTabType>(
+    !isOwnList && type === 'mutual' ? 'mutual' : 'friends',
+  );
   const requestIdRef = useRef(0);
 
   // Unfriend Modal State
@@ -96,12 +102,14 @@ export const FriendsListScreen: React.FC = () => {
 
     try {
       let items: MutualFriendUser[] = [];
-      if (type === 'mutual' && userId) {
+      if (activeTab === 'mutual' && userId) {
         const result = await fetchMutualFriends(userId, 1, 50, {
           q: debouncedQuery,
           sort: sortOrder,
         });
         items = result.items;
+      } else if (activeTab === 'mutual' && !userId) {
+        items = [];
       } else {
         const result = await fetchFriendList(userId, 1, 50, {
           q: debouncedQuery,
@@ -112,8 +120,7 @@ export const FriendsListScreen: React.FC = () => {
 
       // If we are viewing someone else's friend list, we might not be friends with everyone.
       // But if it's our own list OR a mutual friends list, we are friends with all of them.
-      const isOwnList = !userId;
-      const areAllFriends = isOwnList || type === 'mutual';
+      const areAllFriends = isOwnList || activeTab === 'mutual';
 
       const enrichedItems = await Promise.all(
         items.map(async item => {
@@ -143,7 +150,7 @@ export const FriendsListScreen: React.FC = () => {
         setLoading(false);
       }
     }
-  }, [debouncedQuery, sortOrder, type, userId]);
+  }, [activeTab, debouncedQuery, isOwnList, sortOrder, userId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -249,6 +256,45 @@ export const FriendsListScreen: React.FC = () => {
       </View>
 
       <View style={styles.controlsWrap}>
+        <View style={styles.tabsWrap}>
+          {!isOwnList ? (
+            <TouchableOpacity
+              style={styles.tabButton}
+              onPress={() => setActiveTab('mutual')}
+            >
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'mutual' ? styles.tabTextActive : styles.tabTextInactive,
+                ]}>
+                Mutual
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity
+            style={styles.tabButton}
+            onPress={() => setActiveTab('friends')}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                activeTab === 'friends' ? styles.tabTextActive : styles.tabTextInactive,
+              ]}>
+              Friends
+            </Text>
+          </TouchableOpacity>
+        </View>
+        <View style={styles.tabsUnderlineTrack}>
+          {!isOwnList ? (
+            <View style={styles.tabsUnderlineSegment}>
+              {activeTab === 'mutual' ? <View style={styles.tabsUnderlineActive} /> : null}
+            </View>
+          ) : null}
+          <View style={styles.tabsUnderlineSegment}>
+            {activeTab === 'friends' ? <View style={styles.tabsUnderlineActive} /> : null}
+          </View>
+        </View>
+
         <View style={styles.searchRow}>
           <TextInput
             value={searchText}

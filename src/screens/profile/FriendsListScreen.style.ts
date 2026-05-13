@@ -32,6 +32,44 @@ export const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 8,
   },
+  tabsWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  tabButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingBottom: 8,
+  },
+  tabText: {
+    fontSize: Fonts.size.md,
+  },
+  tabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: Fonts.weight.bold,
+  },
+  tabTextInactive: {
+    color: 'rgba(255,255,255,0.45)',
+    fontWeight: Fonts.weight.medium,
+  },
+  tabsUnderlineTrack: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.2)',
+  },
+  tabsUnderlineSegment: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  tabsUnderlineActive: {
+    width: '100%',
+    height: 3,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 2,
+    marginBottom: -1,
+  },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
