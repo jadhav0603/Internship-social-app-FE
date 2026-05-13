@@ -7,13 +7,14 @@ interface ReelActionsProps {
   likes: number;
   comments: number;
   isLiked: boolean;
-  isFollowing: boolean;
   isBookmarked: boolean;
   authorName: string;
   authorAvatar: string;
   caption: string;
   likedByText: string;
   showFollowButton: boolean;
+  followButtonLabel: string;
+  followButtonDisabled?: boolean;
   onLike: () => void;
   onComment: () => void;
   onSave: () => void;
@@ -27,13 +28,14 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
   likes,
   comments,
   isLiked,
-  isFollowing,
   isBookmarked,
   authorName,
   authorAvatar,
   caption,
   likedByText,
   showFollowButton,
+  followButtonLabel,
+  followButtonDisabled,
   onLike,
   onComment,
   onSave,
@@ -61,8 +63,11 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
             </Text>
           </View>
           {showFollowButton ? (
-            <TouchableOpacity onPress={onFollow} style={styles.followButton}>
-              <Text style={styles.followButtonText}>{isFollowing ? 'Requested' : 'Add Friend'}</Text>
+            <TouchableOpacity
+              onPress={onFollow}
+              style={styles.followButton}
+              disabled={followButtonDisabled}>
+              <Text style={styles.followButtonText}>{followButtonLabel}</Text>
             </TouchableOpacity>
           ) : null}
         </View>

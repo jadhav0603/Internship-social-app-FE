@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────
 //  PostImage — Full-width post image with fade overlay
 // ─────────────────────────────────────────────
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Image, ActivityIndicator, StyleSheet, Dimensions, Pressable,
 } from 'react-native';
@@ -84,6 +84,7 @@ export const PostImage: React.FC<PostImageProps> = ({
 }) => {
   const [loading, setLoading] = useState(true);
   const [isMuted, setIsMuted] = useState(true);
+  const [isPausedByUser, setIsPausedByUser] = useState(false);
   // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
   const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
   const imageHeight = CARD_W / clampedAspectRatio;

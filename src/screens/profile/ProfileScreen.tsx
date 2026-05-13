@@ -259,7 +259,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       (profileFirebaseUid && profileFirebaseUid === user?.uid),
   );
   const initialProfile = isOwnProfileFromRoute ? getCachedProfile() : null;
-  const initialProfilePosts = isOwnProfile ? getCachedProfilePosts(user?.uid || 'me') : [];
+  const initialProfilePosts = isOwnProfileFromRoute
+    ? getCachedProfilePosts(user?.uid || 'me')
+    : [];
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
@@ -354,10 +356,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       const loadOwnProfile = async () => {
         const [profileResult, postsResult] = await Promise.allSettled([
           getMyProfile(token),
-          postsApi.getPostsFeed(token, {
-            authorId: user.uid,
-            limit: PROFILE_POSTS_INITIAL_LIMIT,
-          }),
+          postsApi.getMyPosts(token),
         ]);
 
         if (profileResult.status === 'rejected') {
@@ -367,7 +366,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
         const nextProfile = profileResult.value;
         const nextPosts =
           postsResult.status === 'fulfilled'
-            ? normalizePosts(postsResult.value.posts)
+            ? normalizePosts(postsResult.value)
             : getCachedProfilePosts(user.uid);
 
         return {nextProfile, nextPosts};

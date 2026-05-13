@@ -155,9 +155,12 @@ export const reelsApi = {
     return data;
   },
 
-  shareReel: async (id: string, userIds?: string[]) => {
+  shareReel: async (
+    id: string,
+    payload: {senderId: string; receiverIds?: string[]},
+  ) => {
     const { data } = await requestWithFallback((apiClient) =>
-      apiClient.post(`/reels/${id}/share`, { userIds }),
+      apiClient.post(`/reels/${id}/share`, payload),
     );
     return data;
   },

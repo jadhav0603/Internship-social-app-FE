@@ -23,6 +23,12 @@ import { REEL_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.style
 import { type RootStackParamList } from '../../navigation/RootNavigator';
 import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { type Post } from '../../types';
+import {
+  resolveFriendshipState,
+  sendFriendRequest,
+  type FriendshipState,
+} from '../../services/friends';
+import { getCachedProfile } from '../../services/profile';
 
 interface ShareUser {
   id: string;
@@ -166,6 +172,8 @@ export const ReelsScreen = () => {
   const [sentUserIds, setSentUserIds] = useState<Record<string, boolean>>({});
   const [selectedShareUserIds, setSelectedShareUserIds] = useState<Record<string, boolean>>({});
   const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
+  const [friendshipStateByAuthorId, setFriendshipStateByAuthorId] = useState<Record<string, FriendshipState>>({});
+  const [processingFriendIds, setProcessingFriendIds] = useState<Record<string, boolean>>({});
   const shareSheetY = useRef(new Animated.Value(0)).current;
   const isClosingShareRef = useRef(false);
   const isFetchingRef = useRef(false);
@@ -257,6 +265,22 @@ export const ReelsScreen = () => {
     }
   }, [applyLikeResult]);
 
+  const syncFriendshipState = useCallback(async (authorId: string) => {
+    if (!authorId) {
+      return;
+    }
+
+    try {
+      const nextState = await resolveFriendshipState(authorId);
+      setFriendshipStateByAuthorId(current => ({
+        ...current,
+        [authorId]: nextState,
+      }));
+    } catch {
+      // Keep the last known button state if the refresh fails.
+    }
+  }, []);
+
   useEffect(() => {
     if (activeVisibleReelId) {
       refreshReelLikes(
@@ -266,6 +290,31 @@ export const ReelsScreen = () => {
       );
     }
   }, [activeVisibleReelId, refreshReelLikes]);
+
+  useEffect(() => {
+    const activeAuthorId = activeVisibleReel?.author?.id;
+
+    if (!isFocused || !activeAuthorId) {
+      return;
+    }
+
+    void syncFriendshipState(activeAuthorId);
+  }, [activeVisibleReel?.author?.id, isFocused, syncFriendshipState]);
+
+  useEffect(() => {
+    const activeAuthorId = activeVisibleReel?.author?.id;
+    const activeState = activeAuthorId ? friendshipStateByAuthorId[activeAuthorId] : undefined;
+
+    if (!isFocused || !activeAuthorId || activeState?.state !== 'outgoing_pending') {
+      return;
+    }
+
+    const intervalId = setInterval(() => {
+      void syncFriendshipState(activeAuthorId);
+    }, 12000);
+
+    return () => clearInterval(intervalId);
+  }, [activeVisibleReel?.author?.id, friendshipStateByAuthorId, isFocused, syncFriendshipState]);
 
   const handleLike = useCallback(async (reelId: string, isLiked: boolean, currentLikes: number) => {
     const nextLiked = !isLiked;
@@ -303,16 +352,39 @@ export const ReelsScreen = () => {
     }
   }, [applyLikeResult, updateReel]);
 
-  const handleFollow = useCallback(async (userId: string | undefined, reelId: string, isFollowing: boolean) => {
-    if (!userId || isFollowing) return;
+  const handleFollow = useCallback(async (userId: string | undefined, reelId: string) => {
+    if (!userId) return;
 
-    updateReel(reelId, { isFollowing: true });
-    try {
-      await reelsApi.followUser(userId);
-    } catch {
-      updateReel(reelId, { isFollowing: false });
+    const currentState = friendshipStateByAuthorId[userId];
+    if (currentState?.state === 'friends' || currentState?.state === 'outgoing_pending') {
+      return;
     }
-  }, [updateReel]);
+
+    setProcessingFriendIds(current => ({
+      ...current,
+      [reelId]: true,
+    }));
+
+    try {
+      const request = await sendFriendRequest(userId);
+
+      setFriendshipStateByAuthorId(current => ({
+        ...current,
+        [userId]:
+          request.status === 'accepted'
+            ? {state: 'friends'}
+            : {state: 'outgoing_pending', requestId: request.id},
+      }));
+    } catch {
+      await syncFriendshipState(userId);
+    } finally {
+      setProcessingFriendIds(current => {
+        const next = {...current};
+        delete next[reelId];
+        return next;
+      });
+    }
+  }, [friendshipStateByAuthorId, syncFriendshipState]);
 
   const closeComments = useCallback(() => {
     setActiveCommentReelId(null);
@@ -470,11 +542,12 @@ export const ReelsScreen = () => {
 
   const handleSendShare = useCallback(async () => {
     if (!activeShareReelId) return;
+    const senderId = getCachedProfile()?.id || '';
     const userIds = Object.entries(selectedShareUserIds)
       .filter(([, selected]) => selected)
       .map(([userId]) => userId);
 
-    if (userIds.length === 0) return;
+    if (!senderId || userIds.length === 0) return;
 
     setSentUserIds((prev) => {
       const next = { ...prev };
@@ -484,7 +557,10 @@ export const ReelsScreen = () => {
       return next;
     });
 
-    await reelsApi.shareReel(activeShareReelId, userIds).catch(() => {});
+    await reelsApi.shareReel(activeShareReelId, {
+      senderId,
+      receiverIds: userIds,
+    }).catch(() => {});
   }, [activeShareReelId, selectedShareUserIds]);
 
   const renderItem = useCallback(
@@ -495,6 +571,18 @@ export const ReelsScreen = () => {
       const isOwnReel = Boolean(
         currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
       );
+      const activeFriendshipState = item.author?.id ? friendshipStateByAuthorId[item.author.id] : undefined;
+      const followButtonLabel =
+        activeFriendshipState?.state === 'friends'
+          ? 'Friend'
+          : activeFriendshipState?.state === 'outgoing_pending' || activeFriendshipState?.state === 'incoming_pending'
+            ? 'Requested'
+            : 'Add Friend';
+      const followButtonDisabled =
+        activeFriendshipState?.state === 'friends' ||
+        activeFriendshipState?.state === 'outgoing_pending' ||
+        activeFriendshipState?.state === 'incoming_pending' ||
+        Boolean(processingFriendIds[item.id]);
       return (
         <View style={styles.reelContainer}>
           <View style={styles.videoFrame}>
@@ -510,18 +598,19 @@ export const ReelsScreen = () => {
             likes={item.likesCount ?? 0}
             comments={item.commentsCount ?? commentsByReel[item.id]?.length ?? 0}
             isLiked={item.isLiked}
-            isFollowing={item.isFollowing}
             isBookmarked={item.isBookmarked}
             authorName={item.author?.displayName || 'User'}
             authorAvatar={item.author?.photoURL || ''}
             caption={item.caption || ''}
             likedByText={getLikedByText(item)}
             showFollowButton={!isOwnReel}
+            followButtonLabel={followButtonLabel}
+            followButtonDisabled={followButtonDisabled}
             onLike={() => handleLike(item.id, item.isLiked, item.likesCount)}
             onComment={() => openComments(item.id)}
             onSave={() => handleSave(item.id, item.isBookmarked, item.savesCount ?? 0)}
             onShare={() => openShareSheet(item.id)}
-            onFollow={() => handleFollow(item.author?.id, item.id, item.isFollowing)}
+            onFollow={() => void handleFollow(item.author?.id, item.id)}
             onAuthorPress={() => openAuthorProfile(item)}
             onCaptionPress={() => openRelatedDetails(item.id)}
           />
