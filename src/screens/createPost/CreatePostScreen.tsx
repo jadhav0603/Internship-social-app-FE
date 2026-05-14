@@ -34,6 +34,7 @@ import {
   Asset,
   CameraOptions,
   ImageLibraryOptions,
+  ImagePickerResponse,
   launchCamera,
   launchImageLibrary,
 } from '../../services/mediaPicker';
@@ -190,6 +191,14 @@ const mapAssetToDraft = (asset: Asset, resourceType: MediaResourceType): LocalMe
   };
 };
 
+const inferAssetResourceType = (asset: Asset): MediaResourceType => {
+  if (asset.type?.startsWith('video/')) {
+    return 'video';
+  }
+
+  return 'image';
+};
+
 const buildTransformedCloudinaryUrl = (url: string, transformation: string) => {
   const uploadMarker = '/upload/';
 
@@ -239,11 +248,13 @@ export const CreatePostScreen: React.FC = () => {
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
   const [activeTextStylePopup, setActiveTextStylePopup] = useState<TextStylePopupKey>(null);
+  const [isMediaPickerVisible, setIsMediaPickerVisible] = useState(false);
   const uploadRequestRef = useRef(0);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
   const isImagePost = resourceType === 'image';
+  const isMediaPost = resourceType !== 'text';
   const textPreviewCopy = caption.trim() || 'Your text post preview will show here.';
   const activeTextFontStyleKey =
     TEXT_POST_FONT_STYLE_OPTIONS.find(
@@ -277,14 +288,22 @@ export const CreatePostScreen: React.FC = () => {
     uploadedMedia,
   ]);
 
-  const mediaPickerOptions = useMemo<CameraOptions & ImageLibraryOptions>(() => ({
-    mediaType: resourceType === 'video' ? 'video' : 'photo',
+  const galleryPickerOptions = useMemo<ImageLibraryOptions>(() => ({
+    mediaType: 'mixed',
     selectionLimit: 1,
     quality: 0.9,
     videoQuality: 'high',
     presentationStyle: 'fullScreen',
     includeExtra: false,
-  }), [resourceType]);
+  }), []);
+
+  const photoCameraOptions = useMemo<CameraOptions>(() => ({
+    mediaType: 'photo',
+    selectionLimit: 1,
+    quality: 0.9,
+    presentationStyle: 'fullScreen',
+    includeExtra: false,
+  }), []);
 
   const uploadPickedMedia = async (nextMedia: LocalMediaDraft) => {
     const requestId = uploadRequestRef.current + 1;
@@ -321,8 +340,9 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    const nextResourceType = resourceType === 'text' ? 'image' : resourceType;
+    const nextResourceType = inferAssetResourceType(asset);
     const nextMedia = mapAssetToDraft(asset, nextResourceType);
+    setResourceType(nextResourceType);
     setMedia(nextMedia);
     setSelectedFilter('original');
     setIsImageLoaded(nextResourceType === 'image' ? false : true);
@@ -335,7 +355,7 @@ export const CreatePostScreen: React.FC = () => {
   };
 
   const handlePickerResponse = async (
-    response: Awaited<ReturnType<typeof launchCamera>> | Awaited<ReturnType<typeof launchImageLibrary>>,
+    response: ImagePickerResponse,
   ) => {
     if (response.didCancel) {
       return;
@@ -354,6 +374,49 @@ export const CreatePostScreen: React.FC = () => {
     await applyPickedAsset(response.assets?.[0]);
   };
 
+  const handleOpenMediaPicker = () => {
+    if (isTextOnlyPost) {
+      return;
+    }
+
+    setIsMediaPickerVisible(true);
+  };
+
+  const ensureCameraPermissions = async () => {
+    if (Platform.OS !== 'android') {
+      return true;
+    }
+
+    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
+
+    for (const permission of requiredPermissions) {
+      const granted = await requestAndroidPermission(permission);
+      if (!granted) {
+        setError('Camera permission is required to capture media.');
+        Alert.alert('Permission needed', 'Allow camera access to capture media.');
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handleOpenCamera = async () => {
+    if (isTextOnlyPost) {
+      return;
+    }
+
+    setIsMediaPickerVisible(false);
+    setError('');
+    const permissionGranted = await ensureCameraPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
+    const response = await launchCamera(photoCameraOptions);
+    await handlePickerResponse(response);
+  };
+
   const handleChangeType = (nextType: CreatePostType) => {
     uploadRequestRef.current += 1;
     setResourceType(nextType);
@@ -363,6 +426,7 @@ export const CreatePostScreen: React.FC = () => {
     setIsImageLoaded(false);
     setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
     setActiveTextStylePopup(null);
+    setIsMediaPickerVisible(false);
     setError('');
     setIsUploading(false);
   };
@@ -413,51 +477,14 @@ export const CreatePostScreen: React.FC = () => {
     );
   };
 
-  const ensureCameraPermissions = async () => {
-    if (Platform.OS !== 'android') {
-      return true;
-    }
-
-    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
-
-    if (resourceType === 'video') {
-      requiredPermissions.push(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-    }
-
-    for (const permission of requiredPermissions) {
-      const granted = await requestAndroidPermission(permission);
-      if (!granted) {
-        setError('Camera permission is required to capture media.');
-        Alert.alert('Permission needed', 'Allow camera access to capture media.');
-        return false;
-      }
-    }
-
-    return true;
-  };
-
-  const handleOpenCamera = async () => {
-    if (isTextOnlyPost) {
-      return;
-    }
-
-    setError('');
-    const permissionGranted = await ensureCameraPermissions();
-    if (!permissionGranted) {
-      return;
-    }
-
-    const response = await launchCamera(mediaPickerOptions);
-    await handlePickerResponse(response);
-  };
-
   const handleOpenGallery = async () => {
     if (isTextOnlyPost) {
       return;
     }
 
+    setIsMediaPickerVisible(false);
     setError('');
-    const response = await launchImageLibrary(mediaPickerOptions);
+    const response = await launchImageLibrary(galleryPickerOptions);
     await handlePickerResponse(response);
   };
 
@@ -704,8 +731,8 @@ export const CreatePostScreen: React.FC = () => {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}>
             <View style={styles.segmentWrap}>
-              {(['image', 'video', 'text'] as CreatePostType[]).map((type) => {
-                const active = resourceType === type;
+              {(['image', 'text'] as CreatePostType[]).map((type) => {
+                const active = type === 'image' ? isMediaPost : resourceType === type;
                 const gradientId = `segmentGradient-${type}`;
                 const segmentColor = active
                   ? Gradients.addButton[0]
@@ -760,46 +787,7 @@ export const CreatePostScreen: React.FC = () => {
                             styles.segmentLabelImage,
                             active && styles.segmentLabelActive,
                           ]}>
-                          Image
-                        </Text>
-                      </View>
-                    ) : type === 'video' ? (
-                      <View style={styles.segmentIconLabelWrap}>
-                        <Svg width={28} height={28} viewBox="0 0 24 24">
-                          {active ? (
-                            <Defs>
-                              <SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                                <Stop offset="0%" stopColor={Gradients.addButton[0]} />
-                                <Stop offset="100%" stopColor={Gradients.addButton[1]} />
-                              </SvgLinearGradient>
-                            </Defs>
-                          ) : null}
-                          <Rect
-                            x="4"
-                            y="5.5"
-                            width="11.5"
-                            height="13"
-                            rx="2.5"
-                            stroke={active ? `url(#${gradientId})` : segmentColor}
-                            strokeWidth="1.8"
-                            fill={active ? `url(#${gradientId})` : 'none'}
-                          />
-                          <Path
-                            d="M15.5 10L19.4 7.8C19.93 7.5 20.5 7.88 20.5 8.49V15.51C20.5 16.12 19.93 16.5 19.4 16.2L15.5 14"
-                            stroke={active ? `url(#${gradientId})` : segmentColor}
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            fill={active ? `url(#${gradientId})` : 'none'}
-                          />
-                        </Svg>
-                        <Text
-                          style={[
-                            styles.segmentLabel,
-                            styles.segmentLabelImage,
-                            active && styles.segmentLabelActive,
-                          ]}>
-                          Video
+                          Media
                         </Text>
                       </View>
                     ) : type === 'text' ? (
@@ -1091,7 +1079,7 @@ export const CreatePostScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <View style={styles.previewCard}>
+                <Pressable style={styles.previewCard} onPress={handleOpenMediaPicker}>
                   {resourceType === 'image' && media.uri.trim() ? (
                     <View style={styles.previewShot}>
                       {renderImagePreview()}
@@ -1115,74 +1103,20 @@ export const CreatePostScreen: React.FC = () => {
                       colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
                       style={styles.previewPlaceholder}>
                       <Text style={styles.previewTitle}>
-                        {resourceType === 'video' ? 'Select a video' : 'Select an image'}
+                        {resourceType === 'video' ? 'Select a video' : 'Select media'}
                       </Text>
                       <Text style={styles.previewMeta}>
-                        {media.name.trim() || 'Add media below to prepare the upload'}
+                        {media.name.trim() || 'Tap here to choose an image or video from your gallery'}
                       </Text>
                     </LinearGradient>
                   )}
-                </View>
+                </Pressable>
 
                 {/* <Text style={styles.helperText}>
                   {resourceType === 'image'
                     ? 'Pick one image, preview it with an Instagram-style filter, and the filtered result will be captured before upload when you tap Share.'
                     : 'Pick one video from the camera or gallery. It uploads through your backend right after selection, and the post record is created when you submit.'}
                 </Text> */}
-
-                <View style={styles.pickerActions}>
-                  <Pressable style={styles.pickerButton} onPress={handleOpenCamera}>
-                    <View style={styles.pickerButtonContent}>
-                      <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path
-                          d="M4.5 8.5C4.5 7.67 5.17 7 6 7H8.1L9.3 5.5H14.7L15.9 7H18C18.83 7 19.5 7.67 19.5 8.5V17C19.5 17.83 18.83 18.5 18 18.5H6C5.17 18.5 4.5 17.83 4.5 17V8.5Z"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          strokeLinejoin="round"
-                          fill="none"
-                        />
-                        <Path
-                          d="M12 10C13.38 10 14.5 11.12 14.5 12.5C14.5 13.88 13.38 15 12 15C10.62 15 9.5 13.88 9.5 12.5C9.5 11.12 10.62 10 12 10Z"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          fill="none"
-                        />
-                      </Svg>
-                      <Text style={styles.pickerButtonText}>Open Camera</Text>
-                    </View>
-                  </Pressable>
-                  <Pressable style={styles.pickerButton} onPress={handleOpenGallery}>
-                    <View style={styles.pickerButtonContent}>
-                      <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Rect
-                          x="4.5"
-                          y="5.5"
-                          width="15"
-                          height="13"
-                          rx="2.5"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          fill="none"
-                        />
-                        <Path
-                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          fill="none"
-                        />
-                        <Path
-                          d="M9 9.25H9.01"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                        />
-                      </Svg>
-                      <Text style={styles.pickerButtonText}>Open Gallery</Text>
-                    </View>
-                  </Pressable>
-                </View>
 
                 {resourceType === 'image' && media.uri.trim() ? (
                   <ScrollView
@@ -1288,6 +1222,82 @@ export const CreatePostScreen: React.FC = () => {
                   </Pressable>
                 </View>
                 {renderTextStylePopupContent()}
+              </View>
+            </View>
+          ) : null}
+
+          {!isTextOnlyPost && isMediaPickerVisible ? (
+            <View style={styles.popupOverlay}>
+              <Pressable
+                style={styles.popupBackdrop}
+                onPress={() => setIsMediaPickerVisible(false)}
+              />
+              <View style={styles.popupSheet}>
+                <View style={styles.popupHandle} />
+                <View style={styles.popupHeader}>
+                  <Text style={styles.popupTitle}>Select media</Text>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => setIsMediaPickerVisible(false)}
+                    style={styles.popupCloseButton}>
+                    <Text style={styles.popupCloseButtonText}>X</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.mediaPickerActionRow}>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenCamera}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Path
+                          d="M4.5 8.5C4.5 7.67 5.17 7 6 7H8.1L9.3 5.5H14.7L15.9 7H18C18.83 7 19.5 7.67 19.5 8.5V17C19.5 17.83 18.83 18.5 18 18.5H6C5.17 18.5 4.5 17.83 4.5 17V8.5Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M12 10C13.38 10 14.5 11.12 14.5 12.5C14.5 13.88 13.38 15 12 15C10.62 15 9.5 13.88 9.5 12.5C9.5 11.12 10.62 10 12 10Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Camera</Text>
+                    <Text style={styles.mediaPickerActionMeta}>First left option</Text>
+                  </Pressable>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenGallery}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Rect
+                          x="4.5"
+                          y="5.5"
+                          width="15"
+                          height="13"
+                          rx="2.5"
+                          stroke={Colors.accent.teal}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                        <Path
+                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
+                          stroke={Colors.accent.teal}
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M9 9.25H9.01"
+                          stroke={Colors.accent.teal}
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Gallery</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Images and videos</Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
           ) : null}
@@ -1603,31 +1613,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(15,23,42,0.86)',
   },
-  pickerActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  pickerButton: {
-    flex: 1,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.glass.borderBright,
-    backgroundColor: Colors.glass.surface,
-  },
-  pickerButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  pickerButtonText: {
-    color: Colors.text.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
   filterList: {
     gap: 10,
     paddingVertical: 2,
@@ -1715,6 +1700,42 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     fontSize: 13,
     fontWeight: '600',
+  },
+  mediaPickerActionRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  mediaPickerActionCard: {
+    flex: 1,
+    minHeight: 132,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.glass.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  mediaPickerActionIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+  },
+  mediaPickerActionTitle: {
+    color: Colors.text.primary,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  mediaPickerActionMeta: {
+    color: Colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 18,
   },
   popupCloseButton: {
     width: 32,
