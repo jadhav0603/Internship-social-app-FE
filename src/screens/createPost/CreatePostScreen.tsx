@@ -53,6 +53,7 @@ const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
 type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
+type TextStylePopupKey = 'font' | 'size' | 'background' | 'textColor' | null;
 
 const IMAGE_FILTER_OPTIONS: { key: ImageFilterKey; label: string }[] = [
   { key: 'original', label: 'Original' },
@@ -237,6 +238,7 @@ export const CreatePostScreen: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = useState<ImageFilterKey>('original');
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
+  const [activeTextStylePopup, setActiveTextStylePopup] = useState<TextStylePopupKey>(null);
   const uploadRequestRef = useRef(0);
 
   const charCount = caption.trim().length;
@@ -249,6 +251,11 @@ export const CreatePostScreen: React.FC = () => {
         option.fontStyle === (textPostStyle.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle) &&
         option.fontWeight === (textPostStyle.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight),
     )?.key || TEXT_POST_FONT_STYLE_OPTIONS[0].key;
+  const activeFontStyleLabel =
+    TEXT_POST_FONT_STYLE_OPTIONS.find((option) => option.key === activeTextFontStyleKey)?.label ||
+    'Regular';
+  const activeTextSize =
+    textPostStyle.fontSize ?? DEFAULT_TEXT_POST_STYLE.fontSize ?? TEXT_SIZE_MIN;
   const canSubmit = useMemo(() => {
     if (isTextOnlyPost) {
       return charCount > 0 && !isSubmitting;
@@ -339,7 +346,7 @@ export const CreatePostScreen: React.FC = () => {
       setError(message);
 
       if (response.errorCode === 'permission') {
-        showAlert('Permission needed', message);
+        Alert.alert('Permission needed', message);
       }
       return;
     }
@@ -355,6 +362,7 @@ export const CreatePostScreen: React.FC = () => {
     setSelectedFilter('original');
     setIsImageLoaded(false);
     setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
+    setActiveTextStylePopup(null);
     setError('');
     setIsUploading(false);
   };
@@ -420,7 +428,7 @@ export const CreatePostScreen: React.FC = () => {
       const granted = await requestAndroidPermission(permission);
       if (!granted) {
         setError('Camera permission is required to capture media.');
-        showAlert('Permission needed', 'Allow camera access to capture media.');
+        Alert.alert('Permission needed', 'Allow camera access to capture media.');
         return false;
       }
     }
@@ -529,6 +537,145 @@ export const CreatePostScreen: React.FC = () => {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const renderTextStylePopupContent = () => {
+    if (!activeTextStylePopup) {
+      return null;
+    }
+
+    if (activeTextStylePopup === 'font') {
+      return (
+        <View style={styles.fieldGroup}>
+          <Text style={styles.popupLabel}>Text font style</Text>
+          <View style={styles.fontStyleOptionRow}>
+            {TEXT_POST_FONT_STYLE_OPTIONS.map((option) => {
+              const active = activeTextFontStyleKey === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  onPress={() =>
+                    setTextPostStyle((current) => ({
+                      ...current,
+                      fontStyle: option.fontStyle,
+                      fontWeight: option.fontWeight,
+                    }))
+                  }
+                  style={[styles.fontStyleChip, active && styles.fontStyleChipActive]}>
+                  <Text
+                    style={[
+                      styles.fontStyleChipText,
+                      active && styles.fontStyleChipTextActive,
+                      {
+                        fontStyle: option.fontStyle,
+                        fontWeight: option.fontWeight,
+                      },
+                    ]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+
+    if (activeTextStylePopup === 'size') {
+      return (
+        <View style={styles.fieldGroup}>
+          <Text style={styles.popupLabel}>Text size</Text>
+          <View style={styles.textSizeRow}>
+            <Pressable
+              onPress={() =>
+                setTextPostStyle((current) => ({
+                  ...current,
+                  fontSize: Math.max(
+                    TEXT_SIZE_MIN,
+                    (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) - TEXT_SIZE_STEP,
+                  ),
+                }))
+              }
+              disabled={activeTextSize <= TEXT_SIZE_MIN}
+              style={[
+                styles.textSizeButton,
+                activeTextSize <= TEXT_SIZE_MIN && styles.textSizeButtonDisabled,
+              ]}>
+              <Text style={styles.textSizeButtonLabel}>A-</Text>
+            </Pressable>
+            <Text style={styles.textSizeValue}>{activeTextSize}</Text>
+            <Pressable
+              onPress={() =>
+                setTextPostStyle((current) => ({
+                  ...current,
+                  fontSize: Math.min(
+                    TEXT_SIZE_MAX,
+                    (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) + TEXT_SIZE_STEP,
+                  ),
+                }))
+              }
+              disabled={activeTextSize >= TEXT_SIZE_MAX}
+              style={[
+                styles.textSizeButton,
+                activeTextSize >= TEXT_SIZE_MAX && styles.textSizeButtonDisabled,
+              ]}>
+              <Text style={styles.textSizeButtonLabel}>A+</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
+
+    if (activeTextStylePopup === 'background') {
+      return (
+        <View style={styles.fieldGroup}>
+          <Text style={styles.popupLabel}>Background color</Text>
+          <View style={styles.popupColorGrid}>
+            {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
+              const active = textPostStyle.backgroundColor === color;
+              return (
+                <Pressable
+                  key={color}
+                  onPress={() => setTextPostStyle((current) => ({ ...current, backgroundColor: color }))}
+                  style={[
+                    styles.colorSwatch,
+                    styles.textPostColorSwatch,
+                    { backgroundColor: color },
+                    active && styles.colorSwatchActive,
+                  ]}>
+                  {active ? <View style={styles.colorSwatchInner} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.fieldGroup}>
+        <Text style={styles.popupLabel}>Text color</Text>
+        <View style={styles.popupColorGrid}>
+          {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
+            const active = textPostStyle.textColor === color;
+            return (
+              <Pressable
+                key={color}
+                onPress={() => setTextPostStyle((current) => ({ ...current, textColor: color }))}
+                style={[
+                  styles.colorSwatch,
+                  styles.textPostColorSwatch,
+                  styles.textColorSwatch,
+                  { backgroundColor: color },
+                  active && styles.colorSwatchActive,
+                ]}>
+                {active ? <View style={styles.textColorSwatchInner} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
   };
 
   return (
@@ -753,6 +900,46 @@ export const CreatePostScreen: React.FC = () => {
                   Choose a background and text color for how this post will look in the feed.
                 </Text>
 
+                <View style={styles.textStyleActionsRow}>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('font')}>
+                    <Text style={styles.textStyleActionLabel}>Font</Text>
+                    <Text style={styles.textStyleActionValue}>{activeFontStyleLabel}</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('size')}>
+                    <Text style={styles.textStyleActionLabel}>Size</Text>
+                    <Text style={styles.textStyleActionValue}>{activeTextSize}</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('background')}>
+                    <Text style={styles.textStyleActionLabel}>Color</Text>
+                    <View
+                      style={[
+                        styles.textStyleActionSwatch,
+                        { backgroundColor: textPostStyle.backgroundColor },
+                      ]}
+                    />
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('textColor')}>
+                    <Text style={styles.textStyleActionLabel}>Text Color</Text>
+                    <View
+                      style={[
+                        styles.textStyleActionSwatch,
+                        styles.textStyleActionTextSwatch,
+                        { backgroundColor: textPostStyle.textColor },
+                      ]}
+                    />
+                  </Pressable>
+                </View>
+
+                {false ? (
+                  <>
                 <View style={styles.fieldGroup}>
                   <Text style={styles.label}>Text font style</Text>
                   <View style={styles.fontStyleOptionRow}>
@@ -867,6 +1054,8 @@ export const CreatePostScreen: React.FC = () => {
                     })}
                   </View>
                 </View>
+                  </>
+                ) : null}
               </>
             ) : (
               <>
@@ -1040,6 +1229,36 @@ export const CreatePostScreen: React.FC = () => {
               </LinearGradient>
             </Pressable>
           </ScrollView>
+
+          {isTextOnlyPost && activeTextStylePopup ? (
+            <View style={styles.popupOverlay}>
+              <Pressable
+                style={styles.popupBackdrop}
+                onPress={() => setActiveTextStylePopup(null)}
+              />
+              <View style={styles.popupSheet}>
+                <View style={styles.popupHandle} />
+                <View style={styles.popupHeader}>
+                  <Text style={styles.popupTitle}>
+                    {activeTextStylePopup === 'font'
+                      ? 'Font'
+                      : activeTextStylePopup === 'size'
+                        ? 'Size'
+                        : activeTextStylePopup === 'background'
+                          ? 'Background color'
+                          : 'Text color'}
+                  </Text>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => setActiveTextStylePopup(null)}
+                    style={styles.popupCloseButton}>
+                    <Text style={styles.popupCloseButtonText}>X</Text>
+                  </Pressable>
+                </View>
+                {renderTextStylePopupContent()}
+              </View>
+            </View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -1211,8 +1430,54 @@ const styles = StyleSheet.create({
   fieldGroup: {
     gap: 8,
   },
+  textStyleActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  textStyleActionButton: {
+    flex: 1,
+    minWidth: '22%',
+    minHeight: 56,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  textStyleActionLabel: {
+    color: Colors.text.primary,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  textStyleActionValue: {
+    color: Colors.text.secondary,
+    fontSize: 12,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  textStyleActionSwatch: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  textStyleActionTextSwatch: {
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
   colorOptionRow: {
     flexDirection: 'row',
+    gap: COLOR_SWATCH_GAP,
+  },
+  popupColorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: COLOR_SWATCH_GAP,
   },
   fontStyleOptionRow: {
@@ -1365,6 +1630,71 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     fontSize: 13,
     fontWeight: '600',
+  },
+  popupOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'flex-end',
+  },
+  popupBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.36)',
+  },
+  popupSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.bg.secondary,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  popupHandle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: Colors.glass.borderBright,
+  },
+  popupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  popupTitle: {
+    color: Colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  popupLabel: {
+    color: Colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  popupCloseButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.glass.surface,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+  },
+  popupCloseButtonText: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '700',
   },
   input: {
     minHeight: 52,
