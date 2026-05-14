@@ -1,4 +1,4 @@
-import React, {memo, useCallback, useMemo, useState} from 'react';
+import React, {memo, useCallback, useMemo} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import Animated, {
   Extrapolation,
@@ -40,7 +40,6 @@ interface PostCardProps {
 
 export const PostCard: React.FC<PostCardProps> = memo(
   ({post, scrollY, themeMode = 'dark', showMenu = false, onLike, onBookmark, onCommentPress, onLikesPress, onMenuPress, onPressProfile, onShare, style}) => {
-    const [isExpanded, setIsExpanded] = useState(false);
     const activePostUrl = useFeedStore(state => state.activePostUrl);
     const isDarkTheme = themeMode === 'dark';
     const defaultTextPostStyle = useMemo(
@@ -153,7 +152,6 @@ export const PostCard: React.FC<PostCardProps> = memo(
             <DoubleTapToLike
               isLiked={post.isLiked}
               onLike={handleLike}
-              onSingleTap={() => setIsExpanded(!isExpanded)}
               fillContainer={false}
             >
               <View
@@ -162,7 +160,6 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   {backgroundColor: textPostBackgroundColor},
                 ]}>
                 <Text
-                  numberOfLines={isExpanded ? undefined : 2}
                   style={[
                     styles.textPostContent,
                     {
@@ -174,11 +171,6 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   ]}>
                   {caption}
                 </Text>
-                {!isExpanded && caption.length > 40 ? (
-                  <Text style={[styles.readMoreText, styles.textPostReadMore, dynamicTypography.link]}>
-                    Tap to read more
-                  </Text>
-                ) : null}
               </View>
             </DoubleTapToLike>
           ) : null}
@@ -217,9 +209,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
             {!isTextOnlyPost && caption ? (
               <View>
-                <Text
-                  style={[styles.caption, dynamicTypography.secondary]}
-                  numberOfLines={isExpanded ? undefined : 2}>
+                <Text style={[styles.caption, dynamicTypography.secondary]}>
                   <Text
                     style={[styles.captionUser, dynamicTypography.primary]}
                     onPress={onPressProfile ? handlePressProfile : undefined}>
@@ -227,15 +217,6 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   </Text>
                   {caption}
                 </Text>
-                {caption.length > 60 ? (
-                  <Pressable
-                    onPress={() => setIsExpanded(!isExpanded)}
-                    style={styles.readMorePressable}>
-                    <Text style={[styles.readMoreText, dynamicTypography.link]}>
-                      {isExpanded ? 'Show less' : '... read more'}
-                    </Text>
-                  </Pressable>
-                ) : null}
               </View>
             ) : null}
 

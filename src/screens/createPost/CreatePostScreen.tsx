@@ -547,7 +547,6 @@ export const CreatePostScreen: React.FC = () => {
     if (activeTextStylePopup === 'font') {
       return (
         <View style={styles.fieldGroup}>
-          <Text style={styles.popupLabel}>Text font style</Text>
           <View style={styles.fontStyleOptionRow}>
             {TEXT_POST_FONT_STYLE_OPTIONS.map((option) => {
               const active = activeTextFontStyleKey === option.key;
@@ -584,7 +583,6 @@ export const CreatePostScreen: React.FC = () => {
     if (activeTextStylePopup === 'size') {
       return (
         <View style={styles.fieldGroup}>
-          <Text style={styles.popupLabel}>Text size</Text>
           <View style={styles.textSizeRow}>
             <Pressable
               onPress={() =>
@@ -629,7 +627,6 @@ export const CreatePostScreen: React.FC = () => {
     if (activeTextStylePopup === 'background') {
       return (
         <View style={styles.fieldGroup}>
-          <Text style={styles.popupLabel}>Background color</Text>
           <View style={styles.popupColorGrid}>
             {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
               const active = textPostStyle.backgroundColor === color;
@@ -654,7 +651,6 @@ export const CreatePostScreen: React.FC = () => {
 
     return (
       <View style={styles.fieldGroup}>
-        <Text style={styles.popupLabel}>Text color</Text>
         <View style={styles.popupColorGrid}>
           {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
             const active = textPostStyle.textColor === color;
@@ -896,43 +892,79 @@ export const CreatePostScreen: React.FC = () => {
                   </View>
                 </View>
 
-                <Text style={styles.helperText}>
+                {/* <Text style={styles.helperText}>
                   Choose a background and text color for how this post will look in the feed.
-                </Text>
+                </Text> */}
 
                 <View style={styles.textStyleActionsRow}>
                   <Pressable
                     style={styles.textStyleActionButton}
                     onPress={() => setActiveTextStylePopup('font')}>
-                    <Text style={styles.textStyleActionLabel}>Font</Text>
-                    <Text style={styles.textStyleActionValue}>{activeFontStyleLabel}</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={styles.textStyleActionLabel}>
+                      Font
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                      style={styles.textStyleActionValue}>
+                      {activeFontStyleLabel}
+                    </Text>
                   </Pressable>
                   <Pressable
                     style={styles.textStyleActionButton}
                     onPress={() => setActiveTextStylePopup('size')}>
-                    <Text style={styles.textStyleActionLabel}>Size</Text>
-                    <Text style={styles.textStyleActionValue}>{activeTextSize}</Text>
-                  </Pressable>
-                  <Pressable
-                    style={styles.textStyleActionButton}
-                    onPress={() => setActiveTextStylePopup('background')}>
-                    <Text style={styles.textStyleActionLabel}>Color</Text>
-                    <View
-                      style={[
-                        styles.textStyleActionSwatch,
-                        { backgroundColor: textPostStyle.backgroundColor },
-                      ]}
-                    />
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={styles.textStyleActionLabel}>
+                      Size
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={styles.textStyleActionValue}>
+                      {activeTextSize}
+                    </Text>
                   </Pressable>
                   <Pressable
                     style={styles.textStyleActionButton}
                     onPress={() => setActiveTextStylePopup('textColor')}>
-                    <Text style={styles.textStyleActionLabel}>Text Color</Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      style={styles.textStyleActionLabel}>
+                      Color
+                    </Text>
                     <View
                       style={[
                         styles.textStyleActionSwatch,
                         styles.textStyleActionTextSwatch,
                         { backgroundColor: textPostStyle.textColor },
+                      ]}
+                    />
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('background')}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={styles.textStyleActionLabel}>
+                      Background
+                    </Text>
+                    <View
+                      style={[
+                        styles.textStyleActionSwatch,
+                        { backgroundColor: textPostStyle.backgroundColor },
                       ]}
                     />
                   </Pressable>
@@ -1432,34 +1464,37 @@ const styles = StyleSheet.create({
   },
   textStyleActionsRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+    flexWrap: 'nowrap',
+    gap: 8,
+    alignItems: 'stretch',
   },
   textStyleActionButton: {
     flex: 1,
-    minWidth: '22%',
+    minWidth: 0,
     minHeight: 56,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.glass.border,
     backgroundColor: Colors.glass.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
   },
   textStyleActionLabel: {
     color: Colors.text.primary,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
+    width: '100%',
   },
   textStyleActionValue: {
     color: Colors.text.secondary,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
     textAlign: 'center',
+    width: '100%',
   },
   textStyleActionSwatch: {
     width: 18,
