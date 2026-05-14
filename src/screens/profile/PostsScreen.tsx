@@ -174,6 +174,22 @@ export const PostsScreen: React.FC = () => {
     [navigation],
   );
 
+  const handleBackPress = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
+    if (params?.source === 'post' && params?.origin === 'search') {
+      navigation.navigate('MainTabs', {
+        screen: 'Search',
+      });
+      return;
+    }
+
+    navigation.navigate('MainTabs');
+  }, [navigation, params?.origin, params?.source]);
+
   const emptyText = useMemo(
     () =>
       params?.filter === 'videos'
@@ -303,6 +319,7 @@ export const PostsScreen: React.FC = () => {
         loadingMore={loadingMore}
         loadingText={loadingText}
         message={message}
+        onBackPress={useAnimatedSearchResultHeader ? handleBackPress : undefined}
         onBookmark={handleBookmark}
         onCommentPress={handleCommentPress}
         onLike={handleLike}

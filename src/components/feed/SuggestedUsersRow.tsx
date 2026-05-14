@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -16,12 +16,14 @@ import {RootStackParamList} from '../../navigation/RootNavigator';
 import {
   type MutualFriendUser,
   sendFriendRequest,
+  cancelOutgoingFriendRequest,
 } from '../../services/friends';
 import {useNotificationStore} from '../../store/notificationStore';
 import {Colors} from '../../theme/colors';
 
 type SuggestedUser = MutualFriendUser & {
   sent?: boolean;
+  requestId?: string;
 };
 
 const CloseIcon = ({color}: {color: string}) => (
@@ -89,6 +91,7 @@ const CARD_WIDTH = 120;
 type SuggestedCardProps = {
   user: SuggestedUser;
   onAddFriend: (userId: string) => void;
+  onCancelRequest: (userId: string) => void;
   onPress: (user: SuggestedUser) => void;
   cardStyle?: object;
 };
@@ -96,6 +99,7 @@ type SuggestedCardProps = {
 const SuggestedCard: React.FC<SuggestedCardProps> = ({
   user,
   onAddFriend,
+  onCancelRequest,
   onPress,
   cardStyle,
 }) => (
@@ -118,10 +122,10 @@ const SuggestedCard: React.FC<SuggestedCardProps> = ({
     <TouchableOpacity
       style={[styles.addBtn, user.sent && styles.addBtnSent]}
       activeOpacity={0.8}
-      onPress={() => !user.sent && onAddFriend(user.id)}>
+      onPress={() => user.sent ? onCancelRequest(user.id) : onAddFriend(user.id)}>
       {user.sent ? <CheckIcon /> : <UserPlusIcon />}
       <Text style={[styles.addBtnText, user.sent && styles.addBtnTextSent]}>
-        {user.sent ? 'Sent' : 'Add'}
+        {user.sent ? 'Requested' : 'Add'}
       </Text>
     </TouchableOpacity>
   </TouchableOpacity>
@@ -139,8 +143,7 @@ export const SuggestedUsersRow: React.FC = () => {
   const [users, setUsers] = useState<SuggestedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
-  const [sendingUserId, setSendingUserId] = useState<string | null>(null);
-  const sendingRef = useRef<Set<string>>(new Set());
+
 
   useEffect(() => {
     let cancelled = false;
@@ -178,9 +181,9 @@ export const SuggestedUsersRow: React.FC = () => {
 
   const handleAddFriend = useCallback(
     async (userId: string) => {
-      if (sendingRef.current.has(userId)) return;
-      sendingRef.current.add(userId);
-      setSendingUserId(userId);
+      // Prevent duplicate requests for the same user
+      const alreadySent = users.find(u => u.id === userId)?.sent;
+      if (alreadySent) return;
 
       // Optimistic UI
       setUsers(prev =>
@@ -188,20 +191,50 @@ export const SuggestedUsersRow: React.FC = () => {
       );
 
       try {
-        await sendFriendRequest(userId);
+        const request = await sendFriendRequest(userId);
         setHasSentFriendRequest(true);
-        setUsers(prev => prev.filter(u => u.id !== userId));
+        // Store the requestId so we can cancel later
+        setUsers(prev =>
+          prev.map(u =>
+            u.id === userId ? {...u, requestId: request.id} : u,
+          ),
+        );
       } catch {
         // Revert on failure
         setUsers(prev =>
           prev.map(u => (u.id === userId ? {...u, sent: false} : u)),
         );
-      } finally {
-        setSendingUserId(current => (current === userId ? null : current));
-        sendingRef.current.delete(userId);
       }
     },
-    [setHasSentFriendRequest],
+    [users, setHasSentFriendRequest],
+  );
+
+  const handleCancelRequest = useCallback(
+    async (userId: string) => {
+      const user = users.find(u => u.id === userId);
+      if (!user?.sent || !user?.requestId) return;
+
+      // Optimistic UI — revert to "Add"
+      setUsers(prev =>
+        prev.map(u =>
+          u.id === userId ? {...u, sent: false, requestId: undefined} : u,
+        ),
+      );
+
+      try {
+        await cancelOutgoingFriendRequest(user.requestId);
+      } catch {
+        // Revert on failure
+        setUsers(prev =>
+          prev.map(u =>
+            u.id === userId
+              ? {...u, sent: true, requestId: user.requestId}
+              : u,
+          ),
+        );
+      }
+    },
+    [users],
   );
 
   const handlePress = useCallback(
@@ -212,6 +245,18 @@ export const SuggestedUsersRow: React.FC = () => {
       });
     },
     [navigation],
+  );
+
+  const renderItem: ListRenderItem<SuggestedUser> = useCallback(
+    ({item}) => (
+      <SuggestedCard
+        user={item}
+        onAddFriend={handleAddFriend}
+        onCancelRequest={handleCancelRequest}
+        onPress={handlePress}
+      />
+    ),
+    [handleAddFriend, handleCancelRequest, handlePress],
   );
 
   if (dismissed || (!loading && users.length === 0)) {
@@ -242,7 +287,7 @@ export const SuggestedUsersRow: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {loading || Boolean(sendingUserId) ? (
+      {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={Colors.accent.purple} size="small" />
         </View>

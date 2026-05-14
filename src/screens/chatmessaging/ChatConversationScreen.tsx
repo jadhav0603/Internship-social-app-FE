@@ -22,10 +22,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import {
-  launchCamera,
-  launchImageLibrary,
-} from 'react-native-image-picker';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import {
   errorCodes,
   isErrorWithCode,
@@ -33,9 +30,12 @@ import {
   types,
 } from '@react-native-documents/picker';
 import Modal from 'react-native-modal';
-import Animated, {FadeIn, FadeInDown, Layout} from 'react-native-reanimated';
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
-import Svg, {Circle, Line, Path} from 'react-native-svg';
+import Animated, { FadeIn, FadeInDown, Layout } from 'react-native-reanimated';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 import {
   type ChatAttachment,
   type ChatConversationSummary,
@@ -43,8 +43,8 @@ import {
   type SharedContentPayload,
   uploadChatImages,
 } from '../../services/chatmessaging/chatApi';
-import {SharedContentBubble} from '../../components/chatmessaging/SharedContentBubble';
-import {colors, spacing} from '../../theme';
+import { SharedContentBubble } from '../../components/chatmessaging/SharedContentBubble';
+import { colors, spacing } from '../../theme';
 
 type DraftMedia = {
   id: string;
@@ -62,6 +62,7 @@ type DraftMedia = {
 
 type ChatConversationScreenProps = {
   conversation: ChatConversationSummary;
+  conversations: ChatConversationSummary[];
   messages: ChatMessage[];
   currentUserId: string;
   loading: boolean;
@@ -69,6 +70,7 @@ type ChatConversationScreenProps = {
   typingUserName?: string | null;
   onBack: () => void;
   onPressProfile?: () => void;
+  onSwitchConversation: (conversationId: string) => Promise<void> | void;
   onTypingChange: (isTyping: boolean) => void;
   onSendMessage: (payload: {
     text: string;
@@ -243,36 +245,116 @@ const buildDraftAttachment = (
 // ── Professional SVG icons ─────────────────────────────────
 const BackArrowIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path d="M19 12H5M12 5l-7 7 7 7" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <Path
+      d="M19 12H5M12 5l-7 7 7 7"
+      stroke="#fff"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </Svg>
 );
 
 const SendPlaneIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path d="M22 2L11 13" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M22 2L15 22l-4-9-9-4 20-7z" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    <Path
+      d="M22 2L11 13"
+      stroke="#fff"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M22 2L15 22l-4-9-9-4 20-7z"
+      stroke="#fff"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </Svg>
 );
 
 const AttachIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
-      stroke="rgba(255,255,255,0.8)" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    <Path
+      d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"
+      stroke="rgba(255,255,255,0.8)"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+const SwapChatsIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M7 7h10.5l-2.8-2.8"
+      stroke="rgba(255,255,255,0.82)"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M17 17H6.5l2.8 2.8"
+      stroke="rgba(255,255,255,0.82)"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M18 7a5 5 0 00-5-5M6 17a5 5 0 005 5"
+      stroke="rgba(123,97,255,0.9)"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
   </Svg>
 );
 
 const EmojiIcon = () => (
   <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-    <Circle cx="12" cy="12" r="10" stroke="rgba(255,255,255,0.6)" strokeWidth={1.8} />
-    <Path d="M8 14s1.5 2 4 2 4-2 4-2" stroke="rgba(255,255,255,0.6)" strokeWidth={1.8} strokeLinecap="round" />
-    <Line x1="9" y1="9" x2="9.01" y2="9" stroke="rgba(255,255,255,0.6)" strokeWidth={2.5} strokeLinecap="round" />
-    <Line x1="15" y1="9" x2="15.01" y2="9" stroke="rgba(255,255,255,0.6)" strokeWidth={2.5} strokeLinecap="round" />
+    <Circle
+      cx="12"
+      cy="12"
+      r="10"
+      stroke="rgba(255,255,255,0.6)"
+      strokeWidth={1.8}
+    />
+    <Path
+      d="M8 14s1.5 2 4 2 4-2 4-2"
+      stroke="rgba(255,255,255,0.6)"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+    />
+    <Line
+      x1="9"
+      y1="9"
+      x2="9.01"
+      y2="9"
+      stroke="rgba(255,255,255,0.6)"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+    />
+    <Line
+      x1="15"
+      y1="9"
+      x2="15.01"
+      y2="9"
+      stroke="rgba(255,255,255,0.6)"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+    />
   </Svg>
 );
 
-const CloseIcon = ({size = 14}: {size?: number}) => (
+const CloseIcon = ({ size = 14 }: { size?: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <Path d="M18 6L6 18M6 6l12 12" stroke="#fff" strokeWidth={2.2} strokeLinecap="round" />
+    <Path
+      d="M18 6L6 18M6 6l12 12"
+      stroke="#fff"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+    />
   </Svg>
 );
 
@@ -286,10 +368,7 @@ const DotsVerticalIcon = () => (
 
 const PlayIcon = () => (
   <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M8 6.5v11l9-5.5-9-5.5z"
-      fill="rgba(255,255,255,0.95)"
-    />
+    <Path d="M8 6.5v11l9-5.5-9-5.5z" fill="rgba(255,255,255,0.95)" />
   </Svg>
 );
 
@@ -313,7 +392,8 @@ const FileIcon = () => (
 const getMessageTicks = (message: ChatMessage) => {
   if (message.deliveryStatus === 'failed') return '!';
   if (message.deliveryStatus === 'sending') return '\u23F3';
-  if (message.deliveryStatus === 'seen' || message.seenAt) return '\u2713\u2713';
+  if (message.deliveryStatus === 'seen' || message.seenAt)
+    return '\u2713\u2713';
   if (message.deliveryStatus === 'received') return '\u2713\u2713';
   return '\u2713';
 };
@@ -356,7 +436,8 @@ const MessageBubble = memo(
           attachment.kind !== 'image' &&
           attachment.kind !== 'video'),
     );
-    const isDeletedMessage = Boolean(item.deletedForEveryoneAt) || item.isActive === false;
+    const isDeletedMessage =
+      Boolean(item.deletedForEveryoneAt) || item.isActive === false;
     const emojiOnly =
       (!isDeletedMessage && item.type === 'emoji') ||
       (!imageAttachments.length && isEmojiOnlyMessage(item.text));
@@ -368,19 +449,21 @@ const MessageBubble = memo(
         style={[
           styles.messageBlock,
           isMine ? styles.messageBlockMine : styles.messageBlockOther,
-        ]}>
+        ]}
+      >
         <Pressable
           onLongPress={() => onLongPressMessage(item)}
           onPress={() => onPressMessage(item)}
           delayLongPress={220}
           style={[
             styles.messageBubble,
-            {maxWidth: maxBubbleWidth},
+            { maxWidth: maxBubbleWidth },
             isMine ? styles.messageBubbleMine : styles.messageBubbleOther,
             emojiOnly && styles.messageBubbleEmoji,
             selected && styles.messageBubbleSelected,
             selectionEnabled && styles.messageBubbleSelectable,
-          ]}>
+          ]}
+        >
           {imageAttachments.length > 0 ? (
             <View style={styles.imageGrid}>
               {imageAttachments.map(attachment => {
@@ -393,7 +476,8 @@ const MessageBubble = memo(
                   <Pressable
                     key={`${item.id}-${attachment.url}`}
                     onPress={() => onPreviewImage(attachment)}
-                    style={styles.imageWrap}>
+                    style={styles.imageWrap}
+                  >
                     <Image
                       source={{
                         uri: attachment.thumbnailUrl || attachment.url,
@@ -421,10 +505,11 @@ const MessageBubble = memo(
                 <Pressable
                   key={`${item.id}-${attachment.url}`}
                   onPress={() => onPreviewImage(attachment)}
-                  style={styles.videoCard}>
+                  style={styles.videoCard}
+                >
                   {attachment.thumbnailUrl ? (
                     <Image
-                      source={{uri: attachment.thumbnailUrl}}
+                      source={{ uri: attachment.thumbnailUrl }}
                       style={styles.videoPreview}
                       resizeMode="cover"
                     />
@@ -449,7 +534,8 @@ const MessageBubble = memo(
               {fileAttachments.map(attachment => (
                 <View
                   key={`${item.id}-${attachment.url}`}
-                  style={styles.fileCard}>
+                  style={styles.fileCard}
+                >
                   <FileIcon />
                   <View style={styles.fileMeta}>
                     <Text style={styles.fileName} numberOfLines={1}>
@@ -457,7 +543,9 @@ const MessageBubble = memo(
                     </Text>
                     <Text style={styles.fileInfo}>
                       {attachment.mimeType || 'File'}
-                      {attachment.size ? ` • ${formatSize(attachment.size)}` : ''}
+                      {attachment.size
+                        ? ` • ${formatSize(attachment.size)}`
+                        : ''}
                     </Text>
                   </View>
                 </View>
@@ -472,15 +560,12 @@ const MessageBubble = memo(
             />
           ) : null}
 
-
           {isDeletedMessage ? (
             <Text style={styles.deletedMessageText}>Message deleted</Text>
           ) : item.text ? (
             <Text
-              style={[
-                styles.messageText,
-                emojiOnly && styles.emojiMessageText,
-              ]}>
+              style={[styles.messageText, emojiOnly && styles.emojiMessageText]}
+            >
               {item.text}
             </Text>
           ) : null}
@@ -489,7 +574,8 @@ const MessageBubble = memo(
             style={[
               styles.messageFooter,
               isMine ? styles.messageFooterMine : styles.messageFooterOther,
-            ]}>
+            ]}
+          >
             <Text style={styles.messageTime}>{formatTime(item.createdAt)}</Text>
             {isMine ? (
               <Text
@@ -499,7 +585,8 @@ const MessageBubble = memo(
                     ? styles.messageTicksSeen
                     : null,
                   item.deliveryStatus === 'failed' ? styles.failedStatus : null,
-                ]}>
+                ]}
+              >
                 {getMessageTicks(item)}
               </Text>
             ) : null}
@@ -520,10 +607,11 @@ const ComposerThumbnail = memo(
   }) => (
     <Animated.View
       entering={FadeIn.duration(160)}
-      style={styles.draftAttachmentCard}>
+      style={styles.draftAttachmentCard}
+    >
       {item.kind === 'image' ? (
         <Image
-          source={{uri: item.uri}}
+          source={{ uri: item.uri }}
           style={styles.draftAttachmentImage}
           resizeMode="cover"
         />
@@ -544,7 +632,13 @@ const ComposerThumbnail = memo(
         </Text>
         <Text style={styles.draftAttachmentMeta}>
           {item.size
-            ? `${item.kind === 'video' ? 'Video' : item.kind === 'file' ? 'File' : 'Image'} • ${formatSize(item.size)}`
+            ? `${
+                item.kind === 'video'
+                  ? 'Video'
+                  : item.kind === 'file'
+                  ? 'File'
+                  : 'Image'
+              } • ${formatSize(item.size)}`
             : item.kind === 'video'
             ? 'Video'
             : item.kind === 'file'
@@ -556,7 +650,7 @@ const ComposerThumbnail = memo(
             <View
               style={[
                 styles.uploadBarFill,
-                {width: `${Math.max(8, Math.round(item.progress * 100))}%`},
+                { width: `${Math.max(8, Math.round(item.progress * 100))}%` },
               ]}
             />
           </View>
@@ -565,7 +659,8 @@ const ComposerThumbnail = memo(
       <Pressable
         onPress={() => onRemove(item.id)}
         style={styles.removeAttachmentButton}
-        hitSlop={8}>
+        hitSlop={8}
+      >
         <CloseIcon size={12} />
       </Pressable>
     </Animated.View>
@@ -574,6 +669,7 @@ const ComposerThumbnail = memo(
 
 const ChatConversationScreen = ({
   conversation,
+  conversations,
   currentUserId,
   loading,
   messages,
@@ -582,17 +678,19 @@ const ChatConversationScreen = ({
   onDeleteMessages,
   onPressProfile,
   onSendMessage,
+  onSwitchConversation,
   onTypingChange,
   onPressSharedContent,
   sending,
   typingUserName,
 }: ChatConversationScreenProps) => {
   const insets = useSafeAreaInsets();
-  const {width} = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const [draftText, setDraftText] = useState('');
   const [draftMedia, setDraftMedia] = useState<DraftMedia[]>([]);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showAttachSheet, setShowAttachSheet] = useState(false);
+  const [showChatSwitcher, setShowChatSwitcher] = useState(false);
   const [showConversationActions, setShowConversationActions] = useState(false);
   const [showClearChatConfirm, setShowClearChatConfirm] = useState(false);
   const [previewAttachment, setPreviewAttachment] =
@@ -621,21 +719,37 @@ const ChatConversationScreen = ({
     setDraftMedia([]);
     setShowEmojiPicker(false);
     setShowAttachSheet(false);
+    setShowChatSwitcher(false);
     setShowConversationActions(false);
     setSelectedMessageIds([]);
     setShowSelectionActions(false);
     onTypingChange(false);
   }, [conversation.id, onTypingChange]);
 
+  const handleSwitchConversation = useCallback(
+    async (conversationId: string) => {
+      setShowChatSwitcher(false);
+      setShowEmojiPicker(false);
+      setShowAttachSheet(false);
+      await onSwitchConversation(conversationId);
+    },
+    [onSwitchConversation],
+  );
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      listRef.current?.scrollToEnd({animated: true});
+      listRef.current?.scrollToEnd({ animated: true });
     }, 40);
 
     return () => clearTimeout(timer);
   }, [messages.length]);
 
   useEffect(() => {
+    if (Platform.OS !== 'ios') {
+      setKeyboardOffset(0);
+      return;
+    }
+
     const keyboardShowEvent =
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const keyboardHideEvent =
@@ -690,6 +804,20 @@ const ChatConversationScreen = ({
   const selectedMessages = useMemo(
     () => messages.filter(message => selectedMessageIds.includes(message.id)),
     [messages, selectedMessageIds],
+  );
+  const switchableConversations = useMemo(
+    () =>
+      conversations
+        .filter(item => item.id !== conversation.id && item.otherParticipant)
+        .slice(0, 12),
+    [conversation.id, conversations],
+  );
+  const unreadSwapConversation = useMemo(
+    () =>
+      switchableConversations.find(
+        item => item.unreadCount > 0 && item.otherParticipant,
+      ) || null,
+    [switchableConversations],
   );
 
   const canDeleteForEveryone =
@@ -766,7 +894,9 @@ const ChatConversationScreen = ({
           const mimeType = asset.type || 'application/octet-stream';
 
           return {
-            id: `${asset.fileCopyUri || asset.uri}-${Date.now()}-${Math.random()}`,
+            id: `${
+              asset.fileCopyUri || asset.uri
+            }-${Date.now()}-${Math.random()}`,
             uri: asset.fileCopyUri || asset.uri,
             fileName:
               asset.name ||
@@ -1023,13 +1153,7 @@ const ChatConversationScreen = ({
         error instanceof Error ? error.message : 'Unable to send your message.',
       );
     }
-  }, [
-    draftMedia,
-    draftText,
-    onSendMessage,
-    onTypingChange,
-    setUploadProgress,
-  ]);
+  }, [draftMedia, draftText, onSendMessage, onTypingChange, setUploadProgress]);
 
   // Emoji: allow multiple selections — do NOT close picker
   const handleEmojiSelect = useCallback(
@@ -1042,7 +1166,7 @@ const ChatConversationScreen = ({
   );
 
   const renderItem = useCallback(
-    ({item}: {item: ChatMessage; index: number}) => {
+    ({ item }: { item: ChatMessage; index: number }) => {
       const isMine = item.senderId === currentUserId;
 
       return (
@@ -1071,7 +1195,11 @@ const ChatConversationScreen = ({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent
+      />
 
       <View style={styles.background}>
         {/* Use paddingTop from insets so content clears the notch */}
@@ -1089,14 +1217,16 @@ const ChatConversationScreen = ({
                     onBack();
                   }}
                   hitSlop={8}
-                  style={styles.backButton}>
+                  style={styles.backButton}
+                >
                   <BackArrowIcon />
                 </Pressable>
 
                 <Pressable
                   style={styles.headerProfile}
                   onPress={onPressProfile}
-                  disabled={!onPressProfile}>
+                  disabled={!onPressProfile}
+                >
                   <View style={styles.avatar}>
                     <Text style={styles.avatarText}>{avatarLabel}</Text>
                   </View>
@@ -1115,19 +1245,22 @@ const ChatConversationScreen = ({
                     <>
                       <Pressable
                         style={styles.headerActionButton}
-                        onPress={() => setShowSelectionActions(true)}>
+                        onPress={() => setShowSelectionActions(true)}
+                      >
                         <DotsVerticalIcon />
                       </Pressable>
                       <Pressable
                         style={styles.headerActionButton}
-                        onPress={clearSelection}>
+                        onPress={clearSelection}
+                      >
                         <CloseIcon size={16} />
                       </Pressable>
                     </>
                   ) : (
                     <Pressable
                       style={styles.headerActionButton}
-                      onPress={() => setShowConversationActions(true)}>
+                      onPress={() => setShowConversationActions(true)}
+                    >
                       <DotsVerticalIcon />
                     </Pressable>
                   )}
@@ -1162,7 +1295,8 @@ const ChatConversationScreen = ({
                     {typingUserName ? (
                       <Animated.View
                         entering={FadeIn.duration(180)}
-                        style={styles.typingBubble}>
+                        style={styles.typingBubble}
+                      >
                         <Text style={styles.typingText}>
                           {typingUserName} is typing...
                         </Text>
@@ -1194,13 +1328,15 @@ const ChatConversationScreen = ({
                   entering={FadeInDown.duration(180)}
                   style={[
                     styles.inlineEmojiSheet,
-                    {maxHeight: Math.min(320, Math.max(220, width * 0.64))},
-                  ]}>
+                    { maxHeight: Math.min(320, Math.max(220, width * 0.64)) },
+                  ]}
+                >
                   <View style={styles.emojiSheetHeader}>
                     <Text style={styles.sheetTitle}>Emoji</Text>
                     <Pressable
                       onPress={() => setShowEmojiPicker(false)}
-                      hitSlop={8}>
+                      hitSlop={8}
+                    >
                       <CloseIcon size={18} />
                     </Pressable>
                   </View>
@@ -1208,22 +1344,76 @@ const ChatConversationScreen = ({
                     style={styles.emojiSelectorWrap}
                     contentContainerStyle={styles.emojiScrollContent}
                     keyboardShouldPersistTaps="handled"
-                    showsVerticalScrollIndicator={false}>
+                    showsVerticalScrollIndicator={false}
+                  >
                     {EMOJI_GROUPS.map(group => (
                       <View key={group.title} style={styles.emojiGroup}>
-                        <Text style={styles.emojiGroupTitle}>{group.title}</Text>
+                        <Text style={styles.emojiGroupTitle}>
+                          {group.title}
+                        </Text>
                         <View style={styles.emojiGrid}>
                           {group.items.map(emoji => (
                             <Pressable
                               key={`${group.title}-${emoji}`}
                               style={styles.emojiCell}
-                              onPress={() => handleEmojiSelect(emoji)}>
+                              onPress={() => handleEmojiSelect(emoji)}
+                            >
                               <Text style={styles.emojiCellText}>{emoji}</Text>
                             </Pressable>
                           ))}
                         </View>
                       </View>
                     ))}
+                  </ScrollView>
+                </Animated.View>
+              ) : null}
+
+              {selectedMessageIds.length === 0 &&
+              showChatSwitcher &&
+              switchableConversations.length > 0 ? (
+                <Animated.View
+                  entering={FadeInDown.duration(160)}
+                  style={styles.chatSwitcherRail}
+                >
+                  <Text style={styles.chatSwitcherTitle}>Recent</Text>
+                  <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={styles.chatSwitcherContent}
+                  >
+                    {switchableConversations.map(item => {
+                      const participant = item.otherParticipant;
+                      const label = (
+                        participant.displayName ||
+                        participant.email ||
+                        'U'
+                      )
+                        .charAt(0)
+                        .toUpperCase();
+
+                      return (
+                        <Pressable
+                          key={item.id}
+                          style={styles.chatSwitcherAvatarButton}
+                          onPress={() => handleSwitchConversation(item.id)}
+                        >
+                          {participant.photoURL ? (
+                            <Image
+                              source={{ uri: participant.photoURL }}
+                              style={styles.chatSwitcherAvatarImage}
+                            />
+                          ) : (
+                            <View style={styles.chatSwitcherAvatarFallback}>
+                              <Text style={styles.chatSwitcherAvatarText}>
+                                {label}
+                              </Text>
+                            </View>
+                          )}
+                          {item.unreadCount > 0 ? (
+                            <View style={styles.chatSwitcherUnreadDot} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
                   </ScrollView>
                 </Animated.View>
               ) : null}
@@ -1235,7 +1425,8 @@ const ChatConversationScreen = ({
                     marginBottom: keyboardOffset,
                     paddingBottom: Math.max(insets.bottom, spacing.xs),
                   },
-                ]}>
+                ]}
+              >
                 {selectedMessageIds.length > 0 ? (
                   <View style={styles.selectionHintWrap}>
                     <Text style={styles.selectionHintText}>
@@ -1245,64 +1436,119 @@ const ChatConversationScreen = ({
                 ) : (
                   <View style={styles.composer}>
                     <Pressable
-                      style={styles.sideComposerButton}
-                      onPress={() => setShowAttachSheet(true)}>
-                      <AttachIcon />
-                    </Pressable>
-
-                  <View style={styles.inputWrap}>
-                    <TextInput
-                      placeholder="Message"
-                      placeholderTextColor={colors.textMuted}
                       style={[
-                        styles.input,
-                        {height: Math.max(46, composerHeight)},
+                        styles.sideComposerButton,
+                        showChatSwitcher ? styles.sideComposerButtonActive : null,
                       ]}
-                      multiline
-                      textAlignVertical="top"
-                      scrollEnabled
-                      blurOnSubmit={false}
-                      value={draftText}
-                      onChangeText={handleDraftChange}
-                      onContentSizeChange={event => {
-                        const nextHeight = Math.min(
-                          120,
-                          Math.max(
-                            46,
-                            event.nativeEvent.contentSize.height + 18,
-                          ),
-                        );
-                        setComposerHeight(nextHeight);
-                      }}
-                    />
-                    <Pressable
-                      style={styles.inlineEmojiButton}
                       onPress={() => {
                         Keyboard.dismiss();
-                        setShowEmojiPicker(current => !current);
-                      }}>
-                      <EmojiIcon />
+                        setShowEmojiPicker(false);
+                        setShowAttachSheet(false);
+                        setShowChatSwitcher(current => !current);
+                      }}
+                    >
+                      <SwapChatsIcon />
+                      {unreadSwapConversation?.otherParticipant ? (
+                        <View style={styles.swapButtonNotificationWrap}>
+                          {unreadSwapConversation.otherParticipant.photoURL ? (
+                            <Image
+                              source={{
+                                uri: unreadSwapConversation.otherParticipant.photoURL,
+                              }}
+                              style={styles.swapButtonNotificationAvatar}
+                            />
+                          ) : (
+                            <View
+                              style={styles.swapButtonNotificationFallback}
+                            >
+                              <Text
+                                style={styles.swapButtonNotificationFallbackText}
+                              >
+                                {(
+                                  unreadSwapConversation.otherParticipant
+                                    .displayName ||
+                                  unreadSwapConversation.otherParticipant.email ||
+                                  'U'
+                                )
+                                  .charAt(0)
+                                  .toUpperCase()}
+                              </Text>
+                            </View>
+                          )}
+                          <View style={styles.swapButtonNotificationDot} />
+                        </View>
+                      ) : null}
                     </Pressable>
-                  </View>
 
-                    <AnimatedPressable
-                      style={[
-                        styles.sendButton,
-                        sending ? styles.sendButtonDisabled : null,
-                      ]}
-                      onPress={handleSend}
-                      disabled={
-                        sending || (!draftText.trim() && draftMedia.length === 0)
-                      }>
-                      {sending ? (
-                        <ActivityIndicator
-                          color={colors.textPrimary}
-                          size="small"
-                        />
-                      ) : (
-                        <SendPlaneIcon />
-                      )}
-                    </AnimatedPressable>
+                    <View style={styles.composerMain}>
+                      <View style={styles.inputWrap}>
+                      <TextInput
+                        placeholder="Message"
+                        placeholderTextColor={colors.textMuted}
+                        style={[
+                          styles.input,
+                          { height: Math.max(46, composerHeight) },
+                        ]}
+                        multiline
+                        textAlignVertical="top"
+                        scrollEnabled
+                        blurOnSubmit={false}
+                        value={draftText}
+                        onChangeText={handleDraftChange}
+                        onContentSizeChange={event => {
+                          const nextHeight = Math.min(
+                            120,
+                            Math.max(
+                              46,
+                              event.nativeEvent.contentSize.height + 18,
+                            ),
+                          );
+                          setComposerHeight(nextHeight);
+                        }}
+                      />
+                        <Pressable
+                        style={styles.inlineAttachButton}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setShowChatSwitcher(false);
+                          setShowAttachSheet(true);
+                        }}
+                      >
+                        <AttachIcon />
+                      </Pressable>
+                      <Pressable
+                        style={styles.inlineEmojiButton}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setShowChatSwitcher(false);
+                          setShowEmojiPicker(current => !current);
+                        }}
+                      >
+                        <EmojiIcon />
+                      </Pressable>
+                      </View>
+
+                      <AnimatedPressable
+                        style={[
+                          styles.sendButton,
+                          sending ? styles.sendButtonDisabled : null,
+                        ]}
+                        onPress={handleSend}
+                        disabled={
+                          sending ||
+                          (!draftText.trim() && draftMedia.length === 0)
+                        }
+                      >
+                        {sending ? (
+                          <ActivityIndicator
+                            color={colors.textPrimary}
+                            size="small"
+                          />
+                        ) : (
+                          <SendPlaneIcon />
+                        )}
+                      </AnimatedPressable>
+                    </View>
                   </View>
                 )}
               </View>
@@ -1316,12 +1562,14 @@ const ChatConversationScreen = ({
         onBackdropPress={() => setShowConversationActions(false)}
         onBackButtonPress={() => setShowConversationActions(false)}
         style={styles.bottomModal}
-        backdropOpacity={0.45}>
+        backdropOpacity={0.45}
+      >
         <View
           style={[
             styles.sheetCard,
-            {paddingBottom: Math.max(insets.bottom, spacing.md)},
-          ]}>
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>Conversation options</Text>
           <Pressable
@@ -1329,10 +1577,12 @@ const ChatConversationScreen = ({
             onPress={() => {
               setShowConversationActions(false);
               setShowClearChatConfirm(true);
-            }}>
+            }}
+          >
             <Text style={styles.sheetActionTitle}>Clear chat</Text>
             <Text style={styles.sheetActionSubtitle}>
-              Remove all visible messages from this chat for you, but keep the chat in the list.
+              Remove all visible messages from this chat for you, but keep the
+              chat in the list.
             </Text>
           </Pressable>
         </View>
@@ -1341,14 +1591,18 @@ const ChatConversationScreen = ({
       <Modal
         isVisible={showClearChatConfirm}
         onBackdropPress={() => !clearingChat && setShowClearChatConfirm(false)}
-        onBackButtonPress={() => !clearingChat && setShowClearChatConfirm(false)}
+        onBackButtonPress={() =>
+          !clearingChat && setShowClearChatConfirm(false)
+        }
         style={styles.bottomModal}
-        backdropOpacity={0.45}>
+        backdropOpacity={0.45}
+      >
         <View
           style={[
             styles.sheetCard,
-            {paddingBottom: Math.max(insets.bottom, spacing.md)},
-          ]}>
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>Clear chat?</Text>
           <Text style={styles.sheetActionSubtitle}>
@@ -1358,13 +1612,15 @@ const ChatConversationScreen = ({
             <Pressable
               style={[styles.confirmActionButton, styles.confirmActionCancel]}
               onPress={() => setShowClearChatConfirm(false)}
-              disabled={clearingChat}>
+              disabled={clearingChat}
+            >
               <Text style={styles.confirmActionCancelText}>Cancel</Text>
             </Pressable>
             <Pressable
               style={[styles.confirmActionButton, styles.confirmActionDanger]}
               onPress={handleClearChat}
-              disabled={clearingChat}>
+              disabled={clearingChat}
+            >
               {clearingChat ? (
                 <ActivityIndicator color={colors.textPrimary} size="small" />
               ) : (
@@ -1380,12 +1636,14 @@ const ChatConversationScreen = ({
         onBackdropPress={() => setShowSelectionActions(false)}
         onBackButtonPress={() => setShowSelectionActions(false)}
         style={styles.bottomModal}
-        backdropOpacity={0.45}>
+        backdropOpacity={0.45}
+      >
         <View
           style={[
             styles.sheetCard,
-            {paddingBottom: Math.max(insets.bottom, spacing.md)},
-          ]}>
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>Selected messages</Text>
           <Pressable
@@ -1394,7 +1652,8 @@ const ChatConversationScreen = ({
             onPress={() => {
               setShowSelectionActions(false);
               handleDeleteSelectedMessages('self');
-            }}>
+            }}
+          >
             <Text style={styles.sheetActionTitle}>Delete for me</Text>
             <Text style={styles.sheetActionSubtitle}>
               Delete these messages from your chat only.
@@ -1407,7 +1666,8 @@ const ChatConversationScreen = ({
               onPress={() => {
                 setShowSelectionActions(false);
                 handleDeleteSelectedMessages('everyone');
-              }}>
+              }}
+            >
               <Text style={styles.sheetActionTitle}>Delete for everyone</Text>
               <Text style={styles.sheetActionSubtitle}>
                 Delete these messages for both participants.
@@ -1422,12 +1682,14 @@ const ChatConversationScreen = ({
         onBackdropPress={() => setShowAttachSheet(false)}
         onBackButtonPress={() => setShowAttachSheet(false)}
         style={styles.bottomModal}
-        backdropOpacity={0.45}>
+        backdropOpacity={0.45}
+      >
         <View
           style={[
             styles.sheetCard,
-            {paddingBottom: Math.max(insets.bottom, spacing.md)},
-          ]}>
+            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+          ]}
+        >
           <View style={styles.sheetHandle} />
           <Text style={styles.sheetTitle}>Add to message</Text>
           <Pressable style={styles.sheetAction} onPress={handleOpenCamera}>
@@ -1462,11 +1724,13 @@ const ChatConversationScreen = ({
         onBackdropPress={() => setPreviewAttachment(null)}
         onBackButtonPress={() => setPreviewAttachment(null)}
         style={styles.previewModal}
-        backdropOpacity={0.96}>
+        backdropOpacity={0.96}
+      >
         <View style={styles.previewCard}>
           <Pressable
             onPress={() => setPreviewAttachment(null)}
-            style={styles.previewCloseButton}>
+            style={styles.previewCloseButton}
+          >
             <CloseIcon size={18} />
           </Pressable>
           {previewAttachment ? (
@@ -1806,6 +2070,72 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
   },
+  chatSwitcherRail: {
+    alignSelf: 'flex-start',
+    width: 58,
+    height: 284,
+    marginLeft: 12,
+    marginBottom: 10,
+    borderRadius: 24,
+    paddingTop: 10,
+    paddingHorizontal: 7,
+    paddingBottom: 8,
+    backgroundColor: 'rgba(18, 21, 31, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  chatSwitcherTitle: {
+    color: colors.textSecondary,
+    fontSize: 8,
+    fontWeight: '800',
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  chatSwitcherContent: {
+    alignItems: 'center',
+    gap: 10,
+    paddingBottom: 2,
+  },
+  chatSwitcherAvatarButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chatSwitcherAvatarImage: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  chatSwitcherAvatarFallback: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(111, 169, 255, 0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  chatSwitcherAvatarText: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  chatSwitcherUnreadDot: {
+    position: 'absolute',
+    right: 0,
+    bottom: 1,
+    width: 11,
+    height: 11,
+    borderRadius: 6,
+    backgroundColor: '#35D07F',
+    borderWidth: 2,
+    borderColor: 'rgba(18, 21, 31, 0.96)',
+  },
   draftAttachmentCard: {
     width: 96,
     height: 112,
@@ -1889,7 +2219,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   composerShell: {
-    paddingTop: 10,
+    paddingTop: 12,
     paddingHorizontal: 12,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
@@ -1911,18 +2241,71 @@ const styles = StyleSheet.create({
   },
   composer: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
+    gap: 10,
+  },
+  composerMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
+    height: 48,
+    borderRadius: 28,
   },
   sideComposerButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  sideComposerButtonActive: {
+    backgroundColor: 'rgba(123, 97, 255, 0.16)',
+    borderColor: 'rgba(123, 97, 255, 0.3)',
+  },
+  swapButtonNotificationWrap: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 18,
+    height: 18,
+  },
+  swapButtonNotificationAvatar: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: '#111315',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  swapButtonNotificationFallback: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#111315',
+    backgroundColor: 'rgba(111, 169, 255, 0.22)',
+  },
+  swapButtonNotificationFallbackText: {
+    color: colors.textPrimary,
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  swapButtonNotificationDot: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
+    borderWidth: 1.5,
+    borderColor: '#111315',
   },
   quickActionText: {
     fontSize: 18,
@@ -1931,48 +2314,68 @@ const styles = StyleSheet.create({
   inputWrap: {
     flex: 1,
     position: 'relative',
-    minHeight: 46,
+    minHeight: 48,
+    justifyContent: 'center',
   },
   input: {
-    minHeight: 46,
+    minHeight: 48,
     maxHeight: 120,
-    borderRadius: 23,
-    paddingHorizontal: 16,
-    paddingTop: 11,
-    paddingBottom: 11,
-    paddingRight: 42,
+    borderRadius: 24,
+    paddingLeft: 18,
+    paddingRight: 78,
+    paddingTop: 12,
+    paddingBottom: 12,
     color: colors.textPrimary,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.045)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.09)',
     fontSize: 15,
     lineHeight: 20,
     textAlignVertical: 'top',
   },
-  inlineEmojiButton: {
+  inlineAttachButton: {
     position: 'absolute',
-    right: 10,
+    right: 12,
     bottom: 9,
     width: 28,
     height: 28,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.03)',
+  },
+  inlineEmojiButton: {
+    position: 'absolute',
+    right: 42,
+    bottom: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    opacity: 0.82,
   },
   inlineEmojiText: {
     color: colors.textSecondary,
     fontSize: 18,
   },
   sendButton: {
-    minWidth: 54,
+    width: 46,
     height: 46,
-    paddingHorizontal: 14,
     borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.buttonFill,
     borderWidth: 1,
     borderColor: colors.buttonBorder,
+    shadowColor: colors.buttonFill,
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    elevation: 4,
   },
   sendButtonDisabled: {
     opacity: 0.7,
