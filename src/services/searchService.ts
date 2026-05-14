@@ -216,7 +216,7 @@ export const getSearchResults = async ({
   trackSearch = false,
   query,
 }: SearchRequestParams): Promise<SearchResponse> => {
-  const token = trackSearch ? await getCurrentUserToken(false) : '';
+  const token = await getCurrentUserToken(false);
   const shouldTrackSearch = trackSearch && query.trim().length >= 2;
   const searchParams = new URLSearchParams({
     q: query,

@@ -56,6 +56,11 @@ import {
   uploadCoverPhoto,
   uploadProfilePhoto,
 } from '../../services/profile';
+import {
+  type BlockedAccount,
+  loadBlockedAccounts,
+  unblockAccount,
+} from '../../services/settingsService';
 import {Colors, spacing} from '../../theme';
 import {useTheme} from '../../context/ThemeContext';
 import {type Post} from '../../types';
@@ -169,6 +174,89 @@ const inferStateFromError = (
   return currentState;
 };
 
+const normalizeComparableValue = (value?: string | null) =>
+  String(value ?? '').trim().toLowerCase();
+
+const normalizeComparableHandle = (value?: string | null) =>
+  normalizeComparableValue(value).replace(/^@+/, '');
+
+const findMatchingBlockedAccount = (
+  blockedAccounts: BlockedAccount[],
+  {
+    profileId,
+    profileFirebaseUid,
+    profileEmail,
+    profileUsername,
+    profileDisplayName,
+    routeUsername,
+    routeDisplayName,
+  }: {
+    profileId?: string;
+    profileFirebaseUid?: string;
+    profileEmail?: string;
+    profileUsername?: string;
+    profileDisplayName?: string;
+    routeUsername?: string;
+    routeDisplayName?: string;
+  },
+): BlockedAccount | null => {
+  const normalizedProfileId = normalizeComparableValue(profileId);
+  const normalizedProfileFirebaseUid = normalizeComparableValue(profileFirebaseUid);
+  const normalizedProfileEmail = normalizeComparableValue(profileEmail);
+  const candidateUsernames = new Set(
+    [profileUsername, routeUsername]
+      .map(normalizeComparableHandle)
+      .filter(Boolean),
+  );
+  const candidateDisplayNames = new Set(
+    [profileDisplayName, routeDisplayName]
+      .map(normalizeComparableValue)
+      .filter(Boolean),
+  );
+
+  for (const blockedAccount of blockedAccounts) {
+    const blockedAccountId = normalizeComparableValue(blockedAccount.accountId);
+    const blockedFirebaseUid = normalizeComparableValue(blockedAccount.firebaseUid);
+    const blockedEmail = normalizeComparableValue(blockedAccount.email);
+    const blockedUsername = normalizeComparableHandle(blockedAccount.username);
+    const blockedDisplayName = normalizeComparableValue(blockedAccount.displayName);
+
+    if (
+      normalizedProfileId &&
+      blockedAccountId &&
+      blockedAccountId === normalizedProfileId
+    ) {
+      return blockedAccount;
+    }
+
+    if (
+      normalizedProfileFirebaseUid &&
+      blockedFirebaseUid &&
+      blockedFirebaseUid === normalizedProfileFirebaseUid
+    ) {
+      return blockedAccount;
+    }
+
+    if (
+      normalizedProfileEmail &&
+      blockedEmail &&
+      blockedEmail === normalizedProfileEmail
+    ) {
+      return blockedAccount;
+    }
+
+    if (blockedUsername && candidateUsernames.has(blockedUsername)) {
+      return blockedAccount;
+    }
+
+    if (blockedDisplayName && candidateDisplayNames.has(blockedDisplayName)) {
+      return blockedAccount;
+    }
+  }
+
+  return null;
+};
+
 const CameraPickerIcon: React.FC = () => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
     <Path
@@ -255,6 +343,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   });
   const [resolvingFriendship, setResolvingFriendship] = useState(false);
   const [processingFriendAction, setProcessingFriendAction] = useState(false);
+  const [resolvingBlockedState, setResolvingBlockedState] = useState(false);
+  const [processingUnblockAction, setProcessingUnblockAction] = useState(false);
+  const [blockedAccount, setBlockedAccount] = useState<BlockedAccount | null>(null);
   const [showUnfriendModal, setShowUnfriendModal] = useState(false);
   const [processingUnfriend, setProcessingUnfriend] = useState(false);
   const [mutualFriends, setMutualFriends] = useState<MutualFriendUser[]>([]);
@@ -455,6 +546,56 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     }
   }, [isOwnProfile, profile?.id]);
 
+  const syncBlockedState = useCallback(async () => {
+    if (isOwnProfile) {
+      setBlockedAccount(null);
+      setResolvingBlockedState(false);
+      return;
+    }
+
+    const hasResolvableTarget = Boolean(
+      profile?.id ||
+        profile?.firebaseUid ||
+        profile?.username ||
+        profile?.displayName ||
+        profileParams?.username ||
+        profileParams?.displayName,
+    );
+
+    if (!hasResolvableTarget) {
+      return;
+    }
+
+    setResolvingBlockedState(true);
+
+    try {
+      const blockedAccounts = await loadBlockedAccounts();
+      const matchedBlockedAccount = findMatchingBlockedAccount(blockedAccounts, {
+        profileId: profile?.id,
+        profileFirebaseUid: profile?.firebaseUid,
+        profileEmail: profile?.email,
+        profileUsername: profile?.username,
+        profileDisplayName: profile?.displayName,
+        routeUsername: profileParams?.username,
+        routeDisplayName: profileParams?.displayName,
+      });
+      setBlockedAccount(matchedBlockedAccount);
+    } catch {
+      // Keep the most recent local block state on transient failures.
+    } finally {
+      setResolvingBlockedState(false);
+    }
+  }, [
+    isOwnProfile,
+    profile?.displayName,
+    profile?.email,
+    profile?.firebaseUid,
+    profile?.id,
+    profile?.username,
+    profileParams?.displayName,
+    profileParams?.username,
+  ]);
+
   useFocusEffect(
     useCallback(() => {
       if (isOwnProfile || !profile?.id) {
@@ -463,6 +604,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
       void syncFriendshipState();
     }, [isOwnProfile, profile?.id, syncFriendshipState]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isOwnProfile) {
+        return;
+      }
+
+      void syncBlockedState();
+    }, [isOwnProfile, syncBlockedState]),
   );
 
   // Fetch mutual friends for non-own profiles after profile loads
@@ -498,6 +649,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       setFriendshipState({state: 'not_friends'});
       setResolvingFriendship(false);
       setProcessingFriendAction(false);
+      setBlockedAccount(null);
+      setResolvingBlockedState(false);
+      setProcessingUnblockAction(false);
     }
   }, [isOwnProfile]);
 
@@ -837,6 +991,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       return 'Edit profile';
     }
 
+    if (resolvingBlockedState) {
+      return 'Loading...';
+    }
+
+    if (blockedAccount) {
+      return 'Unblock';
+    }
+
     if (resolvingFriendship) {
       return 'Loading...';
     }
@@ -854,15 +1016,41 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     }
 
     return 'Add Friend';
-  }, [friendshipState.state, isOwnProfile, resolvingFriendship]);
+  }, [
+    blockedAccount,
+    friendshipState.state,
+    isOwnProfile,
+    resolvingBlockedState,
+    resolvingFriendship,
+  ]);
 
   const isPrimaryActionDisabled =
-    (!isOwnProfile && resolvingFriendship) ||
-    processingFriendAction;
+    (!isOwnProfile && (resolvingFriendship || resolvingBlockedState)) ||
+    processingFriendAction ||
+    processingUnblockAction;
 
   const handlePrimaryAction = useCallback(async () => {
     if (isOwnProfile) {
       navigation.navigate('Settings', {screen: 'EditProfile'});
+      return;
+    }
+
+    if (blockedAccount?.id) {
+      setProcessingUnblockAction(true);
+      try {
+        await unblockAccount(blockedAccount.id);
+        setBlockedAccount(null);
+        setMessage(`Unblocked ${firstName}.`);
+        await syncFriendshipState();
+      } catch (error) {
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : 'Unable to unblock this account right now.',
+        );
+      } finally {
+        setProcessingUnblockAction(false);
+      }
       return;
     }
 
@@ -926,6 +1114,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       setProcessingFriendAction(false);
     }
   }, [
+    blockedAccount?.id,
+    firstName,
     friendshipState,
     isOwnProfile,
     navigation,
@@ -1131,7 +1321,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           primaryActionLabel={primaryActionLabel}
           secondaryActionLabel={isOwnProfile ? 'Share profile' : 'Message'}
           isPrimaryActionDisabled={isPrimaryActionDisabled}
-          isPrimaryActionLoading={processingFriendAction}
+          isPrimaryActionLoading={processingFriendAction || processingUnblockAction}
           onPressPrimaryAction={handlePrimaryAction}
           onPressSecondaryAction={
             isOwnProfile
