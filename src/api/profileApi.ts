@@ -1,5 +1,5 @@
-import {API_BASE_URL} from '../config/api';
 import {type BackendUser} from '../services/backendAuth';
+import {fetchApiWithFallback, markNonRetryable} from './apiClient';
 
 type ProfileResponse = {
   success: boolean;
@@ -37,7 +37,7 @@ const requestProfile = async (
   },
   path: string = '/profile/me',
 ): Promise<BackendUser> => {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -52,7 +52,7 @@ const requestProfile = async (
   );
 
   if (!response.ok || !payload.success || !payload.data) {
-    throw new Error(payload.message || 'Unable to load profile.');
+    throw markNonRetryable(new Error(payload.message || 'Unable to load profile.'));
   }
 
   return payload.data;

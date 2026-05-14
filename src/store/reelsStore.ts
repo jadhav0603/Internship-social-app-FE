@@ -10,6 +10,7 @@ export interface Reel {
   caption: string;
   likesCount: number;
   commentsCount: number;
+  savesCount: number;
   likeSummary?: {
     total?: number;
     likedByCurrentUser?: boolean;
@@ -24,6 +25,7 @@ export interface Reel {
   sharesCount: number;
   isLiked: boolean;
   isFollowing: boolean;
+  isBookmarked: boolean;
   author: {
     id: string;
     displayName: string;

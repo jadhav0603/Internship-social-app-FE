@@ -69,9 +69,10 @@ export const PostsScreen: React.FC = () => {
 
     return {
       type: 'profile',
-      userId: profileOwnerId,
+      userId: params?.userId || params?.firebaseUid,
+      postId: params?.initialPostId,
     };
-  }, [params?.source, profileOwnerId]);
+  }, [params?.firebaseUid, params?.source, profileOwnerId]);
 
   const {
     handleBookmark,
