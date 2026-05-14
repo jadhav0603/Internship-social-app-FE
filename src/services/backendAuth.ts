@@ -8,6 +8,7 @@ export type BackendUser = {
   displayName: string;
   photoURL: string;
   coverImg?: string;
+  coverTheme?: string;
   googlePhotoURL?: string;
   fcmToken: string;
   provider: string;
