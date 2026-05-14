@@ -57,6 +57,7 @@ export const UnfriendModal: React.FC<UnfriendModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
+      statusBarTranslucent
       onRequestClose={onCancel}>
       <View style={styles.overlay}>
         <View style={styles.card}>
@@ -109,6 +110,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
+    zIndex: 999,
+    elevation: 999,
   },
   card: {
     width: '100%',
@@ -121,6 +124,8 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingBottom: 24,
     alignItems: 'center',
+    zIndex: 1000,
+    elevation: 1000,
   },
   iconWrap: {
     marginBottom: spacing.md,
