@@ -3,6 +3,7 @@ import {
   NavigationContainer,
   createNavigationContainerRef,
   type NavigatorScreenParams,
+  type NavigatorScreenParams,
 } from '@react-navigation/native';
 import {
   createBottomTabNavigator,

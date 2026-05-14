@@ -13,6 +13,7 @@ import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {colors, spacing} from '../../theme';
 import {RecentSearchList} from './components/RecentSearchList';
+import {setPendingRecentSearchSelection} from './recentSearchSelection';
 import {useSearchController} from './useSearchController';
 
 export const RecentSearchesScreen = () => {
@@ -29,6 +30,14 @@ export const RecentSearchesScreen = () => {
   const handleGoBack = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
+
+  const handleSelectRecentSearch = useCallback(
+    (value: string) => {
+      setPendingRecentSearchSelection(value);
+      navigation.goBack();
+    },
+    [navigation],
+  );
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -66,6 +75,7 @@ export const RecentSearchesScreen = () => {
         <RecentSearchList
           items={recentSearches}
           onRemoveItem={handleRemoveRecentSearch}
+          onSelectItem={handleSelectRecentSearch}
         />
       </ScrollView>
     </SafeAreaView>

@@ -2,6 +2,7 @@ import React from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
+import Svg, {Path} from 'react-native-svg';
 import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme';
 import {profileHeroStyles as styles} from './ProfileHero.style';
@@ -35,9 +36,29 @@ type ProfileHeroProps = {
   onTertiaryAction?: () => void;
   onPressHero?: () => void;
   onPressFriendsCount?: () => void;
+  onPressSavedCount?: () => void;
   mutualFriendsData?: Omit<MutualFriendsRowProps, 'onPress'>;
   onPressMutualFriends?: () => void;
 };
+
+const EditIcon: React.FC = () => (
+  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 20H8L18.5 9.5C19.33 8.67 19.33 7.33 18.5 6.5C17.67 5.67 16.33 5.67 15.5 6.5L5 17V20Z"
+      stroke={Colors.text.primary}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M13.5 8.5L16.5 11.5"
+      stroke={Colors.text.primary}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
 
 export const ProfileHero: React.FC<ProfileHeroProps> = ({
   displayName,
@@ -63,6 +84,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   canEditCoverImage = true,
   onPressHero,
   onPressFriendsCount,
+  onPressSavedCount,
   mutualFriendsData,
   onPressMutualFriends,
 }) => {
@@ -168,11 +190,43 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             <ActivityIndicator color={Colors.text.primary} size="small" />
           </View>
         ) : null}
+
+        {canEditProfilePhoto && !isUploadingPhoto ? (
+          <View pointerEvents="none" style={styles.avatarEditBadge}>
+            <EditIcon />
+          </View>
+        ) : null}
       </Pressable>
 
       <View style={styles.heroCardShell}>
-        {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
-        <View style={coverTintStyle} />
+        <View style={styles.coverMediaContainer}>
+          {coverImage ? <Image source={{uri: coverImage}} style={styles.coverImage} /> : null}
+          <View style={coverTintStyle} />
+          <View pointerEvents="none" style={styles.coverGlassOverlay} />
+
+          {canEditCoverImage ? (
+            <View style={styles.coverHintRow}>
+              <View style={coverHintBadgeStyle}>
+                <Text style={coverHintTextStyle}>
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {canEditCoverImage && !isUploadingCover ? (
+            <View pointerEvents="none" style={styles.coverEditBadge}>
+              <EditIcon />
+            </View>
+          ) : null}
+
+          {canEditCoverImage ? (
+            <Pressable
+              style={styles.coverTapZone}
+              onPress={onPressHero}
+              disabled={isUploadingCover || !canEditCoverImage}
+            />
+          ) : null}
+        </View>
 
         <LinearGradient
           colors={heroCardGradient as unknown as string[]}
@@ -185,16 +239,6 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             blurAmount={18}
             reducedTransparencyFallbackColor={isDarkMode ? '#14141B' : '#FFFFFF'}
           />
-
-          {canEditCoverImage ? (
-            <View style={styles.coverHintRow}>
-              <View style={coverHintBadgeStyle}>
-                <Text style={coverHintTextStyle}>
-                  {isUploadingCover ? 'Updating cover...' : 'Tap the cover to update it'}
-                </Text>
-              </View>
-            </View>
-          ) : null}
 
           <View style={styles.heroHeader}>
             <View style={identityBlockStyle}>
@@ -214,7 +258,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
               <Text style={styles.statValue}>{friendsCount}</Text>
               <Text style={statLabelStyle}>Friends</Text>
             </Pressable>
-            <View style={styles.statItem}>
+            <Pressable style={styles.statItem} onPress={onPressSavedCount}>
               <Text style={styles.statValue}>{savedCount}</Text>
               <Text style={statLabelStyle}>Saved</Text>
             </View>
@@ -253,13 +297,6 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           </View>
         </LinearGradient>
 
-        {canEditCoverImage ? (
-          <Pressable
-            style={styles.coverTapZone}
-            onPress={onPressHero}
-            disabled={isUploadingCover || !canEditCoverImage}
-          />
-        ) : null}
       </View>
     </View>
   );

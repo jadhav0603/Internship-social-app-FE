@@ -24,14 +24,19 @@ export type ChatAttachment = {
 };
 
 export type SharedContentPayload = {
-  contentType: 'post' | 'reel';
-  postId: string;
-  thumbnailUrl: string;
-  mediaUrl: string;
-  caption: string;
-  authorName: string;
-  authorAvatar: string;
-  authorId: string;
+  contentType: 'post' | 'reel' | 'profile';
+  postId?: string;
+  thumbnailUrl?: string;
+  mediaUrl?: string;
+  caption?: string;
+  authorName?: string;
+  authorAvatar?: string;
+  authorId?: string;
+  userId?: string;
+  username?: string;
+  name?: string;
+  profilePhoto?: string;
+  bio?: string;
 };
 
 export type ChatMessage = {
@@ -269,7 +274,7 @@ export const sendChatMessage = (
   body: {
     text?: string;
     attachments?: ChatAttachment[];
-    type?: 'text' | 'media' | 'image' | 'emoji';
+    type?: 'text' | 'media' | 'image' | 'emoji' | 'shared_content';
     participantUserId?: string;
   },
 ) =>
@@ -331,9 +336,8 @@ export type ShareContentResult = {
 };
 
 export const shareContentToChats = (body: {
-  postId: string;
-  contentType: 'post' | 'reel';
   recipientUserIds: string[];
+  sharedContent: SharedContentPayload;
 }) =>
   callChatApi<ShareContentResult>('/chat/share-content', {
     method: 'POST',

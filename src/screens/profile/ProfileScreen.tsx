@@ -20,9 +20,9 @@ import Svg, {Circle, Path, Rect} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
-import {showAlert} from '../../components/common/ThemedAlert';
+import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {BackIcon, SettingsIcon, SignOutIcon} from '../../components/profile/ProfileIcons';
+import {BackIcon, SettingsIcon, ShareIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
@@ -62,6 +62,8 @@ import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
 import {useNotificationStore} from '../../store/notificationStore';
+import {useFeedStore} from '../../store/feedStore';
+import {type SharedContentPayload} from '../../services/chatmessaging/chatApi';
 
 type ProfileScreenProps = {
   onSignOut: () => Promise<void>;
@@ -215,7 +217,7 @@ const GalleryPickerIcon: React.FC = () => (
   </Svg>
 );
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
+export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignOut}) => {
   const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<ProfileRouteProp>();
@@ -241,11 +243,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
   const [refreshingProfile, setRefreshingProfile] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
   const [profilePosts, setProfilePosts] = useState<Post[]>([]);
+  const [hasResolvedProfilePosts, setHasResolvedProfilePosts] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [imageSourceTarget, setImageSourceTarget] = useState<'avatar' | 'cover' | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
@@ -257,6 +259,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   const [processingUnfriend, setProcessingUnfriend] = useState(false);
   const [mutualFriends, setMutualFriends] = useState<MutualFriendUser[]>([]);
   const [mutualFriendsTotal, setMutualFriendsTotal] = useState(0);
+  const [isShareProfileVisible, setIsShareProfileVisible] = useState(false);
   const isOwnProfile = useMemo(() => {
     if (isOwnProfileFromRoute) {
       return true;
@@ -273,6 +276,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
   );
   const hasSentFriendRequest = useNotificationStore(
     s => s.hasSentFriendRequest,
+  );
+  const savedPostsCount = useFeedStore(
+    state => state.posts.filter(post => post.isBookmarked).length,
   );
 
   useEffect(() => {
@@ -302,6 +308,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
       const cachedProfile = getCachedProfile();
       if (cachedProfile) {
         setProfile(cachedProfile);
+        const cachedProfilePosts = normalizeProfilePosts(cachedProfile.profilePosts);
+        const activeProfilePostIds = new Set(
+          cachedProfilePosts
+            .filter(post => post.isActive !== false)
+            .map(post => post.id),
+        );
+
+        setProfilePosts(current =>
+          current.filter(post => activeProfilePostIds.has(post.id)),
+        );
       }
     }, [isOwnProfile]),
   );
@@ -382,6 +398,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       setProfile(nextProfile);
       setProfilePosts(normalizePosts(nextPosts));
+      setHasResolvedProfilePosts(true);
       setMessage(null);
 
       if (isOwnProfile) {
@@ -400,6 +417,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
       setProfile(fallbackProfile);
       setProfilePosts([]);
+      setHasResolvedProfilePosts(true);
       setMessage(null);
     } finally {
       setLoadingProfile(false);
@@ -513,65 +531,106 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     profile?.displayName ||
     profileParams?.displayName ||
     'Profile';
-  const safeProfilePosts = normalizePosts(profilePosts);
+  const shareableProfileContent = useMemo<SharedContentPayload | null>(() => {
+    const resolvedUserId = profile?.id;
+
+    if (!resolvedUserId) {
+      return null;
+    }
+
+    return {
+      contentType: 'profile',
+      userId: resolvedUserId,
+      username: profile?.username || profile?.email?.split('@')[0] || '',
+      name:
+        profile?.displayName ||
+        user?.displayName ||
+        profileParams?.displayName ||
+        'Profile',
+      profilePhoto: profileImage,
+      bio: profile?.bio?.trim() || '',
+      authorId: resolvedUserId,
+      authorName:
+        profile?.displayName ||
+        user?.displayName ||
+        profileParams?.displayName ||
+        'Profile',
+      authorAvatar: profileImage,
+      thumbnailUrl: profileImage,
+      caption: profile?.bio?.trim() || '',
+    };
+  }, [
+    profile?.bio,
+    profile?.displayName,
+    profile?.email,
+    profile?.id,
+    profile?.username,
+    profileImage,
+    profileParams?.displayName,
+    user?.displayName,
+  ]);
+  const safeProfilePosts = useMemo(
+    () => normalizePosts(profilePosts).filter(post => post.isActive !== false),
+    [profilePosts],
+  );
   const profilePayloadPosts = useMemo(
-    () => normalizeProfilePosts(profile?.profilePosts),
+    () => normalizeProfilePosts(profile?.profilePosts).filter(post => post.isActive !== false),
     [profile?.profilePosts],
   );
   const profileHighlights = Array.isArray(profile?.profileHighlights)
     ? profile.profileHighlights
     : [];
   const stats = {
-    posts: Math.max(
-      profile?.profileStats?.posts || 0,
-      safeProfilePosts.length,
-      profilePayloadPosts.length,
-    ),
+    posts: hasResolvedProfilePosts
+      ? Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+        )
+      : Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+          profilePayloadPosts.length,
+        ),
     friends: profile?.profileStats?.friends || 0,
   };
-  const savedCount = profileHighlights.length;
+  const savedCount = isOwnProfile ? savedPostsCount : profileHighlights.length;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
 
   const gridPosts = useMemo(
     () => {
-      const sourcePosts = safeProfilePosts.length > 0
+      const sourcePosts = hasResolvedProfilePosts
         ? safeProfilePosts
-        : profilePayloadPosts;
+        : safeProfilePosts.length > 0
+          ? safeProfilePosts
+          : profilePayloadPosts;
 
-      return sourcePosts.map(post => ({
-        id: post.id,
-        image:
-          ('image' in post ? post.image : undefined) ||
-          post.thumbnailUrl ||
-          ('imageUrl' in post ? post.imageUrl : undefined) ||
-          post.mediaUrl ||
-          '',
-        caption: 'caption' in post ? post.caption : undefined,
-        mediaUrl: post.mediaUrl,
-        mediaType: post.mediaType,
-        postType:
-          ('postType' in post ? post.postType : undefined) ||
-          (post.mediaType === 'video'
-            ? 'video'
-            : post.mediaType === 'image'
-              ? 'image'
-              : 'text'),
-        thumbnailUrl: post.thumbnailUrl,
-        textStyle: 'textStyle' in post ? post.textStyle : undefined,
-      }));
+      return sourcePosts
+        .filter(post => post.isActive !== false)
+        .map(post => ({
+          id: post.id,
+          image:
+            ('image' in post ? post.image : undefined) ||
+            post.thumbnailUrl ||
+            ('imageUrl' in post ? post.imageUrl : undefined) ||
+            post.mediaUrl ||
+            '',
+          caption: 'caption' in post ? post.caption : undefined,
+          mediaUrl: post.mediaUrl,
+          mediaType: post.mediaType,
+          isActive: post.isActive,
+          postType:
+            ('postType' in post ? post.postType : undefined) ||
+            (post.mediaType === 'video'
+              ? 'video'
+              : post.mediaType === 'image'
+                ? 'image'
+                : 'text'),
+          thumbnailUrl: post.thumbnailUrl,
+          textStyle: 'textStyle' in post ? post.textStyle : undefined,
+        }));
     },
-    [profilePayloadPosts, safeProfilePosts],
+    [hasResolvedProfilePosts, profilePayloadPosts, safeProfilePosts],
   );
-
-  const handleSignOut = useCallback(async () => {
-    setSigningOut(true);
-
-    try {
-      await onSignOut();
-    } finally {
-      setSigningOut(false);
-    }
-  }, [onSignOut]);
 
   const handlePickPhoto = useCallback(
     async (target: 'avatar' | 'cover', source: 'camera' | 'gallery') => {
@@ -764,6 +823,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     });
   }, [navigation, profile?.displayName, profile?.id, profile?.username]);
 
+  const handleShareProfile = useCallback(() => {
+    if (!shareableProfileContent?.userId) {
+      setMessage('Unable to share this profile right now.');
+      return;
+    }
+
+    setIsShareProfileVisible(true);
+  }, [shareableProfileContent?.userId]);
+
   const primaryActionLabel = useMemo(() => {
     if (isOwnProfile) {
       return 'Edit profile';
@@ -859,7 +927,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     }
   }, [
     friendshipState,
-    handleMessageUser,
     isOwnProfile,
     navigation,
     profile?.id,
@@ -1030,7 +1097,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
 
           </View>
         ) : (
-          <View style={styles.headerSpacer} />
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.headerIconButton}
+              activeOpacity={0.7}
+              onPress={handleShareProfile}>
+              <ShareIcon />
+            </TouchableOpacity>
+          </View>
         )}
       </View>
 
@@ -1061,7 +1135,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           onPressPrimaryAction={handlePrimaryAction}
           onPressSecondaryAction={
             isOwnProfile
-              ? () => setMessage('Share profile can be connected next.')
+              ? handleShareProfile
               : handleMessageUser
           }
           canEditProfilePhoto={isOwnProfile}
@@ -1079,6 +1153,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
               title: isOwnProfile ? 'Your Friends' : `${profile?.displayName}'s Friends`,
             });
           }}
+          onPressSavedCount={
+            isOwnProfile
+              ? () => navigation.navigate('Settings', {screen: 'SavedPosts'})
+              : undefined
+          }
           mutualFriendsData={
             !isOwnProfile && mutualFriendsTotal > 0
               ? {mutualFriends, totalCount: mutualFriendsTotal}
@@ -1126,6 +1205,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
           />
         </View>
       </ScrollView>
+
+      <ShareContentModal
+        visible={isShareProfileVisible}
+        sharedContent={shareableProfileContent || undefined}
+        onClose={() => setIsShareProfileVisible(false)}
+      />
 
       <Modal
         visible={Boolean(imageSourceTarget)}

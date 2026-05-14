@@ -4,6 +4,7 @@ import {type RouteProp, useFocusEffect, useNavigation, useRoute} from '@react-na
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
+  type FlatListProps,
   Platform,
   RefreshControl,
   StatusBar,
@@ -25,6 +26,7 @@ import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
 import {PostLikesModal} from '../../components/feed/PostLikesModal';
 import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
+// import {DynamicBackground} from '../../components/feed/DynamicBackground';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
 import {NAV} from '../../global/constants';
@@ -163,6 +165,7 @@ export const HomeScreen: React.FC = () => {
   const sharedPostId = (route.params as any)?.params?.sharedPostId || (route.params as any)?.sharedPostId;
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+  const pendingScrollIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!sharedPostId || posts.length === 0) return;
@@ -397,6 +400,30 @@ export const HomeScreen: React.FC = () => {
   );
 
   const keyExtractor = useCallback((item: Post) => item.id, []);
+  const handleScrollToIndexFailed = useCallback<
+    NonNullable<FlatListProps<Post>['onScrollToIndexFailed']>
+  >(
+    info => {
+      const safeOffset = Math.max(0, info.averageItemLength * info.index);
+      listRef.current?.scrollToOffset({offset: safeOffset, animated: true});
+
+      if (pendingScrollIndexRef.current === info.index) {
+        return;
+      }
+
+      pendingScrollIndexRef.current = info.index;
+      setTimeout(() => {
+        listRef.current?.scrollToIndex({
+          index: info.index,
+          animated: true,
+          viewPosition: 0.5,
+        });
+        pendingScrollIndexRef.current = null;
+      }, 250);
+    },
+    [],
+  );
+
   const onEndReached = useCallback(() => {
     loadMore();
   }, [loadMore]);
@@ -474,6 +501,7 @@ export const HomeScreen: React.FC = () => {
           onEndReached={onEndReached}
           onEndReachedThreshold={0.5}
           onScroll={scrollHandler}
+          onScrollToIndexFailed={handleScrollToIndexFailed}
           scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={viewabilityConfig}
@@ -519,7 +547,7 @@ export const HomeScreen: React.FC = () => {
         mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
         caption={sharePost?.caption || ''}
         authorName={sharePost?.user?.displayName || ''}
-        authorAvatar={sharePost?.user?.photoURL || ''}
+        authorAvatar={sharePost?.user?.avatarUrl || ''}
         authorId={sharePost?.user?.id || ''}
         onClose={() => setSharePost(null)}
         onShareComplete={(newCount) => {
