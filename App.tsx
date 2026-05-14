@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {isValidElement, useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {type InitialState} from '@react-navigation/native';
 import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
@@ -56,8 +56,10 @@ const ThemedAppShell: React.FC<ThemedAppShellProps> = ({children}) => {
         backgroundColor="transparent"
         translucent
       />
-      <View key={themeMode} style={styles.root}>
-        {children}
+      <View style={styles.root}>
+        {isValidElement(children)
+          ? React.cloneElement(children, {key: `theme-${themeMode}`})
+          : children}
       </View>
     </View>
   );
