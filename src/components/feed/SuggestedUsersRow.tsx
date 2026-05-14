@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -119,7 +119,7 @@ const SuggestedCard: React.FC<SuggestedCardProps> = ({
       onPress={() => !user.sent && onAddFriend(user.id)}>
       {user.sent ? <CheckIcon /> : <UserPlusIcon />}
       <Text style={[styles.addBtnText, user.sent && styles.addBtnTextSent]}>
-        {user.sent ? 'Sent' : 'Add'}
+        {user.sent ? 'Requested' : 'Add'}
       </Text>
     </TouchableOpacity>
   </TouchableOpacity>
@@ -136,8 +136,7 @@ export const SuggestedUsersRow: React.FC = () => {
   const [users, setUsers] = useState<SuggestedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
-  const [sendingUserId, setSendingUserId] = useState<string | null>(null);
-  const sendingRef = useRef<Set<string>>(new Set());
+
 
   useEffect(() => {
     let cancelled = false;
@@ -175,9 +174,9 @@ export const SuggestedUsersRow: React.FC = () => {
 
   const handleAddFriend = useCallback(
     async (userId: string) => {
-      if (sendingRef.current.has(userId)) return;
-      sendingRef.current.add(userId);
-      setSendingUserId(userId);
+      // Prevent duplicate requests for the same user
+      const alreadySent = users.find(u => u.id === userId)?.sent;
+      if (alreadySent) return;
 
       // Optimistic UI
       setUsers(prev =>
@@ -187,18 +186,14 @@ export const SuggestedUsersRow: React.FC = () => {
       try {
         await sendFriendRequest(userId);
         setHasSentFriendRequest(true);
-        setUsers(prev => prev.filter(u => u.id !== userId));
       } catch {
         // Revert on failure
         setUsers(prev =>
           prev.map(u => (u.id === userId ? {...u, sent: false} : u)),
         );
-      } finally {
-        setSendingUserId(current => (current === userId ? null : current));
-        sendingRef.current.delete(userId);
       }
     },
-    [setHasSentFriendRequest],
+    [users, setHasSentFriendRequest],
   );
 
   const handlePress = useCallback(
@@ -238,7 +233,7 @@ export const SuggestedUsersRow: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {loading || Boolean(sendingUserId) ? (
+      {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={Colors.accent.purple} size="small" />
         </View>
