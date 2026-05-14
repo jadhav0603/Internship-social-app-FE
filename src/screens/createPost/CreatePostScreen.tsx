@@ -255,7 +255,6 @@ export const CreatePostScreen: React.FC = () => {
   const isTextOnlyPost = resourceType === 'text';
   const isImagePost = resourceType === 'image';
   const isMediaPost = resourceType !== 'text';
-  const textPreviewCopy = caption.trim() || 'Your text post preview will show here.';
   const activeTextFontStyleKey =
     TEXT_POST_FONT_STYLE_OPTIONS.find(
       (option) =>
@@ -303,6 +302,16 @@ export const CreatePostScreen: React.FC = () => {
     quality: 0.9,
     presentationStyle: 'fullScreen',
     includeExtra: false,
+  }), []);
+
+  const videoCameraOptions = useMemo<CameraOptions>(() => ({
+    mediaType: 'video',
+    selectionLimit: 1,
+    quality: 0.9,
+    videoQuality: 'high',
+    presentationStyle: 'fullScreen',
+    includeExtra: false,
+    durationLimit: 60,
   }), []);
 
   const uploadPickedMedia = async (nextMedia: LocalMediaDraft) => {
@@ -488,6 +497,22 @@ export const CreatePostScreen: React.FC = () => {
     await handlePickerResponse(response);
   };
 
+  const handleOpenVideoPicker = async () => {
+    if (isTextOnlyPost) {
+      return;
+    }
+
+    setIsMediaPickerVisible(false);
+    setError('');
+    const permissionGranted = await ensureCameraPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
+    const response = await launchCamera(videoCameraOptions);
+    await handlePickerResponse(response);
+  };
+
   const handleCreatePost = async () => {
     const trimmedCaption = caption.trim();
 
@@ -609,7 +634,7 @@ export const CreatePostScreen: React.FC = () => {
 
     if (activeTextStylePopup === 'size') {
       return (
-        <View style={styles.fieldGroup}>
+        <View style={[styles.fieldGroup, styles.textSizePopupContent]}>
           <View style={styles.textSizeRow}>
             <Pressable
               onPress={() =>
@@ -863,7 +888,15 @@ export const CreatePostScreen: React.FC = () => {
                       styles.textPreviewPlaceholder,
                       { backgroundColor: textPostStyle.backgroundColor },
                     ]}>
-                    <Text
+                    
+                    <TextInput
+                      value={caption}
+                      onChangeText={setCaption}
+                      placeholder="Type your post here..."
+                      placeholderTextColor={textPostStyle.textColor}
+                      multiline
+                      maxLength={500}
+                      textAlignVertical="center"
                       style={[
                         styles.textPostPreviewContent,
                         {
@@ -873,10 +906,8 @@ export const CreatePostScreen: React.FC = () => {
                           fontSize: textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize,
                           lineHeight: (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) * 1.5,
                         },
-                        !caption.trim() && styles.textPostPreviewPlaceholderText,
-                      ]}>
-                      {textPreviewCopy}
-                    </Text>
+                      ]}
+                    />
                   </View>
                 </View>
 
@@ -1100,7 +1131,9 @@ export const CreatePostScreen: React.FC = () => {
                     </View>
                   ) : (
                     <LinearGradient
-                      colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
+                      colors={['rgba(123,97,255,0.16)', 'rgba(255,107,157,0.12)']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
                       style={styles.previewPlaceholder}>
                       <Text style={styles.previewTitle}>
                         {resourceType === 'video' ? 'Select a video' : 'Select media'}
@@ -1151,19 +1184,23 @@ export const CreatePostScreen: React.FC = () => {
               </>
             )}
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>{isTextOnlyPost ? 'Text' : 'Caption'}</Text>
-              <TextInput
-                value={caption}
-                onChangeText={setCaption}
-                placeholder={isTextOnlyPost ? "What's happening?" : 'Write a caption...'}
-                placeholderTextColor={Colors.text.tertiary}
-                multiline
-                maxLength={500}
-                style={[styles.input, styles.textArea]}
-              />
+            {isTextOnlyPost ? (
               <Text style={styles.counterText}>{charCount}/500</Text>
-            </View>
+            ) : (
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>Caption</Text>
+                <TextInput
+                  value={caption}
+                  onChangeText={setCaption}
+                  placeholder="Write a caption..."
+                  placeholderTextColor={Colors.text.tertiary}
+                  multiline
+                  maxLength={500}
+                  style={[styles.input, styles.textArea]}
+                />
+                <Text style={styles.counterText}>{charCount}/500</Text>
+              </View>
+            )}
 
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Location</Text>
@@ -1244,6 +1281,73 @@ export const CreatePostScreen: React.FC = () => {
                   </Pressable>
                 </View>
                 <View style={styles.mediaPickerActionRow}>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenVideoPicker}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Rect
+                          x="4.5"
+                          y="6.5"
+                          width="11"
+                          height="11"
+                          rx="2.5"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                        <Path
+                          d="M11 10.25L13.9 12L11 13.75V10.25Z"
+                          fill={Colors.accent.purpleLight}
+                        />
+                        <Path
+                          d="M16.5 10.25L19.5 8.5V15.5L16.5 13.75V10.25Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Video</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Capture a video</Text>
+                  </Pressable>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenGallery}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Defs>
+                          <SvgLinearGradient id="galleryIconGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <Stop offset="0%" stopColor={Gradients.addButton[0]} />
+                            <Stop offset="100%" stopColor={Gradients.addButton[1]} />
+                          </SvgLinearGradient>
+                        </Defs>
+                        <Rect
+                          x="4.5"
+                          y="5.5"
+                          width="15"
+                          height="13"
+                          rx="2.5"
+                          stroke="url(#galleryIconGradient)"
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                        <Path
+                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
+                          stroke="url(#galleryIconGradient)"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M9 9.25H9.01"
+                          stroke="url(#galleryIconGradient)"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Gallery</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Images and videos</Text>
+                  </Pressable>
                   <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenCamera}>
                     <View style={styles.mediaPickerActionIconWrap}>
                       <Svg width={24} height={24} viewBox="0 0 24 24">
@@ -1263,39 +1367,7 @@ export const CreatePostScreen: React.FC = () => {
                       </Svg>
                     </View>
                     <Text style={styles.mediaPickerActionTitle}>Camera</Text>
-                    <Text style={styles.mediaPickerActionMeta}>First left option</Text>
-                  </Pressable>
-                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenGallery}>
-                    <View style={styles.mediaPickerActionIconWrap}>
-                      <Svg width={24} height={24} viewBox="0 0 24 24">
-                        <Rect
-                          x="4.5"
-                          y="5.5"
-                          width="15"
-                          height="13"
-                          rx="2.5"
-                          stroke={Colors.accent.teal}
-                          strokeWidth="1.8"
-                          fill="none"
-                        />
-                        <Path
-                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
-                          stroke={Colors.accent.teal}
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          fill="none"
-                        />
-                        <Path
-                          d="M9 9.25H9.01"
-                          stroke={Colors.accent.teal}
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                        />
-                      </Svg>
-                    </View>
-                    <Text style={styles.mediaPickerActionTitle}>Gallery</Text>
-                    <Text style={styles.mediaPickerActionMeta}>Images and videos</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Capture a photo</Text>
                   </Pressable>
                 </View>
               </View>
@@ -1453,16 +1525,22 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   textPreviewPlaceholder: {
-    minHeight: 160,
+    minHeight: 180,
+    gap: 10,
+  },
+  textPreviewHelper: {
+    fontSize: 12,
+    fontWeight: '600',
+    opacity: 0.8,
+    textAlign: 'center',
   },
   textPostPreviewContent: {
+    width: '100%',
+    minHeight: 96,
     fontSize: 28,
     fontWeight: '700',
     lineHeight: 38,
     textAlign: 'center',
-  },
-  textPostPreviewPlaceholderText: {
-    opacity: 0.78,
   },
   helperText: {
     color: Colors.text.tertiary,
@@ -1533,7 +1611,12 @@ const styles = StyleSheet.create({
   textSizeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 14,
+  },
+  textSizePopupContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textSizeButton: {
     minHeight: 40,
@@ -1686,15 +1769,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.glass.borderBright,
   },
   popupHeader: {
-    flexDirection: 'row',
+    position: 'relative',
+    minHeight: 32,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    justifyContent: 'center',
   },
   popupTitle: {
     color: Colors.text.primary,
     fontSize: 18,
     fontWeight: '700',
+    textAlign: 'center',
   },
   popupLabel: {
     color: Colors.text.secondary,
@@ -1714,8 +1798,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.glass.surface,
     paddingHorizontal: 14,
     paddingVertical: 16,
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
   },
   mediaPickerActionIconWrap: {
     width: 46,
@@ -1731,13 +1816,18 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     fontSize: 16,
     fontWeight: '700',
+    textAlign: 'center',
   },
   mediaPickerActionMeta: {
     color: Colors.text.secondary,
     fontSize: 12,
     lineHeight: 18,
+    textAlign: 'center',
   },
   popupCloseButton: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
     width: 32,
     height: 32,
     borderRadius: 16,
