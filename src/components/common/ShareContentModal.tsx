@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -12,17 +12,20 @@ import {
   View,
 } from 'react-native';
 import auth from '@react-native-firebase/auth';
-import {fetchChatUsers, shareContentToChats} from '../../services/chatmessaging/chatApi';
-import {reelsApi} from '../../api/reelsApi';
-import {getCachedProfile} from '../../services/profile';
-import {showToast, hideToast} from './ThemedToast';
-import {Colors} from '../../theme/colors';
-import {Fonts} from '../../theme/fonts';
-import {Spacing} from '../../theme/spacing';
-import {GlassCard} from './GlassCard';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {
+  fetchChatUsers,
+  shareContentToChats,
+  type SharedContentPayload,
+} from '../../services/chatmessaging/chatApi';
+import { reelsApi } from '../../api/reelsApi';
+import { getCachedProfile } from '../../services/profile';
+import { showToast, hideToast } from './ThemedToast';
+import { Colors } from '../../theme/colors';
+import { Fonts } from '../../theme/fonts';
+import { Spacing } from '../../theme/spacing';
+import { GlassCard } from './GlassCard';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const SCREEN_HEIGHT = 800; // Fallback, will be dynamic if needed but constant for sheet math
 const SHEET_HEIGHT = 500;
 const SHEET_DISMISS_DISTANCE = 90;
 
@@ -35,20 +38,22 @@ interface ShareUser {
 
 interface ShareContentModalProps {
   visible: boolean;
-  contentType: 'post' | 'reel';
-  postId: string;
-  thumbnailUrl: string;
-  mediaUrl: string;
-  caption: string;
-  authorName: string;
-  authorAvatar: string;
-  authorId: string;
+  sharedContent?: SharedContentPayload;
+  contentType?: 'post' | 'reel' | 'profile';
+  postId?: string;
+  thumbnailUrl?: string;
+  mediaUrl?: string;
+  caption?: string;
+  authorName?: string;
+  authorAvatar?: string;
+  authorId?: string;
   onClose: () => void;
   onShareComplete?: (sharesCount: number) => void;
 }
 
 export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   visible,
+  sharedContent,
   contentType,
   postId,
   thumbnailUrl,
@@ -66,9 +71,61 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   const [sharing, setSharing] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<Record<string, boolean>>({});
   const [sentUserIds, setSentUserIds] = useState<Record<string, boolean>>({});
-  
+
   const sheetY = useRef(new Animated.Value(0)).current;
   const isClosingRef = useRef(false);
+  const resolvedSharedContent = sharedContent ?? {
+    contentType: contentType || 'post',
+    postId,
+    thumbnailUrl,
+    mediaUrl,
+    caption,
+    authorName,
+    authorAvatar,
+    authorId,
+  };
+  const isProfileShare = resolvedSharedContent.contentType === 'profile';
+  const previewImageUri = isProfileShare
+    ? resolvedSharedContent.profilePhoto ||
+    resolvedSharedContent.authorAvatar ||
+    resolvedSharedContent.thumbnailUrl ||
+    ''
+    : resolvedSharedContent.thumbnailUrl || '';
+  const previewFallbackLabel = (
+    isProfileShare
+      ? resolvedSharedContent.name ||
+      resolvedSharedContent.username ||
+      resolvedSharedContent.authorName ||
+      'P'
+      : resolvedSharedContent.authorName || 'S'
+  )
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+  const previewTypeLabel =
+    resolvedSharedContent.contentType === 'reel'
+      ? '🎥 Reel'
+      : isProfileShare
+        ? '👤 Profile'
+        : '🖼️ Post';
+  const previewCaptionText = isProfileShare
+    ? resolvedSharedContent.bio?.trim() ||
+    (resolvedSharedContent.username
+      ? `@${resolvedSharedContent.username.replace(/^@+/, '')}`
+      : 'Open this profile in one tap')
+    : resolvedSharedContent.caption || 'No caption';
+  const previewAuthorText = isProfileShare
+    ? resolvedSharedContent.name ||
+    resolvedSharedContent.authorName ||
+    resolvedSharedContent.username ||
+    'Profile'
+    : resolvedSharedContent.authorName || 'Unknown';
+  const sendingLabel =
+    resolvedSharedContent.contentType === 'reel'
+      ? 'reel'
+      : isProfileShare
+        ? 'profile'
+        : 'post';
 
   useEffect(() => {
     if (visible) {
@@ -78,7 +135,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       setSelectedUserIds({});
       setSentUserIds({});
     }
-  }, [visible]);
+  }, [sheetY, visible]);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -95,7 +152,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
-    
+
     Animated.timing(sheetY, {
       toValue: 600, // Move past SHEET_HEIGHT + insets.bottom
       duration: 200,
@@ -139,31 +196,34 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
     if (recipientUserIds.length === 0) return;
 
     setSharing(true);
-    const toastId = showToast('Sending post...', 'loading');
-    
+    const toastId = showToast(`Sending ${sendingLabel}...`, 'loading');
+
     try {
       const senderId = getCachedProfile()?.id || auth().currentUser?.uid || '';
       const result: any = contentType === 'reel'
         ? await reelsApi.shareReel(postId, {
-            senderId,
-            receiverIds: recipientUserIds,
-          })
+          senderId,
+          receiverIds: recipientUserIds,
+        })
         : await shareContentToChats({
           postId,
-            contentType,
-            recipientUserIds,
-          });
+          contentType,
+          recipientUserIds,
+        });
 
       hideToast(toastId);
-      showToast('Post sent!', 'success');
+      showToast(
+        `${sendingLabel.charAt(0).toUpperCase()}${sendingLabel.slice(1)} sent!`,
+        'success',
+      );
 
       // Mark as sent visually
-      const newSent = {...sentUserIds};
+      const newSent = { ...sentUserIds };
       recipientUserIds.forEach(id => {
         newSent[id] = true;
       });
       setSentUserIds(newSent);
-      
+
       const sharesCount =
         typeof result?.data?.sharesCount === 'number'
           ? result.data.sharesCount
@@ -172,7 +232,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
             : recipientUserIds.length;
 
       onShareComplete?.(sharesCount);
-      
+
       // Close immediately after success without toast
       handleClose();
     } catch (error) {
@@ -186,7 +246,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
 
   const selectedCount = Object.values(selectedUserIds).filter(Boolean).length;
 
-  const renderUser = ({item}: {item: ShareUser}) => {
+  const renderUser = ({ item }: { item: ShareUser }) => {
     const isSelected = !!selectedUserIds[item.id];
     const isSent = !!sentUserIds[item.id];
 
@@ -196,13 +256,13 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
         onPress={() => toggleUser(item.id)}
         activeOpacity={0.7}
       >
-        <Image source={{uri: item.photoURL}} style={styles.avatar} />
+        <Image source={{ uri: item.photoURL }} style={styles.avatar} />
         <View style={styles.userInfo}>
           <Text style={styles.userName}>{item.displayName}</Text>
           <Text style={styles.userEmail}>{item.email}</Text>
         </View>
         <View style={[
-          styles.checkbox, 
+          styles.checkbox,
           isSelected && styles.checkboxSelected,
           isSent && styles.checkboxSent
         ]}>
@@ -225,16 +285,16 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       onRequestClose={handleClose}
     >
       <View style={styles.backdrop}>
-        <TouchableOpacity 
-          style={styles.backdropPress} 
-          activeOpacity={1} 
-          onPress={handleClose} 
+        <TouchableOpacity
+          style={styles.backdropPress}
+          activeOpacity={1}
+          onPress={handleClose}
         />
         <Animated.View
           style={[
             styles.sheet,
             {
-              transform: [{translateY: sheetY}],
+              transform: [{ translateY: sheetY }],
               height: SHEET_HEIGHT + insets.bottom,
               paddingBottom: insets.bottom > 0 ? insets.bottom : 20,
             },
@@ -242,20 +302,28 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
           {...panResponder.panHandlers}
         >
           <View style={styles.handle} />
-          
+
           <Text style={styles.title}>Share to Chat</Text>
 
           {/* Preview Card */}
           <GlassCard style={styles.previewCard}>
-            <Image source={{uri: thumbnailUrl}} style={styles.previewThumb} />
+            {previewImageUri ? (
+              <Image source={{ uri: previewImageUri }} style={styles.previewThumb} />
+            ) : (
+              <View style={[styles.previewThumb, styles.previewThumbFallback]}>
+                <Text style={styles.previewThumbFallbackText}>{previewFallbackLabel}</Text>
+              </View>
+            )}
             <View style={styles.previewMeta}>
               <Text style={styles.previewType}>
-                {contentType === 'reel' ? '🎥 Reel' : '🖼️ Post'}
+                {previewTypeLabel}
               </Text>
               <Text style={styles.previewCaption} numberOfLines={2}>
-                {caption || 'No caption'}
+                {previewCaptionText}
               </Text>
-              <Text style={styles.previewAuthor}>by {authorName}</Text>
+              <Text style={styles.previewAuthor}>
+                {isProfileShare ? previewAuthorText : `by ${previewAuthorText}`}
+              </Text>
             </View>
           </GlassCard>
 
@@ -347,6 +415,15 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 8,
     backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  previewThumbFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewThumbFallbackText: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.lg,
+    fontWeight: Fonts.weight.bold,
   },
   previewMeta: {
     flex: 1,

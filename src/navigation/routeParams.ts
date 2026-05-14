@@ -8,6 +8,7 @@ export type ProfileRouteParams = {
 
 export type PostsRouteParams = {
   source?: 'profile' | 'post';
+  origin?: 'search';
   userId?: string;
   firebaseUid?: string;
   initialPostId?: string;

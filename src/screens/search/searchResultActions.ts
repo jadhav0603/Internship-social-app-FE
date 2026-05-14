@@ -1,9 +1,9 @@
-import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {StackActions} from '@react-navigation/native';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
-import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
+import { type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { StackActions } from '@react-navigation/native';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
+import { AccountResult, PlaceResult, PostResult, TagResult } from './data';
 
-type SearchNavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type SearchNavigationProp = NavigationProp<ParamListBase>;
 
 const buildProfileParams = (account: AccountResult) => ({
   source: 'search' as const,
@@ -15,6 +15,7 @@ const buildProfileParams = (account: AccountResult) => ({
 
 const buildPostParams = (post: PostResult) => ({
   source: 'post' as const,
+  origin: 'search' as const,
   initialPostId: post.id,
   title: 'Post',
 });
@@ -35,22 +36,10 @@ const navigateToRootRoute = <
   routeName: TRouteName,
   params: RootStackParamList[TRouteName],
 ) => {
-  if (routeName === 'UserProfile') {
-    const rootNavigation =
-      navigation
-        .getParent()
-        ?.getParent<NativeStackNavigationProp<RootStackParamList>>();
+  const parentNavigation = navigation.getParent<NavigationProp<RootStackParamList>>();
+  const targetNavigation = parentNavigation || navigation;
 
-    if (rootNavigation) {
-      rootNavigation.dispatch(StackActions.popTo(routeName, params));
-      return;
-    }
-
-    navigation.navigate(routeName, params);
-    return;
-  }
-
-  navigation.navigate(routeName, params);
+  (targetNavigation as any).navigate(routeName, params);
 };
 
 export const createSearchResultActionMapper = (

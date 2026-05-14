@@ -258,11 +258,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         likesCount: optimisticCount,
       };
 
-      setPosts(currentPosts =>
-        currentPosts.map(post =>
+      setPosts(currentPosts => {
+        const nextPosts = currentPosts.map(post =>
           post.id === postId ? { ...post, ...optimisticState } : post,
-        ),
-      );
+        );
+        postsRef.current = nextPosts;
+        return nextPosts;
+      });
       syncPostState(postId, optimisticState);
 
       try {
@@ -272,11 +274,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
           likesCount: optimisticCount,
         };
 
-        setPosts(currentPosts =>
-          currentPosts.map(post =>
+        setPosts(currentPosts => {
+          const nextPosts = currentPosts.map(post =>
             post.id === postId ? { ...post, ...settledState } : post,
-          ),
-        );
+          );
+          postsRef.current = nextPosts;
+          return nextPosts;
+        });
         syncPostState(postId, settledState);
       } catch {
         const rollbackState = {
@@ -284,11 +288,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
           likesCount: resolvedCurrentPost.likesCount,
         };
 
-        setPosts(currentPosts =>
-          currentPosts.map(post =>
+        setPosts(currentPosts => {
+          const nextPosts = currentPosts.map(post =>
             post.id === postId ? { ...post, ...rollbackState } : post,
-          ),
-        );
+          );
+          postsRef.current = nextPosts;
+          return nextPosts;
+        });
         syncPostState(postId, rollbackState);
       }
     },
@@ -311,11 +317,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         isBookmarked: !resolvedCurrentPost.isBookmarked,
       };
 
-      setPosts(currentPosts =>
-        currentPosts.map(post =>
+      setPosts(currentPosts => {
+        const nextPosts = currentPosts.map(post =>
           post.id === postId ? { ...post, ...optimisticState } : post,
-        ),
-      );
+        );
+        postsRef.current = nextPosts;
+        return nextPosts;
+      });
       syncPostState(postId, optimisticState);
 
       try {
@@ -326,11 +334,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
             isBookmarked: result.isBookmarked,
           };
 
-          setPosts(currentPosts =>
-            currentPosts.map(post =>
+          setPosts(currentPosts => {
+            const nextPosts = currentPosts.map(post =>
               post.id === postId ? { ...post, ...settledState } : post,
-            ),
-          );
+            );
+            postsRef.current = nextPosts;
+            return nextPosts;
+          });
           syncPostState(postId, settledState);
         }
       } catch {
@@ -338,11 +348,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
           isBookmarked: resolvedCurrentPost.isBookmarked,
         };
 
-        setPosts(currentPosts =>
-          currentPosts.map(post =>
+        setPosts(currentPosts => {
+          const nextPosts = currentPosts.map(post =>
             post.id === postId ? { ...post, ...rollbackState } : post,
-          ),
-        );
+          );
+          postsRef.current = nextPosts;
+          return nextPosts;
+        });
         syncPostState(postId, rollbackState);
       }
     },
@@ -361,9 +373,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         applySyncedPostState(currentPost, syncedPostsById[postId]),
       );
 
-      setPosts(currentPosts =>
-        currentPosts.map(post => (post.id === postId ? nextPost : post)),
-      );
+      setPosts(currentPosts => {
+        const nextPosts = currentPosts.map(post =>
+          post.id === postId ? nextPost : post,
+        );
+        postsRef.current = nextPosts;
+        return nextPosts;
+      });
       syncPostState(postId, extractSyncedPostState(nextPost));
     },
     [syncPostState, syncedPostsById],

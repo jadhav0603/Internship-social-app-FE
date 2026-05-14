@@ -6,6 +6,7 @@ export type UserSearchItem = {
   id?: string;
   _id: string;
   firebaseUid?: string;
+  username?: string;
   displayName: string;
   bio: string;
   photoURL: string;
