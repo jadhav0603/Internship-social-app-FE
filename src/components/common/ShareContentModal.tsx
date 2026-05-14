@@ -11,6 +11,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import Svg, {Path} from 'react-native-svg';
 import {
   fetchChatUsers,
   shareContentToChats,
@@ -232,29 +233,54 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   const renderUser = ({item}: {item: ShareUser}) => {
     const isSelected = !!selectedUserIds[item.id];
     const isSent = !!sentUserIds[item.id];
+    const isActive = isSelected || isSent;
 
     return (
       <TouchableOpacity
-        style={[styles.userRow, isSelected && styles.selectedUserRow]}
+        style={styles.userCard}
         onPress={() => toggleUser(item.id)}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
       >
-        <Image source={{uri: item.photoURL}} style={styles.avatar} />
-        <View style={styles.userInfo}>
-          <Text style={styles.userName}>{item.displayName}</Text>
-          <Text style={styles.userEmail}>{item.email}</Text>
+        {/* Avatar: matches SuggestedCard exactly */}
+        <View style={styles.avatarContainer}>
+          {/* Selection ring — sits behind the avatar */}
+          <View
+            style={[
+              styles.avatarRing,
+              isActive && (isSent ? styles.avatarRingSent : styles.avatarRingSelected),
+            ]}
+          >
+            {item.photoURL ? (
+              <Image source={{uri: item.photoURL}} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Text style={styles.avatarFallbackText}>
+                  {(item.displayName || 'U').charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Instagram-style tick badge at bottom-right */}
+          {isActive && (
+            <View style={[styles.tickBadge, isSent && styles.tickBadgeSent]}>
+              <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M20 6L9 17l-5-5"
+                  stroke="#fff"
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+          )}
         </View>
-        <View style={[
-          styles.checkbox, 
-          isSelected && styles.checkboxSelected,
-          isSent && styles.checkboxSent
-        ]}>
-          {isSent ? (
-            <Text style={styles.checkMark}>✓</Text>
-          ) : isSelected ? (
-            <View style={styles.checkDot} />
-          ) : null}
-        </View>
+
+        {/* Name — matches cardName from SuggestedUsersRow */}
+        <Text style={styles.userName} numberOfLines={1}>
+          {item.displayName}
+        </Text>
       </TouchableOpacity>
     );
   };
@@ -320,8 +346,11 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
                 data={users}
                 renderItem={renderUser}
                 keyExtractor={item => item.id}
+                numColumns={4}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
+                columnWrapperStyle={styles.listColumnWrapper}
+                showsVerticalScrollIndicator={false}
                 ListEmptyComponent={
                   <Text style={styles.emptyText}>No friends found</Text>
                 }
@@ -439,63 +468,86 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 10,
+    paddingHorizontal: 4,
   },
-  userRow: {
-    flexDirection: 'row',
+  listColumnWrapper: {
+    justifyContent: 'flex-start',
+  },
+  /* ── Avatar Card Grid (matches SuggestedCard / feed style) ─── */
+  userCard: {
+    width: '25%',
     alignItems: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 12,
+    paddingHorizontal: 2,
   },
-  selectedUserRow: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+  avatarContainer: {
+    position: 'relative',
+    width: 60,
+    height: 60,
   },
+  /* Outer ring — 2.5 px border, transparent by default */
+  avatarRing: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2.5,
+    borderColor: 'transparent',
+    padding: 2,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    overflow: 'hidden',
+  },
+  avatarRingSelected: {
+    borderColor: Colors.accent.purple,
+    backgroundColor: 'rgba(123,97,255,0.12)',
+  },
+  avatarRingSent: {
+    borderColor: Colors.success,
+    backgroundColor: 'rgba(76,217,100,0.10)',
+  },
+  /* Avatar image fills the ring */
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    width: '100%',
+    height: '100%',
+    borderRadius: 26,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  userInfo: {
-    flex: 1,
-    marginLeft: 12,
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.accent.purple + '44',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
-  userName: {
+  avatarFallbackText: {
     color: Colors.text.primary,
-    fontSize: Fonts.size.md,
-    fontWeight: Fonts.weight.semibold,
+    fontSize: 20,
+    fontWeight: Fonts.weight.bold,
   },
-  userEmail: {
-    color: Colors.text.secondary,
-    fontSize: Fonts.size.xs,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  /* Instagram-style small circle badge pinned bottom-right */
+  tickBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.accent.purple,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: '#16161a',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxSelected: {
-    borderColor: Colors.text.primary,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+  tickBadgeSent: {
+    backgroundColor: Colors.success,
   },
-  checkboxSent: {
-    borderColor: '#4BB543',
-    backgroundColor: '#4BB543',
-  },
-  checkDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.text.primary,
-  },
-  checkMark: {
-    color: '#000',
-    fontSize: 14,
-    fontWeight: 'bold',
+  /* Name — exact match to SuggestedCard cardName */
+  userName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    marginTop: 7,
+    textAlign: 'center',
+    maxWidth: 68,
   },
   emptyText: {
     color: Colors.text.muted,
