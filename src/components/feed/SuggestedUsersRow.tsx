@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  ListRenderItem,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -247,6 +248,7 @@ export const SuggestedUsersRow: React.FC = () => {
     [navigation],
   );
 
+  const cardStyle = !isDarkMode ? styles.cardLight : undefined;
   const renderItem: ListRenderItem<SuggestedUser> = useCallback(
     ({item}) => (
       <SuggestedCard
@@ -254,9 +256,10 @@ export const SuggestedUsersRow: React.FC = () => {
         onAddFriend={handleAddFriend}
         onCancelRequest={handleCancelRequest}
         onPress={handlePress}
+        cardStyle={cardStyle}
       />
     ),
-    [handleAddFriend, handleCancelRequest, handlePress],
+    [cardStyle, handleAddFriend, handleCancelRequest, handlePress],
   );
 
   if (dismissed || (!loading && users.length === 0)) {
@@ -265,15 +268,6 @@ export const SuggestedUsersRow: React.FC = () => {
 
   const dismissColor = isDarkMode ? Colors.text.secondary : 'rgba(11,13,18,0.64)';
   const wrapperStyle = [styles.wrapper, !isDarkMode ? styles.wrapperLight : null];
-  const cardStyle = !isDarkMode ? styles.cardLight : undefined;
-  const renderItem = ({item}: {item: SuggestedUser}) => (
-    <SuggestedCard
-      user={item}
-      onAddFriend={handleAddFriend}
-      onPress={handlePress}
-      cardStyle={cardStyle}
-    />
-  );
 
   return (
     <View style={wrapperStyle}>

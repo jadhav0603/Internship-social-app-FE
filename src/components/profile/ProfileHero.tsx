@@ -261,7 +261,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             <Pressable style={styles.statItem} onPress={onPressSavedCount}>
               <Text style={styles.statValue}>{savedCount}</Text>
               <Text style={statLabelStyle}>Saved</Text>
-            </View>
+            </Pressable>
           </View>
 
           {mutualFriendsData?.totalCount ? (

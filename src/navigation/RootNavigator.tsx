@@ -1,8 +1,8 @@
 import React from 'react';
 import {
+  type InitialState,
   NavigationContainer,
   createNavigationContainerRef,
-  type NavigatorScreenParams,
   type NavigatorScreenParams,
 } from '@react-navigation/native';
 import {
@@ -184,7 +184,9 @@ export const navigateFromNotificationPayload = (
 };
 
 type RootNavigatorProps = {
+  initialNavigationState?: InitialState;
   onSignOut: () => Promise<void>;
+  onNavigationStateChange?: (state: InitialState | undefined) => void;
 };
 
 const SignOutContext = React.createContext<RootNavigatorProps['onSignOut'] | null>(
@@ -235,7 +237,9 @@ const MainTabs: React.FC = () => {
 };
 
 export const RootNavigator: React.FC<RootNavigatorProps> = ({
+  initialNavigationState,
   onSignOut,
+  onNavigationStateChange,
 }) => {
   const {isDarkMode} = useTheme();
   const contentBackgroundColor = isDarkMode ? '#0D0D0F' : '#FFFFFF';
@@ -244,8 +248,10 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
     <SignOutContext.Provider value={onSignOut}>
       <>
         <NavigationContainer
+          initialState={initialNavigationState}
           ref={navigationRef}
-          onReady={flushPendingNavigation}>
+          onReady={flushPendingNavigation}
+          onStateChange={onNavigationStateChange}>
           <Stack.Navigator
             initialRouteName="MainTabs"
             screenOptions={{

@@ -786,6 +786,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     },
     [hasResolvedProfilePosts, profilePayloadPosts, safeProfilePosts],
   );
+  const visibleGridPosts = useMemo(
+    () => (blockedAccount ? [] : gridPosts),
+    [blockedAccount, gridPosts],
+  );
 
   const handlePickPhoto = useCallback(
     async (target: 'avatar' | 'cover', source: 'camera' | 'gallery') => {
@@ -1382,7 +1386,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           <ProfilePostGrid
             loading={loadingProfile}
             activeTab={activeTab}
-            posts={gridPosts}
+            posts={visibleGridPosts}
             onPressPost={(postId, tab) =>
               navigation.navigate('Posts', {
                 initialPostId: postId,

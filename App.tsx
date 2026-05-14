@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
+import {type InitialState} from '@react-navigation/native';
 import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
@@ -22,7 +23,6 @@ import {
   signUpWithEmail,
 } from './src/services/firebaseAuth';
 import {setCachedProfile} from './src/services/profile';
-import { Colors } from './src/theme';
 import ThemedAlertProvider from './src/components/common/ThemedAlert';
 import ThemedToastProvider from './src/components/common/ThemedToast';
 import {ThemeProvider, useTheme} from './src/context/ThemeContext';
@@ -46,7 +46,7 @@ type ThemedAppShellProps = {
 };
 
 const ThemedAppShell: React.FC<ThemedAppShellProps> = ({children}) => {
-  const {isDarkMode} = useTheme();
+  const {isDarkMode, themeMode} = useTheme();
   const shellBackgroundColor = isDarkMode ? '#0D0D0F' : '#FFFFFF';
 
   return (
@@ -56,7 +56,9 @@ const ThemedAppShell: React.FC<ThemedAppShellProps> = ({children}) => {
         backgroundColor="transparent"
         translucent
       />
-      {children}
+      <View key={themeMode} style={styles.root}>
+        {children}
+      </View>
     </View>
   );
 };
@@ -66,6 +68,9 @@ const App = () => {
   const [showLaunchSplash, setShowLaunchSplash] = useState(true);
   const [activeScreen, setActiveScreen] = useState<'signIn' | 'signUp'>('signIn');
   const [fcmToken, setFcmToken] = useState('');
+  const [navigationState, setNavigationState] = useState<InitialState | undefined>(
+    undefined,
+  );
   const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
   const userUid = user?.uid || '';
   const signUpInProgress = useRef(false);
@@ -308,6 +313,7 @@ const App = () => {
     const syncAuthenticatedUser = async () => {
       if (!shouldAllowAuthenticatedApp || !user) {
         setCachedProfile(null);
+        setNavigationState(undefined);
         setBooting(false);
         return;
       }
@@ -403,7 +409,11 @@ const App = () => {
           {showLaunchSplash || booting ? (
             <LaunchSplashScreen />
           ) : shouldAllowAuthenticatedApp ? (
-            <RootNavigator onSignOut={handleSignOut} />
+            <RootNavigator
+              initialNavigationState={navigationState}
+              onNavigationStateChange={setNavigationState}
+              onSignOut={handleSignOut}
+            />
           ) : activeScreen === 'signUp' ? (
             <SignUpScreen
               onEmailSignUp={handleEmailSignUp}
@@ -431,7 +441,6 @@ const App = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Colors.bg.primary,
   },
 });
 
