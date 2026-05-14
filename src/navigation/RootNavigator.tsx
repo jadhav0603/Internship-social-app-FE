@@ -32,7 +32,6 @@ import {
   type FriendsListRouteParams,
   type ReelsRouteParams,
 } from './routeParams';
-import { type NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
   MainTabs: {
