@@ -34,6 +34,7 @@ const requestProfile = async (
     bio?: string;
     photoURL?: string;
     coverImg?: string;
+    coverTheme?: string;
   },
   path: string = '/profile/me',
 ): Promise<BackendUser> => {
@@ -69,6 +70,7 @@ export const profileApi = {
       bio?: string;
       photoURL?: string;
       coverImg?: string;
+      coverTheme?: string;
     },
   ) => requestProfile(token, 'PUT', body),
 };
