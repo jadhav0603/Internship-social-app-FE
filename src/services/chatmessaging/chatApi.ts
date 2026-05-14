@@ -83,6 +83,8 @@ export type ChatConversationSummary = {
   isMutedMessages?: boolean;
   isMutedCalls?: boolean;
   isPending?: boolean;
+  messagingBlocked?: boolean;
+  messagingBlockedReason?: 'blocked_by_you' | 'blocked_by_other' | null;
   participantUserId?: string | null;
   otherParticipantLastReadAt?: string | null;
   otherParticipantLastDeliveredAt?: string | null;

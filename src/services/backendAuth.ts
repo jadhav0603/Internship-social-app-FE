@@ -32,6 +32,8 @@ export type BackendUser = {
     thumbnailUrl?: string;
     isActive?: boolean;
   }>;
+  isPrivateAccount?: boolean;
+  canViewPosts?: boolean;
   createdAt: string;
   updatedAt: string;
 };

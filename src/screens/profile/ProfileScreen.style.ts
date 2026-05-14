@@ -1,5 +1,5 @@
 import {StyleSheet} from 'react-native';
-import {HEADER, POST} from '../../global/constants';
+import {POST} from '../../global/constants';
 import {Colors, Fonts, Glass, spacing} from '../../theme';
 
 export const profileScreenStyles = StyleSheet.create({
@@ -76,6 +76,28 @@ export const profileScreenStyles = StyleSheet.create({
   },
   sectionBlock: {
     paddingTop: spacing.xl,
+  },
+  privateAccountNoticeCard: {
+    marginTop: spacing.xl,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.glass.surface,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    gap: spacing.xs,
+  },
+  privateAccountNoticeTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.lg,
+    fontWeight: Fonts.weight.bold,
+    textAlign: 'center',
+  },
+  privateAccountNoticeText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.sm,
+    lineHeight: 20,
+    textAlign: 'center',
   },
   popupOverlay: {
     flex: 1,

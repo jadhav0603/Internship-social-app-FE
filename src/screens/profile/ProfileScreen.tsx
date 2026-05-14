@@ -735,17 +735,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   const profileHighlights = Array.isArray(profile?.profileHighlights)
     ? profile.profileHighlights
     : [];
+  const isPrivateProfileLocked =
+    !isOwnProfile &&
+    Boolean(profile?.isPrivateAccount) &&
+    profile?.canViewPosts === false;
   const stats = {
-    posts: hasResolvedProfilePosts
-      ? Math.max(
-          profile?.profileStats?.posts || 0,
-          safeProfilePosts.length,
-        )
-      : Math.max(
-          profile?.profileStats?.posts || 0,
-          safeProfilePosts.length,
-          profilePayloadPosts.length,
-        ),
+    posts: isPrivateProfileLocked
+      ? 0
+      : hasResolvedProfilePosts
+        ? Math.max(
+            profile?.profileStats?.posts || 0,
+            safeProfilePosts.length,
+          )
+        : Math.max(
+            profile?.profileStats?.posts || 0,
+            safeProfilePosts.length,
+            profilePayloadPosts.length,
+          ),
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = isOwnProfile ? savedPostsCount : profileHighlights.length;
@@ -787,8 +793,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     [hasResolvedProfilePosts, profilePayloadPosts, safeProfilePosts],
   );
   const visibleGridPosts = useMemo(
-    () => (blockedAccount ? [] : gridPosts),
-    [blockedAccount, gridPosts],
+    () => (blockedAccount || isPrivateProfileLocked ? [] : gridPosts),
+    [blockedAccount, gridPosts, isPrivateProfileLocked],
   );
 
   const handlePickPhoto = useCallback(
@@ -1381,24 +1387,33 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           />
         ) : null}
 
-        <View style={sectionBlockStyle}>
-          <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
-          <ProfilePostGrid
-            loading={loadingProfile}
-            activeTab={activeTab}
-            posts={visibleGridPosts}
-            onPressPost={(postId, tab) =>
-              navigation.navigate('Posts', {
-                initialPostId: postId,
-                filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
-                userId: profile?.id,
-                firebaseUid: profile?.firebaseUid,
-                title: profile?.displayName || 'Posts',
-                displayName: profile?.displayName,
-              })
-            }
-          />
-        </View>
+        {isPrivateProfileLocked ? (
+          <View style={styles.privateAccountNoticeCard}>
+            <Text style={styles.privateAccountNoticeTitle}>This account is private</Text>
+            <Text style={styles.privateAccountNoticeText}>
+              Only friends can see posts from this profile.
+            </Text>
+          </View>
+        ) : (
+          <View style={sectionBlockStyle}>
+            <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
+            <ProfilePostGrid
+              loading={loadingProfile}
+              activeTab={activeTab}
+              posts={visibleGridPosts}
+              onPressPost={(postId, tab) =>
+                navigation.navigate('Posts', {
+                  initialPostId: postId,
+                  filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
+                  userId: profile?.id,
+                  firebaseUid: profile?.firebaseUid,
+                  title: profile?.displayName || 'Posts',
+                  displayName: profile?.displayName,
+                })
+              }
+            />
+          </View>
+        )}
       </ScrollView>
 
       <ShareContentModal

@@ -789,6 +789,29 @@ const ChatConversationScreen = ({
     [onTypingChange],
   );
 
+  const isMessagingBlocked = Boolean(conversation.messagingBlocked);
+  const messagingBlockedNotice = useMemo(() => {
+    if (!isMessagingBlocked) {
+      return '';
+    }
+
+    if (conversation.messagingBlockedReason === 'blocked_by_you') {
+      return 'You blocked this account. Unblock them to send messages.';
+    }
+
+    return 'You can no longer message this account.';
+  }, [conversation.messagingBlockedReason, isMessagingBlocked]);
+
+  useEffect(() => {
+    if (!isMessagingBlocked) {
+      return;
+    }
+
+    setShowAttachSheet(false);
+    setShowEmojiPicker(false);
+    onTypingChange(false);
+  }, [isMessagingBlocked, onTypingChange]);
+
   const headerStatus = useMemo(() => {
     if (selectedMessageIds.length > 0) {
       return `${selectedMessageIds.length} selected`;
@@ -840,6 +863,10 @@ const ChatConversationScreen = ({
   }, []);
 
   const handleDraftChange = (value: string) => {
+    if (isMessagingBlocked) {
+      return;
+    }
+
     setDraftText(value);
     onTypingChange(true);
 
@@ -1092,6 +1119,11 @@ const ChatConversationScreen = ({
   }, [clearSelection, onClearConversation]);
 
   const handleSend = useCallback(async () => {
+    if (isMessagingBlocked) {
+      Alert.alert('Messaging unavailable', messagingBlockedNotice);
+      return;
+    }
+
     const nextText = draftText.trim();
 
     if (!nextText && draftMedia.length === 0) {
@@ -1153,7 +1185,15 @@ const ChatConversationScreen = ({
         error instanceof Error ? error.message : 'Unable to send your message.',
       );
     }
-  }, [draftMedia, draftText, onSendMessage, onTypingChange, setUploadProgress]);
+  }, [
+    draftMedia,
+    draftText,
+    isMessagingBlocked,
+    messagingBlockedNotice,
+    onSendMessage,
+    onTypingChange,
+    setUploadProgress,
+  ]);
 
   // Emoji: allow multiple selections — do NOT close picker
   const handleEmojiSelect = useCallback(
@@ -1434,122 +1474,154 @@ const ChatConversationScreen = ({
                     </Text>
                   </View>
                 ) : (
-                  <View style={styles.composer}>
-                    <Pressable
-                      style={[
-                        styles.sideComposerButton,
-                        showChatSwitcher ? styles.sideComposerButtonActive : null,
-                      ]}
-                      onPress={() => {
-                        Keyboard.dismiss();
-                        setShowEmojiPicker(false);
-                        setShowAttachSheet(false);
-                        setShowChatSwitcher(current => !current);
-                      }}
-                    >
-                      <SwapChatsIcon />
-                      {unreadSwapConversation?.otherParticipant ? (
-                        <View style={styles.swapButtonNotificationWrap}>
-                          {unreadSwapConversation.otherParticipant.photoURL ? (
-                            <Image
-                              source={{
-                                uri: unreadSwapConversation.otherParticipant.photoURL,
-                              }}
-                              style={styles.swapButtonNotificationAvatar}
+                  <>
+                    {isMessagingBlocked ? (
+                      <View style={styles.messagingBlockedBanner}>
+                        <Text style={styles.messagingBlockedText}>
+                          {messagingBlockedNotice}
+                        </Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.composer}>
+                      <Pressable
+                        style={[
+                          styles.sideComposerButton,
+                          showChatSwitcher ? styles.sideComposerButtonActive : null,
+                        ]}
+                        onPress={() => {
+                          Keyboard.dismiss();
+                          setShowEmojiPicker(false);
+                          setShowAttachSheet(false);
+                          setShowChatSwitcher(current => !current);
+                        }}
+                      >
+                        <SwapChatsIcon />
+                        {unreadSwapConversation?.otherParticipant ? (
+                          <View style={styles.swapButtonNotificationWrap}>
+                            {unreadSwapConversation.otherParticipant.photoURL ? (
+                              <Image
+                                source={{
+                                  uri: unreadSwapConversation.otherParticipant.photoURL,
+                                }}
+                                style={styles.swapButtonNotificationAvatar}
+                              />
+                            ) : (
+                              <View
+                                style={styles.swapButtonNotificationFallback}
+                              >
+                                <Text
+                                  style={styles.swapButtonNotificationFallbackText}
+                                >
+                                  {(
+                                    unreadSwapConversation.otherParticipant
+                                      .displayName ||
+                                    unreadSwapConversation.otherParticipant.email ||
+                                    'U'
+                                  )
+                                    .charAt(0)
+                                    .toUpperCase()}
+                                </Text>
+                              </View>
+                            )}
+                            <View style={styles.swapButtonNotificationDot} />
+                          </View>
+                        ) : null}
+                      </Pressable>
+
+                      <View style={styles.composerMain}>
+                        <View style={styles.inputWrap}>
+                        <TextInput
+                          placeholder={
+                            isMessagingBlocked ? 'Messaging unavailable' : 'Message'
+                          }
+                          placeholderTextColor={colors.textMuted}
+                          style={[
+                            styles.input,
+                            isMessagingBlocked ? styles.inputDisabled : null,
+                            { height: Math.max(46, composerHeight) },
+                          ]}
+                          multiline
+                          textAlignVertical="top"
+                          scrollEnabled
+                          blurOnSubmit={false}
+                          editable={!isMessagingBlocked}
+                          value={draftText}
+                          onChangeText={handleDraftChange}
+                          onContentSizeChange={event => {
+                            const nextHeight = Math.min(
+                              120,
+                              Math.max(
+                                46,
+                                event.nativeEvent.contentSize.height + 18,
+                              ),
+                            );
+                            setComposerHeight(nextHeight);
+                          }}
+                        />
+                          <Pressable
+                          style={[
+                            styles.inlineAttachButton,
+                            isMessagingBlocked ? styles.inlineComposerIconDisabled : null,
+                          ]}
+                          onPress={() => {
+                            if (isMessagingBlocked) {
+                              return;
+                            }
+
+                            Keyboard.dismiss();
+                            setShowChatSwitcher(false);
+                            setShowAttachSheet(true);
+                          }}
+                          disabled={isMessagingBlocked}
+                        >
+                          <AttachIcon />
+                        </Pressable>
+                        <Pressable
+                          style={[
+                            styles.inlineEmojiButton,
+                            isMessagingBlocked ? styles.inlineComposerIconDisabled : null,
+                          ]}
+                          onPress={() => {
+                            if (isMessagingBlocked) {
+                              return;
+                            }
+
+                            Keyboard.dismiss();
+                            setShowChatSwitcher(false);
+                            setShowEmojiPicker(current => !current);
+                          }}
+                          disabled={isMessagingBlocked}
+                        >
+                          <EmojiIcon />
+                        </Pressable>
+                        </View>
+
+                        <AnimatedPressable
+                          style={[
+                            styles.sendButton,
+                            sending || isMessagingBlocked
+                              ? styles.sendButtonDisabled
+                              : null,
+                          ]}
+                          onPress={handleSend}
+                          disabled={
+                            sending ||
+                            isMessagingBlocked ||
+                            (!draftText.trim() && draftMedia.length === 0)
+                          }
+                        >
+                          {sending ? (
+                            <ActivityIndicator
+                              color={colors.textPrimary}
+                              size="small"
                             />
                           ) : (
-                            <View
-                              style={styles.swapButtonNotificationFallback}
-                            >
-                              <Text
-                                style={styles.swapButtonNotificationFallbackText}
-                              >
-                                {(
-                                  unreadSwapConversation.otherParticipant
-                                    .displayName ||
-                                  unreadSwapConversation.otherParticipant.email ||
-                                  'U'
-                                )
-                                  .charAt(0)
-                                  .toUpperCase()}
-                              </Text>
-                            </View>
+                            <SendPlaneIcon />
                           )}
-                          <View style={styles.swapButtonNotificationDot} />
-                        </View>
-                      ) : null}
-                    </Pressable>
-
-                    <View style={styles.composerMain}>
-                      <View style={styles.inputWrap}>
-                      <TextInput
-                        placeholder="Message"
-                        placeholderTextColor={colors.textMuted}
-                        style={[
-                          styles.input,
-                          { height: Math.max(46, composerHeight) },
-                        ]}
-                        multiline
-                        textAlignVertical="top"
-                        scrollEnabled
-                        blurOnSubmit={false}
-                        value={draftText}
-                        onChangeText={handleDraftChange}
-                        onContentSizeChange={event => {
-                          const nextHeight = Math.min(
-                            120,
-                            Math.max(
-                              46,
-                              event.nativeEvent.contentSize.height + 18,
-                            ),
-                          );
-                          setComposerHeight(nextHeight);
-                        }}
-                      />
-                        <Pressable
-                        style={styles.inlineAttachButton}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setShowChatSwitcher(false);
-                          setShowAttachSheet(true);
-                        }}
-                      >
-                        <AttachIcon />
-                      </Pressable>
-                      <Pressable
-                        style={styles.inlineEmojiButton}
-                        onPress={() => {
-                          Keyboard.dismiss();
-                          setShowChatSwitcher(false);
-                          setShowEmojiPicker(current => !current);
-                        }}
-                      >
-                        <EmojiIcon />
-                      </Pressable>
+                        </AnimatedPressable>
                       </View>
-
-                      <AnimatedPressable
-                        style={[
-                          styles.sendButton,
-                          sending ? styles.sendButtonDisabled : null,
-                        ]}
-                        onPress={handleSend}
-                        disabled={
-                          sending ||
-                          (!draftText.trim() && draftMedia.length === 0)
-                        }
-                      >
-                        {sending ? (
-                          <ActivityIndicator
-                            color={colors.textPrimary}
-                            size="small"
-                          />
-                        ) : (
-                          <SendPlaneIcon />
-                        )}
-                      </AnimatedPressable>
                     </View>
-                  </View>
+                  </>
                 )}
               </View>
             </View>
@@ -2239,6 +2311,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
+  messagingBlockedBanner: {
+    marginBottom: 10,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: 'rgba(255, 149, 0, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 149, 0, 0.38)',
+  },
+  messagingBlockedText: {
+    color: '#FFD9A1',
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '600',
+  },
   composer: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2333,6 +2420,9 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     textAlignVertical: 'top',
   },
+  inputDisabled: {
+    opacity: 0.55,
+  },
   inlineAttachButton: {
     position: 'absolute',
     right: 12,
@@ -2354,6 +2444,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     opacity: 0.82,
+  },
+  inlineComposerIconDisabled: {
+    opacity: 0.35,
   },
   inlineEmojiText: {
     color: colors.textSecondary,

@@ -281,6 +281,10 @@ const buildOptimisticConversation = (
 const isPendingConversation = (conversation?: ChatConversationSummary | null) =>
   Boolean(conversation?.isPending || !conversation?.id);
 
+const isMessagingBlockedError = (error: unknown) =>
+  error instanceof Error &&
+  error.message.toLowerCase().includes('no longer message this account');
+
 const buildPendingConversationSummary = (
   user: ChatDirectoryUser,
 ): ChatConversationSummary => {
@@ -310,6 +314,8 @@ const buildPendingConversationSummary = (
     isVisible: true,
     clearedAt: null,
     isPending: true,
+    messagingBlocked: false,
+    messagingBlockedReason: null,
     participantUserId: user.id,
     otherParticipantLastReadAt: null,
     otherParticipantLastDeliveredAt: null,
@@ -788,7 +794,11 @@ const ChatMessagingScreen = () => {
                 params.participantUserId,
               );
               targetConversation = ensuredConversation;
-            } catch {
+            } catch (error) {
+              if (isMessagingBlockedError(error)) {
+                throw error;
+              }
+
               directoryUser = {
                 id: params.participantUserId,
                 firebaseUid: '',
@@ -1131,6 +1141,18 @@ const ChatMessagingScreen = () => {
                 : message,
             ),
           );
+
+          if (isMessagingBlockedError(realtimeError)) {
+            setSelectedConversation(current =>
+              current
+                ? {
+                    ...current,
+                    messagingBlocked: true,
+                    messagingBlockedReason: current.messagingBlockedReason || null,
+                  }
+                : current,
+            );
+          }
           throw realtimeError;
         }
 
@@ -1173,7 +1195,7 @@ const ChatMessagingScreen = () => {
           );
           delete optimisticMessageIdByClientIdRef.current[clientMessageId];
           return;
-        } catch {
+        } catch (fallbackError) {
           setMessages(current =>
             current.map(message =>
               message.id === optimisticMessage.id
@@ -1181,6 +1203,35 @@ const ChatMessagingScreen = () => {
                 : message,
             ),
           );
+
+          if (
+            isMessagingBlockedError(realtimeError) ||
+            isMessagingBlockedError(fallbackError)
+          ) {
+            setSelectedConversation(current =>
+              current
+                ? {
+                    ...current,
+                    messagingBlocked: true,
+                    messagingBlockedReason: current.messagingBlockedReason || null,
+                  }
+                : current,
+            );
+            setConversations(current =>
+              sortConversations(
+                current.map(conversation =>
+                  conversation.id === activeConversation.id
+                    ? {
+                        ...conversation,
+                        messagingBlocked: true,
+                        messagingBlockedReason:
+                          conversation.messagingBlockedReason || null,
+                      }
+                    : conversation,
+                ),
+              ),
+            );
+          }
           throw realtimeError;
         }
       } finally {
