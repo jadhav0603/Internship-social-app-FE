@@ -12,6 +12,7 @@ import {
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Svg, {Line, Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {
   type MutualFriendUser,
@@ -26,14 +27,14 @@ type SuggestedUser = MutualFriendUser & {
   requestId?: string;
 };
 
-const CloseIcon = () => (
+const CloseIcon = ({color}: {color: string}) => (
   <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
     <Line
       x1="18"
       y1="6"
       x2="6"
       y2="18"
-      stroke={Colors.text.secondary}
+      stroke={color}
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -42,7 +43,7 @@ const CloseIcon = () => (
       y1="6"
       x2="18"
       y2="18"
-      stroke={Colors.text.secondary}
+      stroke={color}
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -53,21 +54,21 @@ const UserPlusIcon = () => (
   <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
     <Path
       d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M20 8v6M23 11h-6"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -93,6 +94,7 @@ type SuggestedCardProps = {
   onAddFriend: (userId: string) => void;
   onCancelRequest: (userId: string) => void;
   onPress: (user: SuggestedUser) => void;
+  cardStyle?: object;
 };
 
 const SuggestedCard: React.FC<SuggestedCardProps> = ({
@@ -100,9 +102,10 @@ const SuggestedCard: React.FC<SuggestedCardProps> = ({
   onAddFriend,
   onCancelRequest,
   onPress,
+  cardStyle,
 }) => (
   <TouchableOpacity
-    style={styles.card}
+    style={[styles.card, cardStyle]}
     activeOpacity={0.8}
     onPress={() => onPress(user)}>
     {user.photoURL ? (
@@ -132,6 +135,7 @@ const SuggestedCard: React.FC<SuggestedCardProps> = ({
 const ItemSeparator = () => <View style={styles.separator} />;
 
 export const SuggestedUsersRow: React.FC = () => {
+  const {isDarkMode} = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const setHasSentFriendRequest = useNotificationStore(
@@ -244,6 +248,7 @@ export const SuggestedUsersRow: React.FC = () => {
     [navigation],
   );
 
+  const cardStyle = !isDarkMode ? styles.cardLight : undefined;
   const renderItem: ListRenderItem<SuggestedUser> = useCallback(
     ({item}) => (
       <SuggestedCard
@@ -251,24 +256,28 @@ export const SuggestedUsersRow: React.FC = () => {
         onAddFriend={handleAddFriend}
         onCancelRequest={handleCancelRequest}
         onPress={handlePress}
+        cardStyle={cardStyle}
       />
     ),
-    [handleAddFriend, handleCancelRequest, handlePress],
+    [cardStyle, handleAddFriend, handleCancelRequest, handlePress],
   );
 
   if (dismissed || (!loading && users.length === 0)) {
     return null;
   }
 
+  const dismissColor = isDarkMode ? Colors.text.secondary : 'rgba(11,13,18,0.64)';
+  const wrapperStyle = [styles.wrapper, !isDarkMode ? styles.wrapperLight : null];
+
   return (
-    <View style={styles.wrapper}>
+    <View style={wrapperStyle}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>People you may know</Text>
         <TouchableOpacity
           style={styles.dismissBtn}
           onPress={() => setDismissed(true)}
           hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-          <CloseIcon />
+          <CloseIcon color={dismissColor} />
         </TouchableOpacity>
       </View>
 
@@ -304,6 +313,10 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.08)',
+  },
+  wrapperLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   header: {
     flexDirection: 'row',
@@ -342,6 +355,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.1)',
+  },
+  cardLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
   cardAvatar: {
     width: 56,
@@ -383,7 +400,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text.primary,
+    color: '#FFFFFF',
   },
   addBtnTextSent: {
     color: Colors.accent.purple,

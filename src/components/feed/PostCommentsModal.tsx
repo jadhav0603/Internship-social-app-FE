@@ -44,6 +44,7 @@ import {
 import { SocialAvatar } from './SocialAvatar';
 import { MentionSuggestionList } from './MentionSuggestionList';
 import { useMentionComposer } from '../../hooks/useMentionComposer';
+import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
 import { type RootStackParamList } from '../../navigation/RootNavigator';
 import {
   getCommentActionVisibility,
@@ -614,7 +615,16 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const [scrollTargetCommentId, setScrollTargetCommentId] = useState<
     string | null
   >(null);
-  const [keyboardOffset, setKeyboardOffset] = useState(0);
+
+  const {
+    rootRef,
+    keyboardOffset,
+    maxAvailableHeight,
+    onSheetLayout,
+  } = useKeyboardSheetFix({
+    minHeight: 280,
+    topGap: 12,
+  });
 
   // ── Mention Composer ─────────────────────────────────────────────────────
   const {
@@ -627,41 +637,6 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     insertMention,
     clearComposer,
   } = useMentionComposer();
-
-  useEffect(() => {
-    const keyboardShowEvent =
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const keyboardHideEvent =
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const handleKeyboardShow = (event: any) => {
-      setKeyboardOffset(
-        getKeyboardOverlap({
-          windowHeight: modalHeight,
-          insetsBottom: insets.bottom,
-          endCoordinates: event?.endCoordinates,
-        }),
-      );
-    };
-
-    const handleKeyboardHide = () => {
-      setKeyboardOffset(0);
-    };
-
-    const showSubscription = Keyboard.addListener(
-      keyboardShowEvent,
-      handleKeyboardShow,
-    );
-    const hideSubscription = Keyboard.addListener(
-      keyboardHideEvent,
-      handleKeyboardHide,
-    );
-
-    return () => {
-      showSubscription.remove();
-      hideSubscription.remove();
-    };
-  }, [insets.bottom, modalHeight]);
 
   useEffect(() => {
     if (!visible) {
@@ -1363,9 +1338,12 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const composerBottomOffset =
     Platform.OS === 'ios'
       ? getComposerBottomOffset(keyboardOffset, KEYBOARD_COMPOSER_GAP)
-      : keyboardOffset;
-  const androidSheetCompensation =
-    Platform.OS === 'android' ? keyboardOffset : 0;
+      : 0; // Android: translateY already moved sheet above keyboard — NO extra lift
+
+  const androidSheetTranslateY =
+    Platform.OS === 'android' ? -keyboardOffset : 0;
+  
+  const dynamicSheetHeight = maxAvailableHeight ?? sheetHeight;
 
   return (
     <Modal
@@ -1382,15 +1360,17 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       backdropTransitionOutTiming={0}
       propagateSwipe
     >
-      <View
-        style={[
-          styles.sheet,
-          {
-            height: sheetHeight,
-            transform: [{ translateY: androidSheetCompensation }],
-          },
-        ]}
-      >
+      <View ref={rootRef} style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <View
+          onLayout={onSheetLayout}
+          style={[
+            styles.sheet,
+            {
+              height: dynamicSheetHeight,
+              transform: [{ translateY: androidSheetTranslateY }],
+            },
+          ]}
+        >
         <View style={styles.handle} />
         <View style={styles.header}>
           <View style={styles.headerSpacer} />
@@ -1469,7 +1449,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               <View style={styles.stateWrap}>
                 <Text style={styles.emptyTitle}>No comments yet</Text>
                 <Text style={styles.emptyText}>
-                  Start the conversation and make this post feel alive.
+                  Start the conversation.
                 </Text>
               </View>
             }
@@ -1609,6 +1589,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             </Pressable>
           </View>
         </View>
+      </View>
       </View>
 
       <Modal

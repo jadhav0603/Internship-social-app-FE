@@ -1,5 +1,6 @@
 import React from 'react';
 import {Image, StyleSheet, Text, View, TouchableOpacity} from 'react-native';
+import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme/colors';
 
 type MutualUser = {
@@ -23,6 +24,7 @@ export const MutualFriendsRow: React.FC<MutualFriendsRowProps> = ({
   totalCount,
   onPress,
 }) => {
+  const {isDarkMode} = useTheme();
   if (totalCount === 0 || mutualFriends.length === 0) {
     return null;
   }
@@ -50,6 +52,7 @@ export const MutualFriendsRow: React.FC<MutualFriendsRowProps> = ({
             key={user.id}
             style={[
               styles.avatarBorder,
+              !isDarkMode ? styles.avatarBorderLight : null,
               {
                 position: 'absolute',
                 left: index * (AVATAR_SIZE - AVATAR_OVERLAP),
@@ -73,7 +76,7 @@ export const MutualFriendsRow: React.FC<MutualFriendsRowProps> = ({
       </View>
 
       {/* Label */}
-      <Text style={styles.label} numberOfLines={2}>
+      <Text style={[styles.label, !isDarkMode ? styles.labelLight : null]} numberOfLines={2}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -103,6 +106,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  avatarBorderLight: {
+    borderColor: 'rgba(11,13,18,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.96)',
+  },
   avatar: {
     width: AVATAR_SIZE,
     height: AVATAR_SIZE,
@@ -123,5 +130,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.text.secondary,
     lineHeight: 16,
+  },
+  labelLight: {
+    color: 'rgba(11,13,18,0.72)',
   },
 });

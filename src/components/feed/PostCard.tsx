@@ -213,7 +213,7 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   <Text
                     style={[styles.captionUser, dynamicTypography.primary]}
                     onPress={onPressProfile ? handlePressProfile : undefined}>
-                    {post.user.username}{' '}
+                    {post.user.displayName}{' '}
                   </Text>
                   {caption}
                 </Text>
