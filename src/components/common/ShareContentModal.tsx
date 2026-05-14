@@ -485,23 +485,18 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
   },
-  /* Outer ring — 2.5 px border, transparent by default */
+  /* Avatar circle — no border, just the image */
   avatarRing: {
     width: 60,
     height: 60,
     borderRadius: 30,
-    borderWidth: 2.5,
-    borderColor: 'transparent',
-    padding: 2,
     backgroundColor: 'rgba(255,255,255,0.06)',
     overflow: 'hidden',
   },
   avatarRingSelected: {
-    borderColor: Colors.accent.purple,
     backgroundColor: 'rgba(123,97,255,0.12)',
   },
   avatarRingSent: {
-    borderColor: Colors.success,
     backgroundColor: 'rgba(76,217,100,0.10)',
   },
   /* Avatar image fills the ring */
