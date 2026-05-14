@@ -3,6 +3,11 @@
 // ─────────────────────────────────────────────
 
 export { Colors }    from './colors';
+export {
+  COVER_THEME_PRESETS,
+  DEFAULT_PROFILE_COVER_THEME,
+  resolveCoverThemePreset,
+} from './coverThemes';
 export { Gradients } from './gradients';
 export { Spacing }   from './spacing';
 export { Radius }    from './radius';
