@@ -179,9 +179,9 @@ export const PostImage: React.FC<PostImageProps> = ({
       >
         {isVideo ? (
           <>
-          {shouldPlay ? (
+            {shouldPlay ? (
               <Video
-                source={{ uri }}
+                source={{uri}}
                 style={StyleSheet.absoluteFill}
                 pointerEvents="none"
                 useTextureView
@@ -199,21 +199,21 @@ export const PostImage: React.FC<PostImageProps> = ({
                 onLoad={() => setLoading(false)}
                 onError={() => setLoading(false)}
               />
+            ) : (
+              <Image
+                source={{uri: fallbackImageUri}}
+                style={StyleSheet.absoluteFill}
+                resizeMode="cover"
+                onLoad={() => setLoading(false)}
+                onError={() => setLoading(false)}
+              />
+            )}
 
             {showIndicator && (
               <Animated.View style={[styles.indicatorOverlay, indicatorStyle]}>
                 {isManualPaused ? <PauseIcon /> : <PlayIcon />}
               </Animated.View>
             )}
-          ) : (
-            <Image
-              source={{ uri: fallbackImageUri }}
-              style={StyleSheet.absoluteFill}
-              resizeMode="cover"
-              onLoad={() => setLoading(false)}
-              onError={() => setLoading(false)}
-            />
-          )}
 
             <Pressable
               style={styles.soundButton}
@@ -225,7 +225,7 @@ export const PostImage: React.FC<PostImageProps> = ({
           </>
         ) : (
           <FastImage
-            source={{ 
+            source={{
               uri: fallbackImageUri,
               priority: FastImage.priority.normal,
               cache: FastImage.cacheControl.immutable,
@@ -233,7 +233,7 @@ export const PostImage: React.FC<PostImageProps> = ({
             style={StyleSheet.absoluteFill}
             resizeMode={FastImage.resizeMode.cover}
             onLoad={() => setLoading(false)}
-          onError={() => setLoading(false)}
+            onError={() => setLoading(false)}
           />
         )}
       </DoubleTapToLike>

@@ -260,10 +260,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut}) => {
     !profileIdentifier ||
       (profileFirebaseUid && profileFirebaseUid === user?.uid),
   );
-  const initialProfile = isOwnProfileFromRoute ? getCachedProfile() : null;
-  const initialProfilePosts = isOwnProfileFromRoute
-    ? getCachedProfilePosts(user?.uid || 'me')
-    : [];
+  const initialProfile = useMemo(
+    () =>
+      isOwnProfileFromRoute
+        ? getCachedProfile()
+        : createFallbackProfile({
+            displayName: profileDisplayName || 'Profile',
+            firebaseUid: profileFirebaseUid,
+            userId: profileUserId,
+          }),
+    [
+      isOwnProfileFromRoute,
+      profileDisplayName,
+      profileFirebaseUid,
+      profileUserId,
+    ],
+  );
+  const initialProfilePosts = useMemo(
+    () => (isOwnProfileFromRoute ? getCachedProfilePosts(user?.uid || 'me') : []),
+    [isOwnProfileFromRoute, user?.uid],
+  );
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);

@@ -34,6 +34,7 @@ export type SearchResultsRouteParams = {
 
 export type ReelsRouteParams = {
   source?: 'shared';
+  focusReelId?: string;
   sharedReel?: {
     postId?: string;
     videoUrl: string;

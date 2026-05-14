@@ -233,7 +233,7 @@ export const uploadChatImages = async (
 
 export const fetchChatUsers = () =>
   callChatApi<{
-    items: Array<{
+    items?: Array<{
       id: string;
       firebaseUid?: string;
       displayName: string;
@@ -241,8 +241,8 @@ export const fetchChatUsers = () =>
       photoURL: string;
       lastLoginAt?: string;
     }>;
-  }>('/friends/list-friends?page=1&limit=50').then(data =>
-    data.items.map(item => ({
+  }>('/chat/users?limit=50').then(data =>
+    (Array.isArray(data) ? data : data.items || []).map((item: any) => ({
       id: item.id,
       firebaseUid: item.firebaseUid || '',
       email: item.email,

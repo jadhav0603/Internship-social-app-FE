@@ -11,7 +11,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import auth from '@react-native-firebase/auth';
 import {fetchChatUsers, shareContentToChats} from '../../services/chatmessaging/chatApi';
+import {reelsApi} from '../../api/reelsApi';
+import {getCachedProfile} from '../../services/profile';
 import {showToast, hideToast} from './ThemedToast';
 import {Colors} from '../../theme/colors';
 import {Fonts} from '../../theme/fonts';
@@ -139,11 +142,17 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
     const toastId = showToast('Sending post...', 'loading');
     
     try {
-      const result = await shareContentToChats({
-        postId,
-        contentType,
-        recipientUserIds,
-      });
+      const senderId = getCachedProfile()?.id || auth().currentUser?.uid || '';
+      const result: any = contentType === 'reel'
+        ? await reelsApi.shareReel(postId, {
+            senderId,
+            receiverIds: recipientUserIds,
+          })
+        : await shareContentToChats({
+          postId,
+            contentType,
+            recipientUserIds,
+          });
 
       hideToast(toastId);
       showToast('Post sent!', 'success');
@@ -155,7 +164,14 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       });
       setSentUserIds(newSent);
       
-      onShareComplete?.(result.sharesCount);
+      const sharesCount =
+        typeof result?.data?.sharesCount === 'number'
+          ? result.data.sharesCount
+          : typeof result?.sharesCount === 'number'
+            ? result.sharesCount
+            : recipientUserIds.length;
+
+      onShareComplete?.(sharesCount);
       
       // Close immediately after success without toast
       handleClose();
@@ -288,7 +304,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'transparent',
   },
   backdropPress: {
     flex: 1,

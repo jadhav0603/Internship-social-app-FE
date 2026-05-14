@@ -1,4 +1,5 @@
 import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
+import {StackActions} from '@react-navigation/native';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
 
@@ -34,10 +35,22 @@ const navigateToRootRoute = <
   routeName: TRouteName,
   params: RootStackParamList[TRouteName],
 ) => {
-  const parentNavigation = navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
-  const targetNavigation = parentNavigation || navigation;
+  if (routeName === 'UserProfile') {
+    const rootNavigation =
+      navigation
+        .getParent()
+        ?.getParent<NativeStackNavigationProp<RootStackParamList>>();
 
-  (targetNavigation as any).navigate(routeName, params);
+    if (rootNavigation) {
+      rootNavigation.dispatch(StackActions.popTo(routeName, params));
+      return;
+    }
+
+    navigation.navigate(routeName, params);
+    return;
+  }
+
+  navigation.navigate(routeName, params);
 };
 
 export const createSearchResultActionMapper = (

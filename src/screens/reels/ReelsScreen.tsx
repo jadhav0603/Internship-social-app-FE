@@ -12,9 +12,7 @@ import {
   PanResponder,
 } from 'react-native';
 import auth from '@react-native-firebase/auth';
-import { useIsFocused, useRoute, type RouteProp, useNavigation } from '@react-navigation/native';
-import { useRoute, type RouteProp } from '@react-navigation/native';
-import { RootStackParamList } from '../../navigation/RootNavigator';
+import {StackActions, useIsFocused, useRoute, type RouteProp, useNavigation} from '@react-navigation/native';
 import { ShareContentModal } from '../../components/common/ShareContentModal';
 import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
@@ -88,6 +86,28 @@ const getCommentsPayload = (response: any) => {
     items: Array.isArray(data?.items) ? data.items : [],
     total: typeof data?.total === 'number' ? data.total : Array.isArray(data?.items) ? data.items.length : 0,
   };
+};
+
+const getReelItems = (response: any): Reel[] => {
+  const data = getResponseData(response);
+
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (Array.isArray(data?.data)) {
+    return data.data;
+  }
+
+  if (Array.isArray(data?.items)) {
+    return data.items;
+  }
+
+  if (Array.isArray(data?.posts)) {
+    return data.posts;
+  }
+
+  return [];
 };
 
 const getAuthorName = (comment: ReelComment) =>
@@ -188,6 +208,7 @@ export const ReelsScreen = () => {
     () => buildSharedReelPreview(route.params),
     [route.params],
   );
+  const focusReelId = route.params?.focusReelId;
   const {
     reels,
     setReels,
@@ -229,6 +250,7 @@ export const ReelsScreen = () => {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [activeShareReelId, setActiveShareReelId] = useState<string | null>(null);
   const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
+  const [isNavigatingToProfile, setIsNavigatingToProfile] = useState(false);
   const [friendshipStateByAuthorId, setFriendshipStateByAuthorId] = useState<Record<string, FriendshipState>>({});
   const [processingFriendIds, setProcessingFriendIds] = useState<Record<string, boolean>>({});
   const shareSheetY = useRef(new Animated.Value(0)).current;
@@ -236,26 +258,27 @@ export const ReelsScreen = () => {
   const isFetchingRef = useRef(false);
   const flatListRef = useRef<FlatList>(null);
 
-  const route = useRoute<RouteProp<RootStackParamList, 'MainTabs'>>();
-  const focusReelId = (route.params as any)?.params?.focusReelId || (route.params as any)?.focusReelId;
+  const displayReels = useMemo(
+    () => (sharedReelPreview ? [sharedReelPreview, ...resolvedReels] : resolvedReels),
+    [resolvedReels, sharedReelPreview],
+  );
 
   useEffect(() => {
-    if (!focusReelId || reels.length === 0) return;
-
-    const reelIndex = reels.findIndex(r => r.id === focusReelId);
-    if (reelIndex >= 0) {
-      flatListRef.current?.scrollToIndex({
-        index: reelIndex,
-        animated: true,
-      });
-      setViewableIndex(reelIndex);
+    if (!focusReelId || sharedReelPreview || resolvedReels.length === 0) {
+      return;
     }
-  }, [focusReelId, reels]);
 
-  const displayReels = useMemo(
-    () => (sharedReelPreview ? [sharedReelPreview, ...reels] : reels),
-    [reels, sharedReelPreview],
-  );
+    const targetIndex = resolvedReels.findIndex((reel) => reel.id === focusReelId);
+
+    if (targetIndex < 0) {
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToIndex({ index: targetIndex, animated: false });
+      setViewableIndex(targetIndex);
+    });
+  }, [focusReelId, resolvedReels]);
 
   // ─── Fetch reels logic ──────────────────────────────────────────────────
   const fetchReels = useCallback(
@@ -271,8 +294,9 @@ export const ReelsScreen = () => {
         const targetPage = isInitial ? 1 : page;
         const response = await reelsApi.getFeed(targetPage, REELS_PAGE_SIZE);
 
-        if (response && Array.isArray(response.data)) {
-          const playableReels = response.data.filter(isPlayableReel);
+        const playableReels = getReelItems(response).filter(isPlayableReel);
+
+        if (playableReels.length > 0) {
           if (isInitial) {
             setReels(playableReels);
           } else {
@@ -299,6 +323,12 @@ export const ReelsScreen = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reels.length]);
+
+  useEffect(() => {
+    if (isFocused) {
+      setIsNavigatingToProfile(false);
+    }
+  }, [isFocused]);
 
   const refreshReelsFromTop = useCallback(() => {
     listRef.current?.scrollToOffset({offset: 0, animated: true});
@@ -327,10 +357,13 @@ export const ReelsScreen = () => {
   const viewabilityConfig = useMemo(() => ({
     itemVisiblePercentThreshold: 50,
   }), []);
-  const activeVisibleReel = resolvedReels[viewableIndex];
+  const activeVisibleReel = displayReels[viewableIndex];
   const activeVisibleReelId = activeVisibleReel?.id;
   const activeVisibleReelIsLiked = activeVisibleReel?.isLiked ?? false;
   const activeVisibleReelLikes = activeVisibleReel?.likesCount ?? 0;
+  const isSharedPreviewVisible = Boolean(
+    sharedReelPreview && activeVisibleReel?.id === sharedReelPreview.id,
+  );
   const activeVisibleReelFallbackRef = useRef({
     isLiked: activeVisibleReelIsLiked,
     likesCount: activeVisibleReelLikes,
@@ -559,6 +592,7 @@ export const ReelsScreen = () => {
   }, [navigation]);
 
   const openAuthorProfile = useCallback((reel: Reel) => {
+    const authorId = reel.author?.id || reel.author?.firebaseUid;
     const authorFirebaseUid = reel.author?.firebaseUid;
     const isOwnReel = Boolean(
       currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
@@ -569,17 +603,44 @@ export const ReelsScreen = () => {
       return;
     }
 
-    navigation.navigate('UserProfile', {
-      userId: reel.author?.id,
-      firebaseUid: authorFirebaseUid,
+    if (!authorId) {
+      return;
+    }
+
+    const params = {
+      userId: authorId,
+      firebaseUid: authorFirebaseUid || undefined,
       displayName: reel.author?.displayName,
-      source: 'internal',
+      source: 'internal' as const,
+    };
+
+    setIsNavigatingToProfile(true);
+
+    const rootNavigation =
+      navigation
+        .getParent()
+        ?.getParent<NativeStackNavigationProp<RootStackParamList>>();
+
+    requestAnimationFrame(() => {
+      if (rootNavigation) {
+        rootNavigation.dispatch(StackActions.popTo('UserProfile', params));
+        return;
+      }
+
+      navigation.navigate('UserProfile', params);
     });
   }, [currentFirebaseUid, navigation]);
 
   const openComments = useCallback((reelId: string) => {
     setActiveCommentReelId(reelId);
   }, []);
+
+  const openRelatedDetails = useCallback((reelId: string) => {
+    setActiveDetailsReelId(reelId);
+    if (!commentsByReel[reelId]) {
+      fetchComments(reelId);
+    }
+  }, [commentsByReel, fetchComments]);
 
   const activeShareReel = useMemo(() =>
     resolvedReels.find(r => r.id === activeShareReelId) || null
@@ -684,12 +745,6 @@ export const ReelsScreen = () => {
     : null;
   const activeDetailsComments = activeDetailsReelId ? commentsByReel[activeDetailsReelId] || [] : [];
   const activeDetailsFlatComments = flattenComments(activeDetailsComments);
-  const openRelatedDetails = useCallback((reelId: string) => {
-    setActiveDetailsReelId(reelId);
-    if (!commentsByReel[reelId]) {
-      fetchComments(reelId);
-    }
-  }, [commentsByReel, fetchComments]);
   const handleCommentPostUpdate = useCallback(
     (postId: string, updater: (post: Post) => Post) => {
       const sourceReel = resolvedReels.find((reel) => reel.id === postId);
@@ -722,6 +777,15 @@ export const ReelsScreen = () => {
     );
   }
 
+  if (isNavigatingToProfile) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <StatusBar barStyle="light-content" translucent />
+        <ActivityIndicator size="large" color="#ffffff" />
+      </View>
+    );
+  }
+
   if (error && displayReels.length === 0) {
     return (
       <View style={[styles.container, styles.centered]}>
@@ -746,7 +810,7 @@ export const ReelsScreen = () => {
       </TouchableOpacity>
       <FlatList
         ref={flatListRef}
-        data={resolvedReels}
+        data={displayReels}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         pagingEnabled

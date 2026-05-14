@@ -1134,7 +1134,17 @@ const ChatMessagingScreen = () => {
       if (content.contentType === 'reel') {
         navigation.navigate('MainTabs', {
           screen: 'Reels',
-          params: {focusReelId: content.postId},
+          params: {
+            source: 'shared',
+            focusReelId: content.postId,
+            sharedReel: {
+              postId: content.postId,
+              videoUrl: content.mediaUrl,
+              thumbnailUrl: content.thumbnailUrl,
+              senderId: content.authorId,
+              senderName: content.authorName,
+            },
+          },
         });
       } else {
         navigation.navigate('MainTabs', {
