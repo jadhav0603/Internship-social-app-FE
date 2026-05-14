@@ -1,10 +1,20 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import auth from '@react-native-firebase/auth';
-import {type RouteProp, useNavigation, useRoute} from '@react-navigation/native';
-import {NativeStackNavigationProp} from '@react-navigation/native-stack';
-import {Alert} from 'react-native';
-import {RootStackParamList} from '../../navigation/RootNavigator';
-import {getBackendUserProfile} from '../../services/backendAuth';
+import {
+  type RouteProp,
+  useNavigation,
+  useRoute,
+} from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Alert } from 'react-native';
+import { RootStackParamList } from '../../navigation/RootNavigator';
+import { getBackendUserProfile } from '../../services/backendAuth';
 import {
   clearConversation,
   deleteConversationMessages,
@@ -34,12 +44,10 @@ import {
   type RealtimeMessagePayload,
   type TypingPayload,
 } from '../../services/chatmessaging/chatSocketManager';
-import {CHAT_SOCKET_EVENTS} from '../../services/chatmessaging/socketEvents';
-import {useChatStore} from '../../store/chatStore';
+import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
+import { useChatStore } from '../../store/chatStore';
 import ChatConversationScreen from './ChatConversationScreen';
 import ChatListScreen from './ChatListScreen';
-
-
 
 const sortConversations = (items: ChatConversationSummary[]) =>
   [...items].sort((left, right) => {
@@ -97,7 +105,10 @@ const applyReceiptWindowToMessage = (
     return message;
   }
 
-  if (message.deliveryStatus === 'failed' || message.deliveryStatus === 'sending') {
+  if (
+    message.deliveryStatus === 'failed' ||
+    message.deliveryStatus === 'sending'
+  ) {
     return message;
   }
 
@@ -114,7 +125,9 @@ const applyReceiptWindowToMessage = (
       ...message,
       deliveryStatus: 'seen',
       deliveredAt:
-        message.deliveredAt || receiptWindow.deliveredAt || receiptWindow.seenAt,
+        message.deliveredAt ||
+        receiptWindow.deliveredAt ||
+        receiptWindow.seenAt,
       seenAt: receiptWindow.seenAt || message.seenAt || null,
     };
   }
@@ -318,10 +331,11 @@ const ChatMessagingScreen = () => {
     setActiveConversationId,
     upsertConversationPreferences,
     upsertConversationUnread,
-  } =
-    useChatStore();
+  } = useChatStore();
   const [currentUserId, setCurrentUserId] = useState('');
-  const [conversations, setConversations] = useState<ChatConversationSummary[]>([]);
+  const [conversations, setConversations] = useState<ChatConversationSummary[]>(
+    [],
+  );
   const [users, setUsers] = useState<ChatDirectoryUser[]>([]);
   const [selectedConversation, setSelectedConversation] =
     useState<ChatConversationSummary | null>(null);
@@ -366,8 +380,8 @@ const ChatMessagingScreen = () => {
     const routeTargetKey = routeConversationId
       ? `conversation:${routeConversationId}`
       : routeParticipantUserId
-        ? `participant:${routeParticipantUserId}`
-        : '';
+      ? `participant:${routeParticipantUserId}`
+      : '';
 
     if (!routeTargetKey) {
       openedRouteTargetRef.current = '';
@@ -382,71 +396,83 @@ const ChatMessagingScreen = () => {
     }
   }, [routeConversationId, routeParticipantUserId]);
 
-  const refreshChatDirectory = useCallback(async (options?: {silent?: boolean}) => {
-    setDirectoryLoading(true);
+  const refreshChatDirectory = useCallback(
+    async (options?: { silent?: boolean }) => {
+      setDirectoryLoading(true);
 
-    try {
-      const [conversationResponse, directoryUsers] = await Promise.all([
-        fetchConversations(),
-        fetchChatUsers(),
-      ]);
+      try {
+        const [conversationResponse, directoryUsers] = await Promise.all([
+          fetchConversations(),
+          fetchChatUsers(),
+        ]);
 
-      const sorted = sortConversations(conversationResponse.items);
-      setConversations(sorted);
-      setUsers(
-        directoryUsers.map(user => {
-          const existingConversation = sorted.find(
-            conversation => conversation.otherParticipant.id === user.id,
-          );
+        const sorted = sortConversations(conversationResponse.items);
+        setConversations(sorted);
+        setUsers(
+          directoryUsers.map(user => {
+            const existingConversation = sorted.find(
+              conversation => conversation.otherParticipant.id === user.id,
+            );
 
-          return {
-            ...user,
-            existingConversationId: existingConversation?.id || null,
-          };
-        }),
-      );
-      hydrateUnread(sorted);
-    } catch (error) {
-      if (!options?.silent) {
-        const message =
-          error instanceof Error
-            ? error.message
-            : 'Unable to refresh chats right now.';
-        Alert.alert('Chat unavailable', message);
+            return {
+              ...user,
+              existingConversationId: existingConversation?.id || null,
+            };
+          }),
+        );
+        hydrateUnread(sorted);
+      } catch (error) {
+        if (!options?.silent) {
+          const message =
+            error instanceof Error
+              ? error.message
+              : 'Unable to refresh chats right now.';
+          Alert.alert('Chat unavailable', message);
+        }
+      } finally {
+        setDirectoryLoading(false);
       }
-    } finally {
-      setDirectoryLoading(false);
-    }
-  }, [hydrateUnread]);
+    },
+    [hydrateUnread],
+  );
 
-  const applyRealtimePayload = useCallback((payload: RealtimeMessagePayload) => {
-    const messageWithClientId: ChatMessage = {
-      ...payload.message,
-      clientMessageId: payload.meta?.clientMessageId || payload.message.clientMessageId || null,
-    };
+  const applyRealtimePayload = useCallback(
+    (payload: RealtimeMessagePayload) => {
+      const messageWithClientId: ChatMessage = {
+        ...payload.message,
+        clientMessageId:
+          payload.meta?.clientMessageId ||
+          payload.message.clientMessageId ||
+          null,
+      };
 
-    setConversations(current => {
-      const updated = upsertConversationSummary(current, payload.conversation);
-      hydrateUnread(updated);
-      return updated;
-    });
+      setConversations(current => {
+        const updated = upsertConversationSummary(
+          current,
+          payload.conversation,
+        );
+        hydrateUnread(updated);
+        return updated;
+      });
 
-    if (selectedConversationRef.current?.id !== payload.conversationId) {
-      return;
-    }
+      if (selectedConversationRef.current?.id !== payload.conversationId) {
+        return;
+      }
 
-    setSelectedConversation(payload.conversation);
-    setMessages(current =>
-      applyConversationReceipts(
-        upsertMessage(current, messageWithClientId),
-        payload.conversation,
-        currentUserIdRef.current,
-      ),
-    );
-  }, [hydrateUnread]);
+      setSelectedConversation(payload.conversation);
+      setMessages(current =>
+        applyConversationReceipts(
+          upsertMessage(current, messageWithClientId),
+          payload.conversation,
+          currentUserIdRef.current,
+        ),
+      );
+    },
+    [hydrateUnread],
+  );
 
   const syncSelectedConversationState = useCallback(
-    async (conversationId: string, options?: {silent?: boolean}) => {
+    async (conversationId: string, options?: { silent?: boolean }) => {
       if (!conversationId) {
         return;
       }
@@ -532,7 +558,7 @@ const ChatMessagingScreen = () => {
 
         setCurrentUserId(backendUser.id);
         await ensureChatSocketConnected();
-        await refreshChatDirectory({silent: true});
+        await refreshChatDirectory({ silent: true });
       } catch (error) {
         if (!active) {
           return;
@@ -621,7 +647,9 @@ const ChatMessagingScreen = () => {
         }
 
         setTypingUserName(
-          payload.isTyping ? payload.user.displayName || payload.user.email : null,
+          payload.isTyping
+            ? payload.user.displayName || payload.user.email
+            : null,
         );
       },
     );
@@ -635,13 +663,15 @@ const ChatMessagingScreen = () => {
         return;
       }
 
-      const syncKey = `${event.socketId}:${event.recovered ? 'recovered' : 'fresh'}`;
+      const syncKey = `${event.socketId}:${
+        event.recovered ? 'recovered' : 'fresh'
+      }`;
       if (lastReconnectSyncAtRef.current === syncKey) {
         return;
       }
 
       lastReconnectSyncAtRef.current = syncKey;
-      refreshChatDirectory({silent: true}).catch(() => {});
+      refreshChatDirectory({ silent: true }).catch(() => {});
 
       if (selectedConversationRef.current?.id) {
         syncSelectedConversationState(selectedConversationRef.current.id, {
@@ -656,7 +686,9 @@ const ChatMessagingScreen = () => {
       active = false;
 
       if (selectedConversationRef.current) {
-        leaveConversationRoom(selectedConversationRef.current.id).catch(() => {});
+        leaveConversationRoom(selectedConversationRef.current.id).catch(
+          () => {},
+        );
       }
 
       unsubscribeMessageNew();
@@ -675,12 +707,21 @@ const ChatMessagingScreen = () => {
   ]);
 
   useEffect(() => {
-    if (!selectedConversation?.id || isPendingConversation(selectedConversation)) {
+    if (
+      !selectedConversation?.id ||
+      isPendingConversation(selectedConversation)
+    ) {
       return;
     }
 
-    syncSelectedConversationState(selectedConversation.id, {silent: true}).catch(() => {});
-  }, [selectedConversation, selectedConversation?.id, syncSelectedConversationState]);
+    syncSelectedConversationState(selectedConversation.id, {
+      silent: true,
+    }).catch(() => {});
+  }, [
+    selectedConversation,
+    selectedConversation?.id,
+    syncSelectedConversationState,
+  ]);
 
   const openConversation = useCallback(
     async (params: {
@@ -720,7 +761,7 @@ const ChatMessagingScreen = () => {
           setUsers(current =>
             current.map(user =>
               user.id === detail.conversation.otherParticipant.id
-                ? {...user, existingConversationId: detail.conversation.id}
+                ? { ...user, existingConversationId: detail.conversation.id }
                 : user,
             ),
           );
@@ -797,7 +838,9 @@ const ChatMessagingScreen = () => {
 
           if (directoryUser) {
             setMessages([]);
-            setSelectedConversation(buildPendingConversationSummary(directoryUser));
+            setSelectedConversation(
+              buildPendingConversationSummary(directoryUser),
+            );
             lastReadAtRef.current = null;
             return;
           }
@@ -857,8 +900,8 @@ const ChatMessagingScreen = () => {
     const routeTargetKey = routeConversationId
       ? `conversation:${routeConversationId}`
       : routeParticipantUserId
-        ? `participant:${routeParticipantUserId}`
-        : '';
+      ? `participant:${routeParticipantUserId}`
+      : '';
 
     if (!routeTargetKey || !currentUserId || conversationLoading) {
       return;
@@ -870,7 +913,8 @@ const ChatMessagingScreen = () => {
         selectedConversationRef.current.otherParticipant?.id || '';
 
       if (
-        (routeConversationId && selectedConversationId === routeConversationId) ||
+        (routeConversationId &&
+          selectedConversationId === routeConversationId) ||
         (!routeConversationId &&
           routeParticipantUserId &&
           selectedParticipantId === routeParticipantUserId)
@@ -947,7 +991,9 @@ const ChatMessagingScreen = () => {
 
     typingStateRef.current = isTyping;
 
-    emitTypingState(selectedConversationRef.current.id, isTyping).catch(() => {});
+    emitTypingState(selectedConversationRef.current.id, isTyping).catch(
+      () => {},
+    );
   }, []);
 
   const handleSendMessage = useCallback(
@@ -974,7 +1020,8 @@ const ChatMessagingScreen = () => {
       const clientMessageId = `client-${Date.now()}-${Math.random()
         .toString(36)
         .slice(2, 10)}`;
-      optimisticMessageIdByClientIdRef.current[clientMessageId] = clientMessageId;
+      optimisticMessageIdByClientIdRef.current[clientMessageId] =
+        clientMessageId;
       const optimisticMessage = createTempMessage(
         activeConversation.id || `pending-${participantUserId}`,
         currentUserIdRef.current,
@@ -985,7 +1032,9 @@ const ChatMessagingScreen = () => {
       setSending(true);
       setMessages(current => upsertMessage(current, optimisticMessage));
       setSelectedConversation(current =>
-        current ? buildOptimisticConversation(current, optimisticMessage) : current,
+        current
+          ? buildOptimisticConversation(current, optimisticMessage)
+          : current,
       );
 
       if (!pendingConversation) {
@@ -1000,8 +1049,12 @@ const ChatMessagingScreen = () => {
 
       try {
         const realtimePayload = await sendRealtimeMessage({
-          conversationId: pendingConversation ? undefined : activeConversation.id,
-          participantUserId: pendingConversation ? participantUserId : undefined,
+          conversationId: pendingConversation
+            ? undefined
+            : activeConversation.id,
+          participantUserId: pendingConversation
+            ? participantUserId
+            : undefined,
           clientMessageId,
           text: payload.text,
           attachments: payload.attachments,
@@ -1011,7 +1064,8 @@ const ChatMessagingScreen = () => {
         const confirmedMessage: ChatMessage = {
           ...realtimePayload.message,
           clientMessageId:
-            realtimePayload.meta?.clientMessageId || optimisticMessage.clientMessageId,
+            realtimePayload.meta?.clientMessageId ||
+            optimisticMessage.clientMessageId,
         };
 
         setSelectedConversation(realtimePayload.conversation);
@@ -1044,9 +1098,12 @@ const ChatMessagingScreen = () => {
 
         if (pendingConversation) {
           try {
-            const detail = await joinConversationRoom(realtimePayload.conversation.id, {
-              messageLimit: 50,
-            });
+            const detail = await joinConversationRoom(
+              realtimePayload.conversation.id,
+              {
+                messageLimit: 50,
+              },
+            );
 
             setSelectedConversation(detail.conversation);
             lastReadAtRef.current =
@@ -1070,7 +1127,7 @@ const ChatMessagingScreen = () => {
           setMessages(current =>
             current.map(message =>
               message.id === optimisticMessage.id
-                ? {...message, deliveryStatus: 'failed'}
+                ? { ...message, deliveryStatus: 'failed' }
                 : message,
             ),
           );
@@ -1120,7 +1177,7 @@ const ChatMessagingScreen = () => {
           setMessages(current =>
             current.map(message =>
               message.id === optimisticMessage.id
-                ? {...message, deliveryStatus: 'failed'}
+                ? { ...message, deliveryStatus: 'failed' }
                 : message,
             ),
           );
@@ -1134,7 +1191,7 @@ const ChatMessagingScreen = () => {
   );
 
   const handleDeleteMessages = useCallback(
-    async (params: {messageIds: string[]; scope: 'self' | 'everyone'}) => {
+    async (params: { messageIds: string[]; scope: 'self' | 'everyone' }) => {
       if (!selectedConversationRef.current) {
         return;
       }
@@ -1183,15 +1240,15 @@ const ChatMessagingScreen = () => {
         setSelectedConversation(null);
       }
 
-      await refreshChatDirectory({silent: true});
+      await refreshChatDirectory({ silent: true });
     },
     [refreshChatDirectory],
   );
 
-
-
   const handlePressSharedContent = useCallback(
-    (content: import('../../services/chatmessaging/chatApi').SharedContentPayload) => {
+    (
+      content: import('../../services/chatmessaging/chatApi').SharedContentPayload,
+    ) => {
       if (content.contentType === 'profile') {
         const targetUserId = content.userId || content.authorId;
 
@@ -1215,12 +1272,12 @@ const ChatMessagingScreen = () => {
       if (content.contentType === 'reel') {
         navigation.navigate('MainTabs', {
           screen: 'Reels',
-          params: {focusReelId: content.postId},
+          params: { focusReelId: content.postId },
         });
       } else {
         navigation.navigate('MainTabs', {
           screen: 'Home',
-          params: {sharedPostId: content.postId},
+          params: { sharedPostId: content.postId },
         });
       }
     },
@@ -1242,25 +1299,23 @@ const ChatMessagingScreen = () => {
         sortConversations(
           current.map(conversation =>
             conversation.id === conversationId
-              ? {...conversation, ...updates}
+              ? { ...conversation, ...updates }
               : conversation,
           ),
         ),
       );
       setSelectedConversation(current =>
-        current?.id === conversationId ? {...current, ...updates} : current,
+        current?.id === conversationId ? { ...current, ...updates } : current,
       );
 
-    if (updates.isMutedMessages !== undefined) {
-      upsertConversationPreferences(conversationId, {
-        isMutedMessages: updates.isMutedMessages,
-      });
-    }
-  },
-  [upsertConversationPreferences],
-);
-
-
+      if (updates.isMutedMessages !== undefined) {
+        upsertConversationPreferences(conversationId, {
+          isMutedMessages: updates.isMutedMessages,
+        });
+      }
+    },
+    [upsertConversationPreferences],
+  );
 
   const screen = useMemo(() => {
     if (!selectedConversation) {
@@ -1282,6 +1337,7 @@ const ChatMessagingScreen = () => {
     return (
       <ChatConversationScreen
         conversation={selectedConversation}
+        conversations={conversations}
         messages={messages}
         currentUserId={currentUserId}
         loading={conversationLoading}
@@ -1289,6 +1345,9 @@ const ChatMessagingScreen = () => {
         typingUserName={typingUserName}
         onBack={handleBackFromConversation}
         onPressProfile={handleOpenParticipantProfile}
+        onSwitchConversation={conversationId =>
+          openConversation({ conversationId })
+        }
         onTypingChange={handleTypingChange}
         onSendMessage={handleSendMessage}
         onDeleteMessages={handleDeleteMessages}

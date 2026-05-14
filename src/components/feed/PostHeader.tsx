@@ -60,7 +60,7 @@ export const PostHeader: React.FC<PostHeaderProps> = React.memo(
 
         <View style={styles.info}>
           <View style={styles.nameRow}>
-            <Text style={styles.username}>{post.user.username}</Text>
+            <Text style={styles.username}>{post.user.displayName}</Text>
             {post.user.isVerified && <VerifiedBadge />}
           </View>
           {post.location ? (

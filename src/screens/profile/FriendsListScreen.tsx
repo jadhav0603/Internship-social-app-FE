@@ -25,6 +25,7 @@ import {
 } from '../../services/friends';
 import {Colors} from '../../theme';
 import {styles} from './FriendsListScreen.style';
+import {UnfriendModal} from './UnfriendModal';
 
 const BackIcon = () => (
   <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
@@ -392,47 +393,16 @@ export const FriendsListScreen: React.FC = () => {
         />
       )}
 
-      {/* ─── Unfriend Confirmation Modal ─────────────── */}
-      {showUnfriendModal ? (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalIconWrap}>
-              <View style={styles.modalIconBg}>
-                <Text style={styles.modalIconText}>✕</Text>
-              </View>
-            </View>
-            <Text style={styles.modalTitle}>Unfriend</Text>
-            <Text style={styles.modalBody}>
-              Are you sure you want to remove{' '}
-              <Text style={styles.modalHighlight}>
-                {userToUnfriend?.displayName || 'this user'}
-              </Text>{' '}
-              from your friends?
-            </Text>
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setShowUnfriendModal(false)}
-                disabled={processingUnfriend}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalConfirmBtn,
-                  processingUnfriend && styles.modalConfirmBtnDisabled,
-                ]}
-                onPress={handleConfirmUnfriend}
-                disabled={processingUnfriend}>
-                {processingUnfriend ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>Unfriend</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <UnfriendModal
+        visible={showUnfriendModal}
+        displayName={userToUnfriend?.displayName || 'this user'}
+        processing={processingUnfriend}
+        onCancel={() => {
+          setShowUnfriendModal(false);
+          setUserToUnfriend(null);
+        }}
+        onConfirm={handleConfirmUnfriend}
+      />
     </View>
   );
 };
