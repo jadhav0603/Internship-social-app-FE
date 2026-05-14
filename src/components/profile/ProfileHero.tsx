@@ -6,7 +6,9 @@ import Svg, {Path} from 'react-native-svg';
 import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme';
 import {
+  COVER_THEME_PRESETS,
   DEFAULT_PROFILE_COVER_THEME,
+  type CoverThemePreset,
   resolveCoverThemePreset,
 } from '../../theme/coverThemes';
 import {profileHeroStyles as styles} from './ProfileHero.style';
@@ -43,6 +45,8 @@ type ProfileHeroProps = {
   onTertiaryAction?: () => void;
   onPressHero?: () => void;
   onPressCoverTheme?: () => void;
+  showCoverThemePalette?: boolean;
+  onSelectCoverTheme?: (theme: CoverThemePreset) => void;
   onPressFriendsCount?: () => void;
   onPressSavedCount?: () => void;
   mutualFriendsData?: Omit<MutualFriendsRowProps, 'onPress'>;
@@ -113,6 +117,8 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   canEditCoverTheme = true,
   onPressHero,
   onPressCoverTheme,
+  showCoverThemePalette = false,
+  onSelectCoverTheme,
   onPressFriendsCount,
   onPressSavedCount,
   mutualFriendsData,
@@ -259,25 +265,50 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
 
           {canEditCoverImage ? (
             <View pointerEvents="box-none" style={styles.coverActionRow}>
-              {canEditCoverTheme ? (
-                <Pressable
-                  style={[
-                    styles.coverThemeBadge,
-                    selectedCoverTheme ? styles.coverThemeBadgeActive : null,
-                  ]}
-                  onPress={onPressCoverTheme}
-                  disabled={isUploadingCover || isSavingCoverTheme}>
-                  <PaletteIcon active={Boolean(selectedCoverTheme)} />
-                </Pressable>
+              {canEditCoverTheme && showCoverThemePalette ? (
+                <View style={styles.coverThemePaletteRow}>
+                  {COVER_THEME_PRESETS.map(theme => {
+                    const isActive = theme.id === selectedCoverTheme?.id;
+
+                    return (
+                      <Pressable
+                        key={theme.id}
+                        style={[
+                          styles.coverThemeSwatchButton,
+                          isActive ? styles.coverThemeSwatchButtonActive : null,
+                        ]}
+                        onPress={() => onSelectCoverTheme?.(theme)}
+                        disabled={isUploadingCover || isSavingCoverTheme}>
+                        <LinearGradient
+                          colors={[...theme.colors]}
+                          start={{x: 0, y: 0}}
+                          end={{x: 1, y: 1}}
+                          style={styles.coverThemeSwatch}>
+                          {isActive ? <View style={styles.coverThemeSwatchInner} /> : null}
+                        </LinearGradient>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               ) : null}
               {isUploadingCover || isSavingCoverTheme ? (
                 <View pointerEvents="none" style={styles.coverEditBadge}>
                   <ActivityIndicator color={Colors.text.primary} size="small" />
                 </View>
               ) : (
-                <View pointerEvents="none" style={styles.coverEditBadge}>
-                  <EditIcon />
-                </View>
+                <Pressable
+                  style={[
+                    styles.coverEditBadge,
+                    showCoverThemePalette ? styles.coverEditBadgeActive : null,
+                  ]}
+                  onPress={onPressCoverTheme}
+                  disabled={isUploadingCover || isSavingCoverTheme}>
+                  {canEditCoverTheme ? (
+                    <PaletteIcon active={showCoverThemePalette} />
+                  ) : (
+                    <EditIcon />
+                  )}
+                </Pressable>
               )}
             </View>
           ) : null}

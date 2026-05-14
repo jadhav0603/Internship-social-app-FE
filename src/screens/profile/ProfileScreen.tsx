@@ -21,7 +21,6 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
-import {CoverThemePickerModal} from '../../components/profile/CoverThemePickerModal';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, ShareIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -958,7 +957,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       return;
     }
 
-    setIsCoverThemePickerVisible(true);
+    setIsCoverThemePickerVisible(current => !current);
   }, [isOwnProfile, savingCoverTheme, uploadingCover]);
 
   const handleSelectCoverTheme = useCallback(
@@ -1023,9 +1022,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         return;
       }
 
+      closeCoverThemePicker();
       setImageSourceTarget(target);
     },
-    [isOwnProfile],
+    [closeCoverThemePicker, isOwnProfile],
   );
 
   const closeImageSourceModal = useCallback(() => {
@@ -1423,6 +1423,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           onPressCoverTheme={
             isOwnProfile ? handleOpenCoverThemePicker : undefined
           }
+          showCoverThemePalette={isOwnProfile && isCoverThemePickerVisible}
+          onSelectCoverTheme={theme => void handleSelectCoverTheme(theme)}
           onPressFriendsCount={() => {
             navigation.navigate('FriendsList', {
               userId: isOwnProfile ? undefined : profile?.id,
@@ -1487,14 +1489,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         visible={isShareProfileVisible}
         sharedContent={shareableProfileContent || undefined}
         onClose={() => setIsShareProfileVisible(false)}
-      />
-
-      <CoverThemePickerModal
-        visible={isCoverThemePickerVisible}
-        selectedThemeId={selectedCoverTheme?.id}
-        disabled={savingCoverTheme}
-        onClose={closeCoverThemePicker}
-        onSelectTheme={theme => void handleSelectCoverTheme(theme)}
       />
 
       <Modal
