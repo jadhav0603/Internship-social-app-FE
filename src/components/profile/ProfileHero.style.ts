@@ -32,6 +32,10 @@ export const profileHeroStyles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  coverGradient: {
+    width: '100%',
+    height: '100%',
+  },
   coverTint: {
     position: 'absolute',
     top: 0,
@@ -104,9 +108,6 @@ export const profileHeroStyles = StyleSheet.create({
     fontWeight: Fonts.weight.medium,
   },
   coverEditBadge: {
-    position: 'absolute',
-    right: spacing.md,
-    bottom: spacing.md,
     width: 30,
     height: 30,
     borderRadius: 15,
@@ -115,6 +116,28 @@ export const profileHeroStyles = StyleSheet.create({
     backgroundColor: 'rgba(11,13,18,0.82)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.18)',
+  },
+  coverActionRow: {
+    position: 'absolute',
+    right: spacing.md,
+    bottom: spacing.md,
+    flexDirection: 'row',
+    gap: spacing.xs,
+    zIndex: 3,
+  },
+  coverThemeBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.30)',
+  },
+  coverThemeBadgeActive: {
+    backgroundColor: 'rgba(255,255,255,0.94)',
+    borderColor: 'rgba(255,255,255,0.96)',
   },
   avatarShell: {
     position: 'absolute',
