@@ -1469,7 +1469,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
               <View style={styles.stateWrap}>
                 <Text style={styles.emptyTitle}>No comments yet</Text>
                 <Text style={styles.emptyText}>
-                  Start the conversation and make this post feel alive.
+                  Start the conversation.
                 </Text>
               </View>
             }

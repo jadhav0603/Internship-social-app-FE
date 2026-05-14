@@ -21,6 +21,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
+import {showToast} from '../../components/common/ThemedToast';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, ShareIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -1045,13 +1046,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       try {
         await unblockAccount(blockedAccount.id);
         setBlockedAccount(null);
-        setMessage(`Unblocked ${firstName}.`);
+        showToast(`Unblocked ${firstName}.`, 'success');
         await syncFriendshipState();
       } catch (error) {
-        setMessage(
+        showToast(
           error instanceof Error
             ? error.message
             : 'Unable to unblock this account right now.',
+          'error'
         );
       } finally {
         setProcessingUnblockAction(false);
@@ -1092,7 +1094,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
         await respondToFriendRequest(friendshipState.requestId, 'accept');
         setFriendshipState({state: 'friends'});
-        setMessage('Friend request accepted. You can message now.');
+        showToast('Friend request accepted. You can message now.', 'success');
         return;
       }
 
@@ -1101,19 +1103,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
       if (request.status === 'accepted') {
         setFriendshipState({state: 'friends'});
-        setMessage('You are now friends.');
+        showToast('You are now friends.', 'success');
         return;
       }
 
       setFriendshipState({state: 'outgoing_pending', requestId: request.id});
-      setMessage('Friend request sent.');
+      showToast('Friend request sent.', 'success');
     } catch (error) {
       const fallbackMessage =
         error instanceof Error
           ? error.message
           : 'Unable to complete friend request action.';
       setFriendshipState(current => inferStateFromError(fallbackMessage, current));
-      setMessage(fallbackMessage);
+      showToast(fallbackMessage, 'error');
       await syncFriendshipState();
     } finally {
       setProcessingFriendAction(false);
@@ -1141,8 +1143,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       setMutualFriends([]);
       setMutualFriendsTotal(0);
     } catch (error) {
-      setMessage(
+      showToast(
         error instanceof Error ? error.message : 'Unable to unfriend right now.',
+        'error'
       );
     } finally {
       setProcessingUnfriend(false);

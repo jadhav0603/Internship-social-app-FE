@@ -329,7 +329,22 @@ export const NotificationScreen: React.FC = () => {
       setProcessingRequestIds(current => ({...current, [requestId]: true}));
       try {
         await respondToFriendRequest(requestId, action);
-        setRequestItems(current => current.filter(item => item.requestId !== requestId));
+        if (action === 'accept') {
+          setRequestItems(current =>
+            current.map(item =>
+              item.requestId === requestId
+                ? {
+                    ...item,
+                    type: 'friend_accepted',
+                    content: 'and you are now friends.',
+                    isRead: true,
+                  }
+                : item,
+            ),
+          );
+        } else {
+          setRequestItems(current => current.filter(item => item.requestId !== requestId));
+        }
         decrementPendingFriendRequestCount();
       } catch (requestError) {
         setError(
