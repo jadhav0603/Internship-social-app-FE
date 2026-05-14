@@ -16,7 +16,7 @@ import {
   View,
 } from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
-import Svg, {Circle, Path, Rect} from 'react-native-svg';
+import Svg, {Path, Rect} from 'react-native-svg';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
@@ -60,6 +60,7 @@ import {Colors, spacing} from '../../theme';
 import {useTheme} from '../../context/ThemeContext';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
+import {UnfriendModal} from './UnfriendModal';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
 import {useNotificationStore} from '../../store/notificationStore';
 import {useFeedStore} from '../../store/feedStore';
@@ -1224,46 +1225,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         </View>
       </Modal>
 
-      {showUnfriendModal ? (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalIconWrap}>
-              <View style={styles.modalIconBg}>
-                <Text style={styles.modalIconText}>X</Text>
-              </View>
-            </View>
-            <Text style={styles.modalTitle}>Unfriend</Text>
-            <Text style={styles.modalBody}>
-              Are you sure you want to remove{' '}
-              <Text style={styles.modalHighlight}>
-                {profile?.displayName || 'this user'}
-              </Text>{' '}
-              from your friends?
-            </Text>
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setShowUnfriendModal(false)}
-                disabled={processingUnfriend}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalConfirmBtn,
-                  processingUnfriend ? styles.modalConfirmBtnDisabled : null,
-                ]}
-                onPress={() => void handleConfirmUnfriend()}
-                disabled={processingUnfriend}>
-                {processingUnfriend ? (
-                  <ActivityIndicator color={Colors.text.primary} size="small" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>Unfriend</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <UnfriendModal
+        visible={showUnfriendModal}
+        displayName={profile?.displayName || 'this user'}
+        processing={processingUnfriend}
+        onCancel={() => setShowUnfriendModal(false)}
+        onConfirm={() => void handleConfirmUnfriend()}
+      />
     </SafeAreaView>
   );
 };
