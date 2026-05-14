@@ -34,7 +34,7 @@ export type PostFeedQueryParams = {
   tag?: string;
 };
 
-const buildPostsCollectionEndpoint = (params: PostFeedQueryParams = {}) => {
+const buildPostsQueryString = (params: PostFeedQueryParams = {}): string => {
   const searchParams = new URLSearchParams();
 
   if (params.authorId) searchParams.set('authorId', params.authorId);
@@ -44,8 +44,7 @@ const buildPostsCollectionEndpoint = (params: PostFeedQueryParams = {}) => {
   if (params.postId) searchParams.set('postId', params.postId);
   if (params.tag) searchParams.set('tag', params.tag);
 
-  const query = searchParams.toString();
-  return `${API_BASE_URL}/posts${query ? `?${query}` : ''}`;
+  return searchParams.toString();
 };
 
 const readJsonResponse = async <T>(
@@ -114,7 +113,8 @@ export const postsApi = {
     token: string,
     params: PostFeedQueryParams = {},
   ): Promise<{posts: Post[]; nextCursor: string | null}> => {
-    const response = await fetch(buildPostsCollectionEndpoint(params), {
+    const query = buildPostsQueryString(params);
+    const response = await fetchApiWithFallback(`/posts${query ? `?${query}` : ''}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -182,7 +182,7 @@ export const postsApi = {
     token: string,
     postId: string,
   ): Promise<{id: string; isActive: boolean}> => {
-    const response = await fetch(`${API_BASE_URL}/posts/${encodeURIComponent(postId)}`, {
+    const response = await fetchApiWithFallback(`/posts/${encodeURIComponent(postId)}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,

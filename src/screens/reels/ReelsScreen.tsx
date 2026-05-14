@@ -250,7 +250,6 @@ export const ReelsScreen = () => {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [activeShareReelId, setActiveShareReelId] = useState<string | null>(null);
   const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
-  const [isNavigatingToProfile, setIsNavigatingToProfile] = useState(false);
   const [friendshipStateByAuthorId, setFriendshipStateByAuthorId] = useState<Record<string, FriendshipState>>({});
   const [processingFriendIds, setProcessingFriendIds] = useState<Record<string, boolean>>({});
   const shareSheetY = useRef(new Animated.Value(0)).current;
@@ -323,12 +322,6 @@ export const ReelsScreen = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reels.length]);
-
-  useEffect(() => {
-    if (isFocused) {
-      setIsNavigatingToProfile(false);
-    }
-  }, [isFocused]);
 
   const refreshReelsFromTop = useCallback(() => {
     listRef.current?.scrollToOffset({offset: 0, animated: true});
@@ -614,20 +607,8 @@ export const ReelsScreen = () => {
       source: 'internal' as const,
     };
 
-    setIsNavigatingToProfile(true);
-
-    const rootNavigation =
-      navigation
-        .getParent()
-        ?.getParent<NativeStackNavigationProp<RootStackParamList>>();
-
     requestAnimationFrame(() => {
-      if (rootNavigation) {
-        rootNavigation.dispatch(StackActions.popTo('UserProfile', params));
-        return;
-      }
-
-      navigation.navigate('UserProfile', params);
+      navigation.dispatch(StackActions.push('UserProfile', params));
     });
   }, [currentFirebaseUid, navigation]);
 
@@ -773,15 +754,6 @@ export const ReelsScreen = () => {
         <StatusBar barStyle="light-content" translucent />
         <ActivityIndicator size="large" color="#ffffff" />
         <Text style={styles.statusText}>Fetching Reels...</Text>
-      </View>
-    );
-  }
-
-  if (isNavigatingToProfile) {
-    return (
-      <View style={[styles.container, styles.centered]}>
-        <StatusBar barStyle="light-content" translucent />
-        <ActivityIndicator size="large" color="#ffffff" />
       </View>
     );
   }

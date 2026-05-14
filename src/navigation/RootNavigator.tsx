@@ -212,8 +212,8 @@ const MainTabs: React.FC = () => (
     initialRouteName="Home"
     screenOptions={{
       headerShown: false,
-      lazy: true,
       freezeOnBlur: true,
+      detachInactiveScreens: false,
       animation: 'none',
       sceneStyle: {backgroundColor: Colors.bg.primary},
     }}
@@ -238,7 +238,8 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
           initialRouteName="MainTabs"
           screenOptions={{
             headerShown: false,
-            animation: 'default',
+            animation: 'slide_from_right',
+            detachInactiveScreens: false,
             contentStyle: {backgroundColor: Colors.bg.primary},
           }}>
           <Stack.Screen name="MainTabs" component={MainTabs} />

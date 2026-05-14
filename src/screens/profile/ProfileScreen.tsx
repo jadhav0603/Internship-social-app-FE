@@ -293,6 +293,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   const [profilePosts, setProfilePosts] = useState<Post[]>(initialProfilePosts);
   const [hasResolvedProfilePosts, setHasResolvedProfilePosts] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Component lifecycle check
+  }, [profileParams?.userId]);
   const [imageSourceTarget, setImageSourceTarget] = useState<'avatar' | 'cover' | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
     state: 'not_friends',
@@ -320,9 +324,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   );
   const hasSentFriendRequest = useNotificationStore(
     s => s.hasSentFriendRequest,
-  );
-  const savedPostsCount = useFeedStore(
-    state => state.posts.filter(post => post.isBookmarked).length,
   );
 
   useEffect(() => {
@@ -655,7 +656,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         ),
     friends: profile?.profileStats?.friends || 0,
   };
-  const savedCount = isOwnProfile ? savedPostsCount : profileHighlights.length;
+  const savedCount = profileHighlights.length;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
 
   const gridPosts = useMemo(
@@ -666,7 +667,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           ? safeProfilePosts
           : profilePayloadPosts;
 
-      return sourcePosts
+      const filteredPosts = sourcePosts.filter(post => {
+        if (post.isActive === false) return false;
+        if (activeTab === 'images')
+          return post.postType === 'image' || post.mediaType === 'image';
+        if (activeTab === 'videos')
+          return post.postType === 'video' || post.mediaType === 'video';
+        return true;
+      });
+
+      return filteredPosts
         .filter(post => post.isActive !== false)
         .map(post => ({
           id: post.id,
