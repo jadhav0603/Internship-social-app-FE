@@ -99,14 +99,6 @@ export const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
     title: 'Privacy',
     options: [
       {
-        id: 'privacy-settings',
-        title: 'Privacy Settings',
-        subtitle: 'Control visibility and activity preferences',
-        type: 'link',
-        routeName: 'PrivacySettings',
-        iconKey: 'shield',
-      },
-      {
         id: 'blocked-accounts',
         title: 'Blocked',
         subtitle: 'Manage accounts you have blocked',

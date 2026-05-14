@@ -24,6 +24,66 @@ type ThemeProviderProps = {
   children: React.ReactNode;
 };
 
+const THEME_MODE_STORAGE_PREFIX = '@socialapp/theme-mode';
+
+type AsyncStorageModule = {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+};
+
+let asyncStorageModule: AsyncStorageModule | null | undefined;
+
+const getAsyncStorage = (): AsyncStorageModule | null => {
+  if (asyncStorageModule !== undefined) {
+    return asyncStorageModule;
+  }
+
+  try {
+    const moduleRef = require('@react-native-async-storage/async-storage');
+    asyncStorageModule = (moduleRef.default || moduleRef) as AsyncStorageModule;
+  } catch {
+    asyncStorageModule = null;
+  }
+
+  return asyncStorageModule;
+};
+
+const getThemeStorageKey = (uid?: string | null): string =>
+  uid ? `${THEME_MODE_STORAGE_PREFIX}:${uid}` : `${THEME_MODE_STORAGE_PREFIX}:guest`;
+
+const isThemeMode = (value: string | null): value is ThemeMode =>
+  value === 'dark' || value === 'light';
+
+const loadStoredThemeMode = async (uid?: string | null): Promise<ThemeMode | null> => {
+  const storage = getAsyncStorage();
+  if (!storage) {
+    return null;
+  }
+
+  try {
+    const storedValue = await storage.getItem(getThemeStorageKey(uid));
+    return isThemeMode(storedValue) ? storedValue : null;
+  } catch {
+    return null;
+  }
+};
+
+const persistThemeModeLocally = async (
+  mode: ThemeMode,
+  uid?: string | null,
+): Promise<void> => {
+  const storage = getAsyncStorage();
+  if (!storage) {
+    return;
+  }
+
+  try {
+    await storage.setItem(getThemeStorageKey(uid), mode);
+  } catch {
+    // Best effort local persistence.
+  }
+};
+
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
   const [themeMode, setThemeModeState] = useState<ThemeMode>('dark');
 
@@ -33,24 +93,48 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
     let mounted = true;
 
     const hydrateTheme = async () => {
-      if (!auth().currentUser) {
+      const currentUser = auth().currentUser;
+      const localThemeMode = await loadStoredThemeMode(currentUser?.uid);
+
+      if (localThemeMode) {
         if (mounted) {
-          setThemeModeState('dark');
-          setThemeModeRuntime('dark');
-          Appearance.setColorScheme('dark');
+          setThemeModeState(localThemeMode);
+          setThemeModeRuntime(localThemeMode);
+          Appearance.setColorScheme(localThemeMode);
+        }
+      }
+
+      if (!currentUser) {
+        if (mounted) {
+          setThemeModeState(localThemeMode ?? 'dark');
+          setThemeModeRuntime(localThemeMode ?? 'dark');
+          Appearance.setColorScheme(localThemeMode ?? 'dark');
+        }
+        if (!localThemeMode) {
+          await persistThemeModeLocally('dark');
         }
         return;
       }
 
       try {
         const settings = await loadSettings();
+        const resolvedThemeMode = localThemeMode ?? settings.themeMode ?? 'dark';
+
         if (mounted) {
-          setThemeModeState(settings.themeMode);
-          setThemeModeRuntime(settings.themeMode);
-          Appearance.setColorScheme(settings.themeMode);
+          setThemeModeState(resolvedThemeMode);
+          setThemeModeRuntime(resolvedThemeMode);
+          Appearance.setColorScheme(resolvedThemeMode);
         }
+
+        await persistThemeModeLocally(resolvedThemeMode, currentUser.uid);
+        await saveThemeMode(resolvedThemeMode);
       } catch {
-        // Keep app usable even if a settings read fails.
+        if (mounted) {
+          const fallbackThemeMode = localThemeMode ?? 'dark';
+          setThemeModeState(fallbackThemeMode);
+          setThemeModeRuntime(fallbackThemeMode);
+          Appearance.setColorScheme(fallbackThemeMode);
+        }
       }
     };
 
@@ -69,6 +153,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({children}) => {
     setThemeModeState(mode);
     setThemeModeRuntime(mode);
     Appearance.setColorScheme(mode);
+    await persistThemeModeLocally(mode, auth().currentUser?.uid);
     try {
       await saveThemeMode(mode);
     } catch {

@@ -21,6 +21,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {BlurView} from '@react-native-community/blur';
 import {postsApi} from '../../api/postsApi';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
+import {showToast} from '../../components/common/ThemedToast';
 import {ProfileHero} from '../../components/profile/ProfileHero';
 import {BackIcon, SettingsIcon, ShareIcon} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
@@ -56,10 +57,16 @@ import {
   uploadCoverPhoto,
   uploadProfilePhoto,
 } from '../../services/profile';
+import {
+  type BlockedAccount,
+  loadBlockedAccounts,
+  unblockAccount,
+} from '../../services/settingsService';
 import {Colors, spacing} from '../../theme';
 import {useTheme} from '../../context/ThemeContext';
 import {type Post} from '../../types';
 import {profileScreenStyles as styles} from './ProfileScreen.style';
+import {UnfriendModal} from './UnfriendModal';
 import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
 import {useNotificationStore} from '../../store/notificationStore';
 import {useFeedStore} from '../../store/feedStore';
@@ -194,6 +201,89 @@ const inferStateFromError = (
   return currentState;
 };
 
+const normalizeComparableValue = (value?: string | null) =>
+  String(value ?? '').trim().toLowerCase();
+
+const normalizeComparableHandle = (value?: string | null) =>
+  normalizeComparableValue(value).replace(/^@+/, '');
+
+const findMatchingBlockedAccount = (
+  blockedAccounts: BlockedAccount[],
+  {
+    profileId,
+    profileFirebaseUid,
+    profileEmail,
+    profileUsername,
+    profileDisplayName,
+    routeUsername,
+    routeDisplayName,
+  }: {
+    profileId?: string;
+    profileFirebaseUid?: string;
+    profileEmail?: string;
+    profileUsername?: string;
+    profileDisplayName?: string;
+    routeUsername?: string;
+    routeDisplayName?: string;
+  },
+): BlockedAccount | null => {
+  const normalizedProfileId = normalizeComparableValue(profileId);
+  const normalizedProfileFirebaseUid = normalizeComparableValue(profileFirebaseUid);
+  const normalizedProfileEmail = normalizeComparableValue(profileEmail);
+  const candidateUsernames = new Set(
+    [profileUsername, routeUsername]
+      .map(normalizeComparableHandle)
+      .filter(Boolean),
+  );
+  const candidateDisplayNames = new Set(
+    [profileDisplayName, routeDisplayName]
+      .map(normalizeComparableValue)
+      .filter(Boolean),
+  );
+
+  for (const blockedAccount of blockedAccounts) {
+    const blockedAccountId = normalizeComparableValue(blockedAccount.accountId);
+    const blockedFirebaseUid = normalizeComparableValue(blockedAccount.firebaseUid);
+    const blockedEmail = normalizeComparableValue(blockedAccount.email);
+    const blockedUsername = normalizeComparableHandle(blockedAccount.username);
+    const blockedDisplayName = normalizeComparableValue(blockedAccount.displayName);
+
+    if (
+      normalizedProfileId &&
+      blockedAccountId &&
+      blockedAccountId === normalizedProfileId
+    ) {
+      return blockedAccount;
+    }
+
+    if (
+      normalizedProfileFirebaseUid &&
+      blockedFirebaseUid &&
+      blockedFirebaseUid === normalizedProfileFirebaseUid
+    ) {
+      return blockedAccount;
+    }
+
+    if (
+      normalizedProfileEmail &&
+      blockedEmail &&
+      blockedEmail === normalizedProfileEmail
+    ) {
+      return blockedAccount;
+    }
+
+    if (blockedUsername && candidateUsernames.has(blockedUsername)) {
+      return blockedAccount;
+    }
+
+    if (blockedDisplayName && candidateDisplayNames.has(blockedDisplayName)) {
+      return blockedAccount;
+    }
+  }
+
+  return null;
+};
+
 const CameraPickerIcon: React.FC = () => (
   <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
     <Path
@@ -303,6 +393,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   });
   const [resolvingFriendship, setResolvingFriendship] = useState(false);
   const [processingFriendAction, setProcessingFriendAction] = useState(false);
+  const [resolvingBlockedState, setResolvingBlockedState] = useState(false);
+  const [processingUnblockAction, setProcessingUnblockAction] = useState(false);
+  const [blockedAccount, setBlockedAccount] = useState<BlockedAccount | null>(null);
   const [showUnfriendModal, setShowUnfriendModal] = useState(false);
   const [processingUnfriend, setProcessingUnfriend] = useState(false);
   const [mutualFriends, setMutualFriends] = useState<MutualFriendUser[]>([]);
@@ -518,6 +611,56 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     }
   }, [isOwnProfile, profile?.id]);
 
+  const syncBlockedState = useCallback(async () => {
+    if (isOwnProfile) {
+      setBlockedAccount(null);
+      setResolvingBlockedState(false);
+      return;
+    }
+
+    const hasResolvableTarget = Boolean(
+      profile?.id ||
+        profile?.firebaseUid ||
+        profile?.username ||
+        profile?.displayName ||
+        profileParams?.username ||
+        profileParams?.displayName,
+    );
+
+    if (!hasResolvableTarget) {
+      return;
+    }
+
+    setResolvingBlockedState(true);
+
+    try {
+      const blockedAccounts = await loadBlockedAccounts();
+      const matchedBlockedAccount = findMatchingBlockedAccount(blockedAccounts, {
+        profileId: profile?.id,
+        profileFirebaseUid: profile?.firebaseUid,
+        profileEmail: profile?.email,
+        profileUsername: profile?.username,
+        profileDisplayName: profile?.displayName,
+        routeUsername: profileParams?.username,
+        routeDisplayName: profileParams?.displayName,
+      });
+      setBlockedAccount(matchedBlockedAccount);
+    } catch {
+      // Keep the most recent local block state on transient failures.
+    } finally {
+      setResolvingBlockedState(false);
+    }
+  }, [
+    isOwnProfile,
+    profile?.displayName,
+    profile?.email,
+    profile?.firebaseUid,
+    profile?.id,
+    profile?.username,
+    profileParams?.displayName,
+    profileParams?.username,
+  ]);
+
   useFocusEffect(
     useCallback(() => {
       if (isOwnProfile || !profile?.id) {
@@ -526,6 +669,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
       void syncFriendshipState();
     }, [isOwnProfile, profile?.id, syncFriendshipState]),
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isOwnProfile) {
+        return;
+      }
+
+      void syncBlockedState();
+    }, [isOwnProfile, syncBlockedState]),
   );
 
   // Fetch mutual friends for non-own profiles after profile loads
@@ -561,6 +714,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       setFriendshipState({state: 'not_friends'});
       setResolvingFriendship(false);
       setProcessingFriendAction(false);
+      setBlockedAccount(null);
+      setResolvingBlockedState(false);
+      setProcessingUnblockAction(false);
     }
   }, [isOwnProfile]);
 
@@ -702,6 +858,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         }));
     },
     [hasResolvedProfilePosts, profilePayloadPosts, safeProfilePosts],
+  );
+  const visibleGridPosts = useMemo(
+    () => (blockedAccount ? [] : gridPosts),
+    [blockedAccount, gridPosts],
   );
 
   const handlePickPhoto = useCallback(
@@ -909,6 +1069,14 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       return 'Edit profile';
     }
 
+    if (resolvingBlockedState) {
+      return 'Loading...';
+    }
+
+    if (blockedAccount) {
+      return 'Unblock';
+    }
+
     if (resolvingFriendship) {
       return 'Loading...';
     }
@@ -926,15 +1094,42 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     }
 
     return 'Add Friend';
-  }, [friendshipState.state, isOwnProfile, resolvingFriendship]);
+  }, [
+    blockedAccount,
+    friendshipState.state,
+    isOwnProfile,
+    resolvingBlockedState,
+    resolvingFriendship,
+  ]);
 
   const isPrimaryActionDisabled =
-    (!isOwnProfile && resolvingFriendship) ||
-    processingFriendAction;
+    (!isOwnProfile && (resolvingFriendship || resolvingBlockedState)) ||
+    processingFriendAction ||
+    processingUnblockAction;
 
   const handlePrimaryAction = useCallback(async () => {
     if (isOwnProfile) {
-      navigation.navigate('EditProfile');
+      navigation.navigate('Settings', {screen: 'EditProfile'});
+      return;
+    }
+
+    if (blockedAccount?.id) {
+      setProcessingUnblockAction(true);
+      try {
+        await unblockAccount(blockedAccount.id);
+        setBlockedAccount(null);
+        showToast(`Unblocked ${firstName}.`, 'success');
+        await syncFriendshipState();
+      } catch (error) {
+        showToast(
+          error instanceof Error
+            ? error.message
+            : 'Unable to unblock this account right now.',
+          'error'
+        );
+      } finally {
+        setProcessingUnblockAction(false);
+      }
       return;
     }
 
@@ -971,7 +1166,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
         await respondToFriendRequest(friendshipState.requestId, 'accept');
         setFriendshipState({state: 'friends'});
-        setMessage('Friend request accepted. You can message now.');
+        showToast('Friend request accepted. You can message now.', 'success');
         return;
       }
 
@@ -980,24 +1175,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
       if (request.status === 'accepted') {
         setFriendshipState({state: 'friends'});
-        setMessage('You are now friends.');
+        showToast('You are now friends.', 'success');
         return;
       }
 
       setFriendshipState({state: 'outgoing_pending', requestId: request.id});
-      setMessage('Friend request sent.');
+      showToast('Friend request sent.', 'success');
     } catch (error) {
       const fallbackMessage =
         error instanceof Error
           ? error.message
           : 'Unable to complete friend request action.';
       setFriendshipState(current => inferStateFromError(fallbackMessage, current));
-      setMessage(fallbackMessage);
+      showToast(fallbackMessage, 'error');
       await syncFriendshipState();
     } finally {
       setProcessingFriendAction(false);
     }
   }, [
+    blockedAccount?.id,
+    firstName,
     friendshipState,
     isOwnProfile,
     navigation,
@@ -1018,8 +1215,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       setMutualFriends([]);
       setMutualFriendsTotal(0);
     } catch (error) {
-      setMessage(
+      showToast(
         error instanceof Error ? error.message : 'Unable to unfriend right now.',
+        'error'
       );
     } finally {
       setProcessingUnfriend(false);
@@ -1027,27 +1225,79 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     }
   }, [profile?.id]);
 
+  const screenStyle = [
+    styles.screen,
+    !isDarkMode ? {backgroundColor: '#FFFFFF'} : null,
+  ];
+  const headerContainerStyle = [
+    styles.headerContainer,
+    {paddingTop: insets.top},
+    !isDarkMode
+      ? {
+          backgroundColor: '#FFFFFF',
+          borderBottomWidth: 1,
+          borderBottomColor: 'rgba(11,13,18,0.08)',
+        }
+      : null,
+  ];
+  const headerIconButtonStyle = [
+    styles.headerIconButton,
+    !isDarkMode
+      ? {
+          borderRadius: 19,
+          backgroundColor: 'rgba(11,13,18,0.05)',
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.12)',
+        }
+      : null,
+  ];
+  const headerIconColor = isDarkMode ? '#FFFFFF' : '#0B0D12';
+  const sectionBlockStyle = [
+    styles.sectionBlock,
+    !isDarkMode
+      ? {
+          marginTop: spacing.sm,
+          borderRadius: 24,
+          borderWidth: 1,
+          borderColor: 'rgba(11,13,18,0.08)',
+          backgroundColor: '#FFFFFF',
+          paddingHorizontal: spacing.sm,
+          paddingTop: spacing.md,
+          paddingBottom: spacing.sm,
+        }
+      : null,
+  ];
+  const contentContainerStyle = [
+    styles.content,
+    {
+      paddingTop: insets.top + HEADER.height + spacing.sm,
+      paddingBottom: bottomPad,
+    },
+  ];
+
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
-    <SafeAreaView key={themeMode} style={styles.screen}>
+    <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor="transparent"
+        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
-      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
-        <BlurView
-          style={styles.absoluteFill}
-          blurType={isDarkMode ? 'dark' : 'light'}
-          blurAmount={15}
-          reducedTransparencyFallbackColor={isDarkMode ? '#0D0D0F' : '#F6F6F8'}
-        />
+      <View style={headerContainerStyle}>
+        {isDarkMode ? (
+          <BlurView
+            style={styles.absoluteFill}
+            blurType="dark"
+            blurAmount={15}
+            reducedTransparencyFallbackColor="#0D0D0F"
+          />
+        ) : null}
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
           <Pressable
-            style={styles.headerIconButton}
+            style={headerIconButtonStyle}
             onPress={() => navigation.goBack()}>
-            <BackIcon />
+            <BackIcon color={headerIconColor} />
           </Pressable>
         )}
         <Text style={styles.headerTitle}>
@@ -1081,36 +1331,38 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   }
 
   return (
-    <SafeAreaView key={themeMode} style={styles.screen}>
+    <SafeAreaView key={themeMode} style={screenStyle}>
       <StatusBar
         translucent
-        backgroundColor="transparent"
+        backgroundColor={isDarkMode ? 'transparent' : '#FFFFFF'}
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
-      <LinearGradient
-        colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
-        style={styles.absoluteFill}
-        pointerEvents="none"
-      />
+      {isDarkMode ? (
+        <LinearGradient
+          colors={['rgba(13,13,15,0.16)', 'rgba(13,13,15,0.68)', 'rgba(13,13,15,0.94)']}
+          style={styles.absoluteFill}
+          pointerEvents="none"
+        />
+      ) : null}
 
-      <View style={[styles.headerContainer, {paddingTop: insets.top}]}>
+      <View style={headerContainerStyle}>
         {isOwnProfile ? (
           <View style={styles.headerSpacer} />
         ) : (
           <Pressable
-            style={styles.headerIconButton}
+            style={headerIconButtonStyle}
             onPress={() => navigation.goBack()}>
-            <BackIcon />
+            <BackIcon color={headerIconColor} />
           </Pressable>
         )}
         <Text style={styles.headerTitle}>{isOwnProfile ? '' : profileHeaderTitle}</Text>
         {isOwnProfile ? (
           <View style={styles.headerActions}>
             <TouchableOpacity
-              style={styles.headerIconButton}
+              style={headerIconButtonStyle}
               activeOpacity={0.7}
               onPress={() => navigation.navigate('Settings')}>
-              <SettingsIcon />
+              <SettingsIcon color={headerIconColor} />
             </TouchableOpacity>
 
           </View>
@@ -1127,13 +1379,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: insets.top + HEADER.height + spacing.sm,
-            paddingBottom: bottomPad,
-          },
-        ]}
+        contentContainerStyle={contentContainerStyle}
         showsVerticalScrollIndicator={false}>
         <ProfileHero
           displayName={
@@ -1155,7 +1401,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           primaryActionLabel={primaryActionLabel}
           secondaryActionLabel={isOwnProfile ? 'Share profile' : 'Message'}
           isPrimaryActionDisabled={isPrimaryActionDisabled}
-          isPrimaryActionLoading={processingFriendAction}
+          isPrimaryActionLoading={processingFriendAction || processingUnblockAction}
           onPressPrimaryAction={handlePrimaryAction}
           onPressSecondaryAction={
             isOwnProfile
@@ -1210,12 +1456,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           />
         ) : null}
 
-        <View style={styles.sectionBlock}>
+        <View style={sectionBlockStyle}>
           <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
           <ProfilePostGrid
             loading={loadingProfile}
             activeTab={activeTab}
-            posts={gridPosts}
+            posts={visibleGridPosts}
             onPressPost={(postId, tab) =>
               navigation.navigate('Posts', {
                 source: 'profile',
@@ -1297,46 +1543,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         </View>
       </Modal>
 
-      {showUnfriendModal ? (
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalIconWrap}>
-              <View style={styles.modalIconBg}>
-                <Text style={styles.modalIconText}>X</Text>
-              </View>
-            </View>
-            <Text style={styles.modalTitle}>Unfriend</Text>
-            <Text style={styles.modalBody}>
-              Are you sure you want to remove{' '}
-              <Text style={styles.modalHighlight}>
-                {profile?.displayName || 'this user'}
-              </Text>{' '}
-              from your friends?
-            </Text>
-            <View style={styles.modalActions}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => setShowUnfriendModal(false)}
-                disabled={processingUnfriend}>
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.modalConfirmBtn,
-                  processingUnfriend ? styles.modalConfirmBtnDisabled : null,
-                ]}
-                onPress={() => void handleConfirmUnfriend()}
-                disabled={processingUnfriend}>
-                {processingUnfriend ? (
-                  <ActivityIndicator color={Colors.text.primary} size="small" />
-                ) : (
-                  <Text style={styles.modalConfirmText}>Unfriend</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <UnfriendModal
+        visible={showUnfriendModal}
+        displayName={profile?.displayName || 'this user'}
+        processing={processingUnfriend}
+        onCancel={() => setShowUnfriendModal(false)}
+        onConfirm={() => void handleConfirmUnfriend()}
+      />
     </SafeAreaView>
   );
 };

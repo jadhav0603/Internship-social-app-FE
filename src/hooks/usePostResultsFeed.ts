@@ -10,6 +10,7 @@ import {
   useFeedStore,
 } from '../store/feedStore';
 import { type Post } from '../types';
+import { showToast } from '../components/common/ThemedToast';
 
 const RESULTS_PAGE_LIMIT = 10;
 const RESULTS_CACHE_TTL_MS = 45_000;
@@ -313,8 +314,9 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         currentPost,
         syncedPostsById[postId],
       );
+      const willBeSaved = !resolvedCurrentPost.isBookmarked;
       const optimisticState = {
-        isBookmarked: !resolvedCurrentPost.isBookmarked,
+        isBookmarked: willBeSaved,
       };
 
       setPosts(currentPosts => {
@@ -325,6 +327,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         return nextPosts;
       });
       syncPostState(postId, optimisticState);
+
+      // Show toast immediately (optimistic)
+      if (willBeSaved) {
+        showToast('Post saved', 'success', 2500);
+      } else {
+        showToast('Post removed from saved', 'info', 2000);
+      }
 
       try {
         const result = await socialApi.toggleSavePost(postId);

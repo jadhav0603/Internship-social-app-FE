@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { useFeedStore } from '../store/feedStore';
 import { feedApi }      from '../api/feedApi';
 import { socialApi } from '../api/socialApi';
+import { showToast } from '../components/common/ThemedToast';
 
 const FEED_CACHE_TTL_MS = 45_000;
 
@@ -130,14 +131,23 @@ export function useFeed() {
       return;
     }
 
+    const willBeSaved = !currentPost.isBookmarked;
+
     // Optimistic update
     toggleBookmark(id);
+
+    // Show toast immediately (optimistic)
+    if (willBeSaved) {
+      showToast('Post saved', 'success', 2500);
+    } else {
+      showToast('Post removed from saved', 'info', 2000);
+    }
 
     try {
       const result = await socialApi.toggleSavePost(id);
       
       // Sync with backend if optimistic state was wrong
-      if (result.isBookmarked !== !currentPost.isBookmarked) {
+      if (result.isBookmarked !== willBeSaved) {
         toggleBookmark(id);
       }
     } catch (error) {

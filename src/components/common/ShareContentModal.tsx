@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -11,20 +11,18 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import auth from '@react-native-firebase/auth';
+import Svg, {Path} from 'react-native-svg';
 import {
   fetchChatUsers,
   shareContentToChats,
   type SharedContentPayload,
 } from '../../services/chatmessaging/chatApi';
-import { reelsApi } from '../../api/reelsApi';
-import { getCachedProfile } from '../../services/profile';
-import { showToast, hideToast } from './ThemedToast';
-import { Colors } from '../../theme/colors';
-import { Fonts } from '../../theme/fonts';
-import { Spacing } from '../../theme/spacing';
-import { GlassCard } from './GlassCard';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {showToast, hideToast} from './ThemedToast';
+import {Colors} from '../../theme/colors';
+import {Fonts} from '../../theme/fonts';
+import {Spacing} from '../../theme/spacing';
+import {GlassCard} from './GlassCard';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const SHEET_HEIGHT = 500;
 const SHEET_DISMISS_DISTANCE = 90;
@@ -71,7 +69,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   const [sharing, setSharing] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<Record<string, boolean>>({});
   const [sentUserIds, setSentUserIds] = useState<Record<string, boolean>>({});
-
+  
   const sheetY = useRef(new Animated.Value(0)).current;
   const isClosingRef = useRef(false);
   const resolvedSharedContent = sharedContent ?? {
@@ -87,16 +85,16 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   const isProfileShare = resolvedSharedContent.contentType === 'profile';
   const previewImageUri = isProfileShare
     ? resolvedSharedContent.profilePhoto ||
-    resolvedSharedContent.authorAvatar ||
-    resolvedSharedContent.thumbnailUrl ||
-    ''
+      resolvedSharedContent.authorAvatar ||
+      resolvedSharedContent.thumbnailUrl ||
+      ''
     : resolvedSharedContent.thumbnailUrl || '';
   const previewFallbackLabel = (
     isProfileShare
       ? resolvedSharedContent.name ||
-      resolvedSharedContent.username ||
-      resolvedSharedContent.authorName ||
-      'P'
+        resolvedSharedContent.username ||
+        resolvedSharedContent.authorName ||
+        'P'
       : resolvedSharedContent.authorName || 'S'
   )
     .trim()
@@ -106,26 +104,26 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
     resolvedSharedContent.contentType === 'reel'
       ? '🎥 Reel'
       : isProfileShare
-        ? '👤 Profile'
-        : '🖼️ Post';
+      ? '👤 Profile'
+      : '🖼️ Post';
   const previewCaptionText = isProfileShare
     ? resolvedSharedContent.bio?.trim() ||
-    (resolvedSharedContent.username
-      ? `@${resolvedSharedContent.username.replace(/^@+/, '')}`
-      : 'Open this profile in one tap')
+      (resolvedSharedContent.username
+        ? `@${resolvedSharedContent.username.replace(/^@+/, '')}`
+        : 'Open this profile in one tap')
     : resolvedSharedContent.caption || 'No caption';
   const previewAuthorText = isProfileShare
     ? resolvedSharedContent.name ||
-    resolvedSharedContent.authorName ||
-    resolvedSharedContent.username ||
-    'Profile'
+      resolvedSharedContent.authorName ||
+      resolvedSharedContent.username ||
+      'Profile'
     : resolvedSharedContent.authorName || 'Unknown';
   const sendingLabel =
     resolvedSharedContent.contentType === 'reel'
       ? 'reel'
       : isProfileShare
-        ? 'profile'
-        : 'post';
+      ? 'profile'
+      : 'post';
 
   useEffect(() => {
     if (visible) {
@@ -152,7 +150,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
   const handleClose = useCallback(() => {
     if (isClosingRef.current) return;
     isClosingRef.current = true;
-
+    
     Animated.timing(sheetY, {
       toValue: 600, // Move past SHEET_HEIGHT + insets.bottom
       duration: 200,
@@ -197,19 +195,12 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
 
     setSharing(true);
     const toastId = showToast(`Sending ${sendingLabel}...`, 'loading');
-
+    
     try {
-      const senderId = getCachedProfile()?.id || auth().currentUser?.uid || '';
-      const result: any = contentType === 'reel'
-        ? await reelsApi.shareReel(postId, {
-          senderId,
-          receiverIds: recipientUserIds,
-        })
-        : await shareContentToChats({
-          postId,
-          contentType,
-          recipientUserIds,
-        });
+      const result = await shareContentToChats({
+        recipientUserIds,
+        sharedContent: resolvedSharedContent,
+      });
 
       hideToast(toastId);
       showToast(
@@ -218,21 +209,14 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       );
 
       // Mark as sent visually
-      const newSent = { ...sentUserIds };
+      const newSent = {...sentUserIds};
       recipientUserIds.forEach(id => {
         newSent[id] = true;
       });
       setSentUserIds(newSent);
-
-      const sharesCount =
-        typeof result?.data?.sharesCount === 'number'
-          ? result.data.sharesCount
-          : typeof result?.sharesCount === 'number'
-            ? result.sharesCount
-            : recipientUserIds.length;
-
-      onShareComplete?.(sharesCount);
-
+      
+      onShareComplete?.(result.sharesCount);
+      
       // Close immediately after success without toast
       handleClose();
     } catch (error) {
@@ -246,32 +230,57 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
 
   const selectedCount = Object.values(selectedUserIds).filter(Boolean).length;
 
-  const renderUser = ({ item }: { item: ShareUser }) => {
+  const renderUser = ({item}: {item: ShareUser}) => {
     const isSelected = !!selectedUserIds[item.id];
     const isSent = !!sentUserIds[item.id];
+    const isActive = isSelected || isSent;
 
     return (
       <TouchableOpacity
-        style={[styles.userRow, isSelected && styles.selectedUserRow]}
+        style={styles.userCard}
         onPress={() => toggleUser(item.id)}
-        activeOpacity={0.7}
+        activeOpacity={0.8}
       >
-        <Image source={{ uri: item.photoURL }} style={styles.avatar} />
-        <View style={styles.userInfo}>
-          <Text style={styles.userName}>{item.displayName}</Text>
-          <Text style={styles.userEmail}>{item.email}</Text>
+        {/* Avatar: matches SuggestedCard exactly */}
+        <View style={styles.avatarContainer}>
+          {/* Selection ring — sits behind the avatar */}
+          <View
+            style={[
+              styles.avatarRing,
+              isActive && (isSent ? styles.avatarRingSent : styles.avatarRingSelected),
+            ]}
+          >
+            {item.photoURL ? (
+              <Image source={{uri: item.photoURL}} style={styles.avatar} />
+            ) : (
+              <View style={[styles.avatar, styles.avatarFallback]}>
+                <Text style={styles.avatarFallbackText}>
+                  {(item.displayName || 'U').charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Instagram-style tick badge at bottom-right */}
+          {isActive && (
+            <View style={[styles.tickBadge, isSent && styles.tickBadgeSent]}>
+              <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
+                <Path
+                  d="M20 6L9 17l-5-5"
+                  stroke="#fff"
+                  strokeWidth={3.5}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
+          )}
         </View>
-        <View style={[
-          styles.checkbox,
-          isSelected && styles.checkboxSelected,
-          isSent && styles.checkboxSent
-        ]}>
-          {isSent ? (
-            <Text style={styles.checkMark}>✓</Text>
-          ) : isSelected ? (
-            <View style={styles.checkDot} />
-          ) : null}
-        </View>
+
+        {/* Name — matches cardName from SuggestedUsersRow */}
+        <Text style={styles.userName} numberOfLines={1}>
+          {item.displayName}
+        </Text>
       </TouchableOpacity>
     );
   };
@@ -285,16 +294,16 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
       onRequestClose={handleClose}
     >
       <View style={styles.backdrop}>
-        <TouchableOpacity
-          style={styles.backdropPress}
-          activeOpacity={1}
-          onPress={handleClose}
+        <TouchableOpacity 
+          style={styles.backdropPress} 
+          activeOpacity={1} 
+          onPress={handleClose} 
         />
         <Animated.View
           style={[
             styles.sheet,
             {
-              transform: [{ translateY: sheetY }],
+              transform: [{translateY: sheetY}],
               height: SHEET_HEIGHT + insets.bottom,
               paddingBottom: insets.bottom > 0 ? insets.bottom : 20,
             },
@@ -302,13 +311,13 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
           {...panResponder.panHandlers}
         >
           <View style={styles.handle} />
-
+          
           <Text style={styles.title}>Share to Chat</Text>
 
           {/* Preview Card */}
           <GlassCard style={styles.previewCard}>
             {previewImageUri ? (
-              <Image source={{ uri: previewImageUri }} style={styles.previewThumb} />
+              <Image source={{uri: previewImageUri}} style={styles.previewThumb} />
             ) : (
               <View style={[styles.previewThumb, styles.previewThumbFallback]}>
                 <Text style={styles.previewThumbFallbackText}>{previewFallbackLabel}</Text>
@@ -337,8 +346,11 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
                 data={users}
                 renderItem={renderUser}
                 keyExtractor={item => item.id}
+                numColumns={4}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
+                columnWrapperStyle={styles.listColumnWrapper}
+                showsVerticalScrollIndicator={false}
                 ListEmptyComponent={
                   <Text style={styles.emptyText}>No friends found</Text>
                 }
@@ -372,7 +384,7 @@ export const ShareContentModal: React.FC<ShareContentModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(0,0,0,0.4)',
   },
   backdropPress: {
     flex: 1,
@@ -456,63 +468,81 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingBottom: 10,
+    paddingHorizontal: 4,
   },
-  userRow: {
-    flexDirection: 'row',
+  listColumnWrapper: {
+    justifyContent: 'flex-start',
+  },
+  /* ── Avatar Card Grid (matches SuggestedCard / feed style) ─── */
+  userCard: {
+    width: '25%',
     alignItems: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 12,
+    paddingHorizontal: 2,
   },
-  selectedUserRow: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
+  avatarContainer: {
+    position: 'relative',
+    width: 60,
+    height: 60,
   },
+  /* Avatar circle — no border, just the image */
+  avatarRing: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    overflow: 'hidden',
+  },
+  avatarRingSelected: {
+    backgroundColor: 'rgba(123,97,255,0.12)',
+  },
+  avatarRingSent: {
+    backgroundColor: 'rgba(76,217,100,0.10)',
+  },
+  /* Avatar image fills the ring */
   avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    width: '100%',
+    height: '100%',
+    borderRadius: 26,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  userInfo: {
-    flex: 1,
-    marginLeft: 12,
+  avatarFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.accent.purple + '44',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
-  userName: {
+  avatarFallbackText: {
     color: Colors.text.primary,
-    fontSize: Fonts.size.md,
-    fontWeight: Fonts.weight.semibold,
+    fontSize: 20,
+    fontWeight: Fonts.weight.bold,
   },
-  userEmail: {
-    color: Colors.text.secondary,
-    fontSize: Fonts.size.xs,
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  /* Instagram-style small circle badge pinned bottom-right */
+  tickBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.accent.purple,
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.2)',
+    borderColor: '#16161a',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkboxSelected: {
-    borderColor: Colors.text.primary,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+  tickBadgeSent: {
+    backgroundColor: Colors.success,
   },
-  checkboxSent: {
-    borderColor: '#4BB543',
-    backgroundColor: '#4BB543',
-  },
-  checkDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: Colors.text.primary,
-  },
-  checkMark: {
-    color: '#000',
-    fontSize: 14,
-    fontWeight: 'bold',
+  /* Name — exact match to SuggestedCard cardName */
+  userName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.text.primary,
+    marginTop: 7,
+    textAlign: 'center',
+    maxWidth: 68,
   },
   emptyText: {
     color: Colors.text.muted,

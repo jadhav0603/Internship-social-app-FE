@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -12,26 +12,29 @@ import {
 import {useNavigation} from '@react-navigation/native';
 import {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import Svg, {Line, Path} from 'react-native-svg';
+import {useTheme} from '../../context/ThemeContext';
 import {RootStackParamList} from '../../navigation/RootNavigator';
 import {
   type MutualFriendUser,
   sendFriendRequest,
+  cancelOutgoingFriendRequest,
 } from '../../services/friends';
 import {useNotificationStore} from '../../store/notificationStore';
 import {Colors} from '../../theme/colors';
 
 type SuggestedUser = MutualFriendUser & {
   sent?: boolean;
+  requestId?: string;
 };
 
-const CloseIcon = () => (
+const CloseIcon = ({color}: {color: string}) => (
   <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
     <Line
       x1="18"
       y1="6"
       x2="6"
       y2="18"
-      stroke={Colors.text.secondary}
+      stroke={color}
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -40,7 +43,7 @@ const CloseIcon = () => (
       y1="6"
       x2="18"
       y2="18"
-      stroke={Colors.text.secondary}
+      stroke={color}
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -51,21 +54,21 @@ const UserPlusIcon = () => (
   <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
     <Path
       d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
     />
     <Path
       d="M20 8v6M23 11h-6"
-      stroke={Colors.text.primary}
+      stroke="#FFFFFF"
       strokeWidth={2}
       strokeLinecap="round"
     />
@@ -89,16 +92,20 @@ const CARD_WIDTH = 120;
 type SuggestedCardProps = {
   user: SuggestedUser;
   onAddFriend: (userId: string) => void;
+  onCancelRequest: (userId: string) => void;
   onPress: (user: SuggestedUser) => void;
+  cardStyle?: object;
 };
 
 const SuggestedCard: React.FC<SuggestedCardProps> = ({
   user,
   onAddFriend,
+  onCancelRequest,
   onPress,
+  cardStyle,
 }) => (
   <TouchableOpacity
-    style={styles.card}
+    style={[styles.card, cardStyle]}
     activeOpacity={0.8}
     onPress={() => onPress(user)}>
     {user.photoURL ? (
@@ -116,10 +123,10 @@ const SuggestedCard: React.FC<SuggestedCardProps> = ({
     <TouchableOpacity
       style={[styles.addBtn, user.sent && styles.addBtnSent]}
       activeOpacity={0.8}
-      onPress={() => !user.sent && onAddFriend(user.id)}>
+      onPress={() => user.sent ? onCancelRequest(user.id) : onAddFriend(user.id)}>
       {user.sent ? <CheckIcon /> : <UserPlusIcon />}
       <Text style={[styles.addBtnText, user.sent && styles.addBtnTextSent]}>
-        {user.sent ? 'Sent' : 'Add'}
+        {user.sent ? 'Requested' : 'Add'}
       </Text>
     </TouchableOpacity>
   </TouchableOpacity>
@@ -128,6 +135,7 @@ const SuggestedCard: React.FC<SuggestedCardProps> = ({
 const ItemSeparator = () => <View style={styles.separator} />;
 
 export const SuggestedUsersRow: React.FC = () => {
+  const {isDarkMode} = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const setHasSentFriendRequest = useNotificationStore(
@@ -136,8 +144,7 @@ export const SuggestedUsersRow: React.FC = () => {
   const [users, setUsers] = useState<SuggestedUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [dismissed, setDismissed] = useState(false);
-  const [sendingUserId, setSendingUserId] = useState<string | null>(null);
-  const sendingRef = useRef<Set<string>>(new Set());
+
 
   useEffect(() => {
     let cancelled = false;
@@ -175,9 +182,9 @@ export const SuggestedUsersRow: React.FC = () => {
 
   const handleAddFriend = useCallback(
     async (userId: string) => {
-      if (sendingRef.current.has(userId)) return;
-      sendingRef.current.add(userId);
-      setSendingUserId(userId);
+      // Prevent duplicate requests for the same user
+      const alreadySent = users.find(u => u.id === userId)?.sent;
+      if (alreadySent) return;
 
       // Optimistic UI
       setUsers(prev =>
@@ -185,20 +192,50 @@ export const SuggestedUsersRow: React.FC = () => {
       );
 
       try {
-        await sendFriendRequest(userId);
+        const request = await sendFriendRequest(userId);
         setHasSentFriendRequest(true);
-        setUsers(prev => prev.filter(u => u.id !== userId));
+        // Store the requestId so we can cancel later
+        setUsers(prev =>
+          prev.map(u =>
+            u.id === userId ? {...u, requestId: request.id} : u,
+          ),
+        );
       } catch {
         // Revert on failure
         setUsers(prev =>
           prev.map(u => (u.id === userId ? {...u, sent: false} : u)),
         );
-      } finally {
-        setSendingUserId(current => (current === userId ? null : current));
-        sendingRef.current.delete(userId);
       }
     },
-    [setHasSentFriendRequest],
+    [users, setHasSentFriendRequest],
+  );
+
+  const handleCancelRequest = useCallback(
+    async (userId: string) => {
+      const user = users.find(u => u.id === userId);
+      if (!user?.sent || !user?.requestId) return;
+
+      // Optimistic UI — revert to "Add"
+      setUsers(prev =>
+        prev.map(u =>
+          u.id === userId ? {...u, sent: false, requestId: undefined} : u,
+        ),
+      );
+
+      try {
+        await cancelOutgoingFriendRequest(user.requestId);
+      } catch {
+        // Revert on failure
+        setUsers(prev =>
+          prev.map(u =>
+            u.id === userId
+              ? {...u, sent: true, requestId: user.requestId}
+              : u,
+          ),
+        );
+      }
+    },
+    [users],
   );
 
   const handlePress = useCallback(
@@ -211,34 +248,40 @@ export const SuggestedUsersRow: React.FC = () => {
     [navigation],
   );
 
+  const cardStyle = !isDarkMode ? styles.cardLight : undefined;
   const renderItem: ListRenderItem<SuggestedUser> = useCallback(
     ({item}) => (
       <SuggestedCard
         user={item}
         onAddFriend={handleAddFriend}
+        onCancelRequest={handleCancelRequest}
         onPress={handlePress}
+        cardStyle={cardStyle}
       />
     ),
-    [handleAddFriend, handlePress],
+    [cardStyle, handleAddFriend, handleCancelRequest, handlePress],
   );
 
   if (dismissed || (!loading && users.length === 0)) {
     return null;
   }
 
+  const dismissColor = isDarkMode ? Colors.text.secondary : 'rgba(11,13,18,0.64)';
+  const wrapperStyle = [styles.wrapper, !isDarkMode ? styles.wrapperLight : null];
+
   return (
-    <View style={styles.wrapper}>
+    <View style={wrapperStyle}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>People you may know</Text>
         <TouchableOpacity
           style={styles.dismissBtn}
           onPress={() => setDismissed(true)}
           hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-          <CloseIcon />
+          <CloseIcon color={dismissColor} />
         </TouchableOpacity>
       </View>
 
-      {loading || Boolean(sendingUserId) ? (
+      {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator color={Colors.accent.purple} size="small" />
         </View>
@@ -270,6 +313,10 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.08)',
+  },
+  wrapperLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   header: {
     flexDirection: 'row',
@@ -308,6 +355,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.1)',
+  },
+  cardLight: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'rgba(255,255,255,0.16)',
   },
   cardAvatar: {
     width: 56,
@@ -349,7 +400,7 @@ const styles = StyleSheet.create({
   addBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: Colors.text.primary,
+    color: '#FFFFFF',
   },
   addBtnTextSent: {
     color: Colors.accent.purple,

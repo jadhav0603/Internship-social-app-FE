@@ -247,14 +247,7 @@ export const getSearchResults = async ({
   trackSearch = false,
   query,
 }: SearchRequestParams): Promise<SearchResponse> => {
-  const cacheKey = getSearchCacheKey({limit, page, query});
-  const cachedResponse = !trackSearch ? getCachedSearchResponse(cacheKey) : null;
-
-  if (cachedResponse) {
-    return cachedResponse;
-  }
-
-  const token = trackSearch ? await getCurrentUserToken(false) : '';
+  const token = await getCurrentUserToken(false);
   const shouldTrackSearch = trackSearch && query.trim().length >= 2;
   const searchParams = new URLSearchParams({
     q: query,
