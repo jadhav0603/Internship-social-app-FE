@@ -1,15 +1,15 @@
 import { StyleSheet } from 'react-native';
-import { colors, Shadows, spacing } from '../../../theme';
+import { colors, spacing } from '../../../theme';
 
 const styles = StyleSheet.create({
   wrapper: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.md,
-    backgroundColor: colors.background,
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 10,
+    backgroundColor: '#060A11',
   },
   backButton: {
     width: 34,
@@ -38,12 +38,12 @@ const styles = StyleSheet.create({
   },
   inputShell: {
     flex: 1,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: '#23262D',
     justifyContent: 'center',
     paddingLeft: 52,
-    paddingRight: spacing.md,
+    paddingRight: 16,
     marginHorizontal: 2,
   },
   inputShellCondensed: {
@@ -56,8 +56,8 @@ const styles = StyleSheet.create({
     height: 20,
   },
   input: {
-    color: colors.textPrimary,
-    fontSize: 17,
+    color: '#F8FAFC',
+    fontSize: 15,
     paddingVertical: 0,
   },
   clearButton: {
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   clearLine: {
     position: 'absolute',
@@ -88,10 +88,9 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.buttonFill,
+    backgroundColor: '#23262D',
     borderWidth: 1,
-    borderColor: colors.buttonBorder,
-    ...Shadows.glow,
+    borderColor: 'rgba(255,255,255,0.08)',
   },
 });
 

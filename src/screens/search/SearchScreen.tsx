@@ -10,6 +10,7 @@ import {useTheme} from '../../context/ThemeContext';
 import {colors} from '../../theme';
 import {createSearchResultActionMapper} from './searchResultActions';
 import {consumePendingRecentSearchSelection} from './recentSearchSelection';
+import {ExploreItem} from './explore.types';
 
 export const SearchScreen = () => {
   const {isDarkMode, themeMode} = useTheme();
@@ -41,6 +42,35 @@ export const SearchScreen = () => {
     setSelectedRecentSearch('');
   }, []);
 
+  const handleOpenExplorePost = useCallback(
+    (item: ExploreItem) => {
+      if (!item.post?.id) {
+        return;
+      }
+
+      rootNavigation?.navigate('Posts', {
+        source: 'post',
+        origin: 'search',
+        initialPostId: item.post.id,
+        title: 'Post',
+      });
+    },
+    [rootNavigation],
+  );
+
+  const handleOpenExploreReel = useCallback(
+    (item: ExploreItem) => {
+      if (!item.reel?.id) {
+        return;
+      }
+
+      navigation.navigate('Reels', {
+        focusReelId: item.reel.id,
+      });
+    },
+    [navigation],
+  );
+
   useFocusEffect(
     useCallback(() => {
       const pendingSelectedRecentSearch = consumePendingRecentSearchSelection();
@@ -62,6 +92,8 @@ export const SearchScreen = () => {
         onGoBack={handleGoBack}
         onOpenRecentSearches={handleOpenRecentSearches}
         onPressAccount={resultActions.onPressAccount}
+        onPressExplorePost={handleOpenExplorePost}
+        onPressExploreReel={handleOpenExploreReel}
         onPressPlace={resultActions.onPressPlace}
         onPressPost={resultActions.onPressPost}
         onPressTag={resultActions.onPressTag}
