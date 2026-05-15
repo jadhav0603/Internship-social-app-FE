@@ -1,5 +1,5 @@
-import {API_BASE_URL} from '../config/api';
 import {profileApi} from '../api/profileApi';
+import {API_UPLOAD_TIMEOUT_MS, fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 import {type BackendUser} from './backendAuth';
 
 let cachedProfile: BackendUser | null = null;
@@ -38,13 +38,14 @@ const uploadProfileAssetApi = async (
   formData.append('file', file as any);
   formData.append('uploadType', uploadType);
 
-  const response = await fetch(`${API_BASE_URL}/upload`, {
+  const response = await fetchApiWithFallback('/upload', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
     },
     body: formData,
+    timeoutMs: API_UPLOAD_TIMEOUT_MS,
   });
 
   const payload = await readJsonResponse<
@@ -58,7 +59,7 @@ const uploadProfileAssetApi = async (
   );
 
   if (!response.ok || typeof payload.mediaUrl !== 'string' || !payload.mediaUrl) {
-    throw new Error(payload.message || 'Unable to upload profile picture.');
+    throw markNonRetryable(new Error(payload.message || 'Unable to upload profile picture.'));
   }
 
   return payload.mediaUrl;

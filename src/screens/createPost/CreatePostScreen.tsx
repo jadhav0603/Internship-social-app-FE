@@ -48,6 +48,7 @@ import {
   TextPostStyle,
 } from '../../types';
 import { createPost, uploadMedia } from '../../services/createPost';
+import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
 
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
@@ -165,20 +166,6 @@ const requestAndroidPermission = async (permission?: Permission | null) => {
   return result === PermissionsAndroid.RESULTS.GRANTED;
 };
 
-const getGalleryPermissions = (): Permission[] => {
-  if (Platform.OS !== 'android') {
-    return [];
-  }
-
-  if (typeof Platform.Version === 'number' && Platform.Version >= 33) {
-    return [
-      PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
-      PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
-    ];
-  }
-
-  return [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
-};
 
 const getDefaultMediaDraft = (resourceType: MediaResourceType): LocalMediaDraft => ({
   uri: '',
@@ -274,6 +261,16 @@ export const CreatePostScreen: React.FC = () => {
   const [pendingPermissionAction, setPendingPermissionAction] =
     useState<PendingPermissionAction>(null);
 
+  const {
+    rootRef,
+    keyboardOffset,
+    maxAvailableHeight,
+    onSheetLayout,
+  } = useKeyboardSheetFix({
+    minHeight: 320,
+    topGap: 16,
+  });
+
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
   const isImagePost = resourceType === 'image';
@@ -295,7 +292,7 @@ export const CreatePostScreen: React.FC = () => {
     }
 
     if (isImagePost) {
-      return Boolean(media.uri.trim()) && isImageLoaded && !isUploading && !isSubmitting;
+      return Boolean(media.uri.trim()) && isImageLoaded && !isSubmitting;
     }
 
     return Boolean(media.uri.trim()) && !isUploading && !isSubmitting;
@@ -312,8 +309,10 @@ export const CreatePostScreen: React.FC = () => {
   const galleryPickerOptions = useMemo<ImageLibraryOptions>(() => ({
     mediaType: 'mixed',
     selectionLimit: 1,
-    quality: 0.9,
-    videoQuality: 'high',
+    quality: 0.8,
+    videoQuality: 'medium',
+    maxWidth: 1600,
+    maxHeight: 1600,
     presentationStyle: 'fullScreen',
     includeExtra: false,
   }), []);
@@ -420,13 +419,6 @@ export const CreatePostScreen: React.FC = () => {
       'Allow camera access to capture media.',
     );
 
-  const ensureGalleryPermissions = async () =>
-    ensurePermissions(
-      getGalleryPermissions(),
-      'gallery',
-      'Gallery permission is required to select media.',
-      'Allow gallery access to choose images and videos.',
-    );
 
   const launchPendingMediaCapture = async (action: Exclude<PendingPermissionAction, null>) => {
     const response =
@@ -547,11 +539,8 @@ export const CreatePostScreen: React.FC = () => {
 
     setIsMediaPickerVisible(false);
     setError('');
-    const permissionGranted = await ensureGalleryPermissions();
-    if (!permissionGranted) {
-      return;
-    }
-
+    
+    // Directly launch gallery without redundant manual permission checks
     await launchPendingMediaCapture('gallery');
   };
 
@@ -777,12 +766,18 @@ export const CreatePostScreen: React.FC = () => {
   };
 
   return (
-    <View style={styles.overlay}>
+    <View ref={rootRef} style={styles.overlay}>
       <Pressable style={StyleSheet.absoluteFill} onPress={() => navigation.goBack()} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardWrap}>
-        <View style={styles.sheet}>
+        <View 
+          onLayout={onSheetLayout}
+          style={[
+            styles.sheet,
+            maxAvailableHeight ? { maxHeight: maxAvailableHeight } : null,
+            { transform: [{ translateY: Platform.OS === 'android' ? -(keyboardOffset + 20) : 0 }] }
+          ]}>
           <View style={styles.handle} />
 
           <View style={styles.header}>
@@ -803,7 +798,10 @@ export const CreatePostScreen: React.FC = () => {
 
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[
+              styles.content,
+              keyboardOffset > 0 ? { paddingBottom: 100 } : { paddingBottom: 40 }
+            ]}
             showsVerticalScrollIndicator={false}>
             <View style={styles.segmentWrap}>
               {(['image', 'text'] as CreatePostType[]).map((type) => {
@@ -1470,10 +1468,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.overlay.dark,
   },
   keyboardWrap: {
+    flex: 1,
     justifyContent: 'flex-end',
   },
   sheet: {
     maxHeight: '92%',
+    flexShrink: 1,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     backgroundColor: Colors.bg.secondary,

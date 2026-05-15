@@ -39,4 +39,21 @@ export const styles = StyleSheet.create({
     zIndex: 4,
     elevation: 4,
   },
+  pauseIconContainer: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    marginTop: -36,
+    marginLeft: -36,
+    zIndex: 10,
+    elevation: 10,
+  },
+  playButtonCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });
