@@ -209,9 +209,7 @@ const ProfileRouteScreen: React.FC = () => {
   return <ProfileScreen onSignOut={onSignOut} />;
 };
 
-const renderBottomNavBar = (props: BottomTabBarProps) => (
-  props.state.routes[props.state.index]?.name === 'Reels' ? null : <BottomNavBar {...props} />
-);
+const renderBottomNavBar = (props: BottomTabBarProps) => <BottomNavBar {...props} />;
 
 const MainTabs: React.FC = () => {
   const {isDarkMode} = useTheme();

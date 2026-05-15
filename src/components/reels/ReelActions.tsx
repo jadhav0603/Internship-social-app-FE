@@ -48,7 +48,9 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
     <View style={styles.container}>
       <View style={styles.leftContainer}>
         <View style={styles.authorRow}>
-          <Image source={{ uri: authorAvatar }} style={styles.avatar} />
+          <TouchableOpacity activeOpacity={0.75} onPress={onAuthorPress}>
+            <Image source={{ uri: authorAvatar }} style={styles.avatar} />
+          </TouchableOpacity>
           <View style={styles.authorTextBlock}>
             <TouchableOpacity
               activeOpacity={0.75}

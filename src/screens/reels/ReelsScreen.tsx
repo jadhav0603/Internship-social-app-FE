@@ -12,7 +12,7 @@ import {
   PanResponder,
 } from 'react-native';
 import auth from '@react-native-firebase/auth';
-import {StackActions, useIsFocused, useRoute, type RouteProp, useNavigation} from '@react-navigation/native';
+import {useIsFocused, useRoute, type RouteProp, useNavigation} from '@react-navigation/native';
 import { ShareContentModal } from '../../components/common/ShareContentModal';
 import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
@@ -136,30 +136,37 @@ const getLikedByText = (reel: Reel) => {
   return `${total} ${total === 1 ? 'like' : 'likes'}`;
 };
 
-const reelToPost = (reel: Reel): Post => ({
-  id: reel.id,
-  user: {
-    id: reel.author?.id || '',
-    firebaseUid: reel.author?.firebaseUid,
-    username: reel.author?.displayName || 'User',
-    displayName: reel.author?.displayName || 'User',
-    avatarUrl: reel.author?.photoURL || '',
-  },
-  postType: 'video',
-  mediaUrl: reel.mediaUrl,
-  mediaType: 'video',
-  thumbnailUrl: reel.thumbnailUrl,
-  imageUrl: reel.thumbnailUrl,
-  caption: reel.caption || '',
-  likesCount: reel.likesCount ?? 0,
-  commentsCount: reel.commentsCount ?? 0,
-  savesCount: 0,
-  sharesCount: reel.sharesCount ?? 0,
-  isLiked: reel.isLiked ?? false,
-  isBookmarked: false,
-  createdAt: '',
-  privacy: 'public',
-});
+const reelToPost = (reel: Reel): Post => {
+  const rawReel = reel as Reel & {
+    userId?: string;
+    firebaseUid?: string;
+  };
+
+  return {
+    id: reel.id,
+    user: {
+      id: reel.author?.id || rawReel.userId || '',
+      firebaseUid: reel.author?.firebaseUid || rawReel.firebaseUid,
+      username: reel.author?.displayName || 'User',
+      displayName: reel.author?.displayName || 'User',
+      avatarUrl: reel.author?.photoURL || '',
+    },
+    postType: 'video',
+    mediaUrl: reel.mediaUrl,
+    mediaType: 'video',
+    thumbnailUrl: reel.thumbnailUrl,
+    imageUrl: reel.thumbnailUrl,
+    caption: reel.caption || '',
+    likesCount: reel.likesCount ?? 0,
+    commentsCount: reel.commentsCount ?? 0,
+    savesCount: 0,
+    sharesCount: reel.sharesCount ?? 0,
+    isLiked: reel.isLiked ?? false,
+    isBookmarked: false,
+    createdAt: '',
+    privacy: 'public',
+  };
+};
 
 const getReelUpdatesFromPost = (post: Post): Partial<Reel> => ({
   caption: post.caption,
@@ -585,30 +592,26 @@ export const ReelsScreen = () => {
   }, [navigation]);
 
   const openAuthorProfile = useCallback((reel: Reel) => {
-    const authorId = reel.author?.id || reel.author?.firebaseUid;
-    const authorFirebaseUid = reel.author?.firebaseUid;
-    const isOwnReel = Boolean(
-      currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
-    );
+    const post = reelToPost(reel);
+    const targetFirebaseUid = post.user?.firebaseUid;
 
-    if (isOwnReel) {
+    if (
+      targetFirebaseUid &&
+      currentFirebaseUid &&
+      targetFirebaseUid === currentFirebaseUid
+    ) {
       navigation.navigate('Profile');
       return;
     }
 
-    if (!authorId) {
+    if (!post.user?.id && !targetFirebaseUid) {
       return;
     }
 
-    const params = {
-      userId: authorId,
-      firebaseUid: authorFirebaseUid || undefined,
-      displayName: reel.author?.displayName,
-      source: 'internal' as const,
-    };
-
-    requestAnimationFrame(() => {
-      navigation.dispatch(StackActions.push('UserProfile', params));
+    navigation.navigate('UserProfile', {
+      userId: post.user?.id,
+      firebaseUid: targetFirebaseUid,
+      displayName: post.user?.displayName || post.user?.username,
     });
   }, [currentFirebaseUid, navigation]);
 
