@@ -96,26 +96,22 @@ const TEXT_POST_BACKGROUND_OPTIONS = [
   '#0F766E',
   '#BE123C',
   '#1D4ED8',
-  '#92400E',
   '#166534',
-  '#4338CA',
 ];
 const TEXT_POST_TEXT_COLOR_OPTIONS = [
   '#F8FAFC',
   '#FDE68A',
   '#BFDBFE',
   '#FBCFE8',
-  '#C7F9CC',
   '#1F2937',
-  '#E9D5FF',
   '#FDBA74',
 ];
 const PREVIEW_IMAGE_HEIGHT = 220;
-const COLOR_SWATCH_COUNT = 8;
+const COLOR_SWATCH_COUNT = 6;
 const COLOR_SWATCH_GAP = 10;
 const COLOR_ROW_WIDTH = Dimensions.get('window').width - 36; // sheet paddingHorizontal 18 * 2
 const COLOR_SWATCH_SIZE = Math.floor(
-  (COLOR_ROW_WIDTH - (COLOR_SWATCH_COUNT - 1) * COLOR_SWATCH_GAP) / COLOR_SWATCH_COUNT,
+  (COLOR_ROW_WIDTH - COLOR_SWATCH_COUNT * COLOR_SWATCH_GAP) / (COLOR_SWATCH_COUNT + 1),
 );
 const COLOR_PICKER_PANEL_SIZE = Math.min(Dimensions.get('window').width - 72, 280);
 const HUE_SLIDER_HEIGHT = 18;
@@ -651,6 +647,14 @@ export const CreatePostScreen: React.FC = () => {
     }));
   };
 
+  const resetBackgroundColor = () => {
+    applyBackgroundColor(DEFAULT_TEXT_POST_STYLE.backgroundColor || '#2F3642');
+  };
+
+  const resetTextColor = () => {
+    applyTextColor(DEFAULT_TEXT_POST_STYLE.textColor || '#F8FAFC');
+  };
+
   const updateBackgroundColorFromPanel = (x: number, y: number) => {
     const safeWidth = Math.max(colorPickerPanelWidth, 1);
     const saturation = clamp(x / safeWidth, 0, 1);
@@ -1040,6 +1044,19 @@ export const CreatePostScreen: React.FC = () => {
           </View>
 
           <View style={styles.popupColorGrid}>
+            <Pressable
+              onPress={resetBackgroundColor}
+              style={[
+                styles.colorSwatch,
+                styles.textPostColorSwatch,
+                styles.resetColorSwatch,
+                textPostStyle.backgroundColor === DEFAULT_TEXT_POST_STYLE.backgroundColor &&
+                  styles.colorSwatchActive,
+              ]}>
+              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                <Path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6" stroke={Colors.text.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </Pressable>
             {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
               const active = textPostStyle.backgroundColor === color;
               return (
@@ -1155,6 +1172,20 @@ export const CreatePostScreen: React.FC = () => {
         </View>
 
         <View style={styles.popupColorGrid}>
+          <Pressable
+            onPress={resetTextColor}
+            style={[
+              styles.colorSwatch,
+              styles.textPostColorSwatch,
+              styles.resetColorSwatch,
+              styles.textColorSwatch,
+              textPostStyle.textColor === DEFAULT_TEXT_POST_STYLE.textColor &&
+                styles.colorSwatchActive,
+            ]}>
+            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+              <Path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6" stroke={Colors.text.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Pressable>
           {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
             const active = textPostStyle.textColor === color;
             return (
@@ -2096,8 +2127,11 @@ const styles = StyleSheet.create({
   },
   popupColorGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     gap: COLOR_SWATCH_GAP,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
   },
   colorPickerPanel: {
     width: '100%',
@@ -2254,6 +2288,15 @@ const styles = StyleSheet.create({
     width: COLOR_SWATCH_SIZE,
     height: COLOR_SWATCH_SIZE,
     borderRadius: COLOR_SWATCH_SIZE / 2,
+  },
+  resetColorSwatch: {
+    backgroundColor: Colors.glass.surface,
+    borderColor: Colors.glass.borderBright,
+  },
+  resetColorSwatchText: {
+    color: Colors.text.primary,
+    fontSize: 12,
+    fontWeight: '800',
   },
   colorSwatchActive: {
     borderColor: Colors.white,
