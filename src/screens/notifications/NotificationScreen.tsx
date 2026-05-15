@@ -1,4 +1,4 @@
-import React, {useCallback, useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -28,8 +28,12 @@ import {
 import {useNotificationStore} from '../../store/notificationStore';
 import {Colors} from '../../theme/colors';
 import {styles} from './NotificationScreen.styles';
+import {
+  loadSeenFriendRequestIds,
+  saveSeenFriendRequestIds,
+} from './notificationStorage';
 
-type NotificationFilter = 'all' | 'activity' | 'requests';
+type NotificationFilter = 'all' | 'unread' | 'activity' | 'requests';
 
 type DisplayNotification = {
   id: string;
@@ -245,6 +249,9 @@ export const NotificationScreen: React.FC = () => {
   const [processingRequestIds, setProcessingRequestIds] = useState<Record<string, boolean>>({});
   const [markingAllRead, setMarkingAllRead] = useState(false);
 
+  // In-session set of IDs the user has already read — survives re-fetches within the same session
+  const localReadIds = useRef<Set<string>>(new Set());
+
   const setPendingFriendRequestCount = useNotificationStore(
     state => state.setPendingFriendRequestCount,
   );
@@ -263,34 +270,54 @@ export const NotificationScreen: React.FC = () => {
     setError(null);
 
     try {
-      const [friendRequestsResponse, notificationsResponse] = await Promise.all([
+      const [friendRequestsResponse, notificationsResponse, seenIds] = await Promise.all([
         fetchIncomingFriendRequests(1, 50),
         fetchNotifications(1, 50),
+        loadSeenFriendRequestIds(),
       ]);
 
+      // Map friend requests — mark as read ONLY if explicitly marked via
+      // mark-all-read (seenIds storage) or tapped individually (localReadIds).
+      // Simply visiting the screen does NOT save them as seen.
       const mappedRequests = friendRequestsResponse.items
         .map(fromFriendRequest)
-        .filter((item): item is DisplayNotification => Boolean(item));
+        .filter((item): item is DisplayNotification => Boolean(item))
+        .map(item => ({
+          ...item,
+          isRead: seenIds.has(item.id) || localReadIds.current.has(item.id) ? true : item.isRead,
+        }));
 
       const acceptedFriendNotifications = notificationsResponse.items
         .filter(item => item.type === 'friend_accepted')
-        .map(toDisplayNotification);
+        .map(toDisplayNotification)
+        .map(item => ({
+          ...item,
+          isRead: localReadIds.current.has(item.id) ? true : item.isRead,
+        }));
 
       const mergedRequestItems = sortByNewest([
         ...mappedRequests,
         ...acceptedFriendNotifications,
       ]);
 
+      // Apply in-session read state to activity items as well
       const mappedActivity = notificationsResponse.items
         .filter(item => INTERACTION_TYPES.includes(item.type))
-        .map(toDisplayNotification);
+        .map(toDisplayNotification)
+        .map(item => ({
+          ...item,
+          isRead: localReadIds.current.has(item.id) ? true : item.isRead,
+        }));
 
       const sortedActivityItems = sortByNewest(mappedActivity);
 
       setRequestItems(mergedRequestItems);
       setActivityItems(sortedActivityItems);
       setPendingFriendRequestCount(friendRequestsResponse.total || mappedRequests.length);
-      const unreadCount = notificationsResponse.items.filter(i => !i.isRead).length;
+      const unreadCount = [
+        ...mergedRequestItems,
+        ...sortedActivityItems,
+      ].filter(i => !i.isRead).length;
       setUnreadNotificationCount(unreadCount);
     } catch (loadError) {
       setError(
@@ -314,10 +341,23 @@ export const NotificationScreen: React.FC = () => {
       return sortByNewest(activityItems);
     }
     if (activeFilter === 'requests') {
-      return sortByNewest(requestItems);
+      // Pending requests first, then accepted
+      const pending = requestItems.filter(n => n.type === 'friend_request');
+      const accepted = requestItems.filter(n => n.type !== 'friend_request');
+      return [...sortByNewest(pending), ...sortByNewest(accepted)];
+    }
+    if (activeFilter === 'unread') {
+      const allItems = [...requestItems, ...activityItems];
+      return sortByNewest(allItems.filter(n => !n.isRead));
     }
     return sortByNewest([...requestItems, ...activityItems]);
   }, [activeFilter, requestItems, activityItems]);
+
+  // Global unread count (used for badge on Unread chip)
+  const totalUnreadCount = useMemo(
+    () => [...requestItems, ...activityItems].filter(n => !n.isRead).length,
+    [requestItems, activityItems],
+  );
 
   const unreadCount = useMemo(
     () => filteredNotifications.filter(n => !n.isRead).length,
@@ -366,18 +406,30 @@ export const NotificationScreen: React.FC = () => {
   const handleItemPress = useCallback(
     async (item: DisplayNotification) => {
       // Mark as read on tap if unread
-      if (!item.isRead && item.type !== 'friend_request') {
-        try {
-          await markNotificationRead(item.id);
-          setActivityItems(prev =>
-            prev.map(n => (n.id === item.id ? {...n, isRead: true} : n)),
-          );
+      if (!item.isRead) {
+        if (item.type === 'friend_request') {
+          // Friend requests have no API read-endpoint — persist to local storage
+          localReadIds.current.add(item.id);
+          saveSeenFriendRequestIds([item.id]).catch(() => {});
           setRequestItems(prev =>
             prev.map(n => (n.id === item.id ? {...n, isRead: true} : n)),
           );
           decrementUnreadNotificationCount();
-        } catch {
-          // non-critical
+        } else {
+          try {
+            await markNotificationRead(item.id);
+            // Track in session so re-fetches preserve the read state
+            localReadIds.current.add(item.id);
+            setActivityItems(prev =>
+              prev.map(n => (n.id === item.id ? {...n, isRead: true} : n)),
+            );
+            setRequestItems(prev =>
+              prev.map(n => (n.id === item.id ? {...n, isRead: true} : n)),
+            );
+            decrementUnreadNotificationCount();
+          } catch {
+            // non-critical
+          }
         }
       }
 
@@ -407,14 +459,34 @@ export const NotificationScreen: React.FC = () => {
     setMarkingAllRead(true);
     try {
       await markAllNotificationsRead();
+
+      // Collect friend_request IDs NOW from current state (closure),
+      // BEFORE any setState call — updater functions are async in React.
+      const friendRequestIdsToSave = requestItems
+        .filter(n => n.type === 'friend_request')
+        .map(n => n.id);
+
+      // Add all current IDs to in-session read set
+      [...activityItems, ...requestItems].forEach(n =>
+        localReadIds.current.add(n.id),
+      );
+
+      // Update state to reflect read status
       setActivityItems(prev => prev.map(n => ({...n, isRead: true})));
+      setRequestItems(prev => prev.map(n => ({...n, isRead: true})));
+
+      // Persist friend_request IDs to storage so they survive app restarts
+      if (friendRequestIdsToSave.length > 0) {
+        saveSeenFriendRequestIds(friendRequestIdsToSave).catch(() => {});
+      }
+
       setUnreadNotificationCount(0);
     } catch {
       // non-critical
     } finally {
       setMarkingAllRead(false);
     }
-  }, [markingAllRead, setUnreadNotificationCount]);
+  }, [markingAllRead, setUnreadNotificationCount, requestItems, activityItems]);
 
   const renderItem = useCallback(
     ({item}: {item: DisplayNotification}) => {
@@ -491,7 +563,7 @@ export const NotificationScreen: React.FC = () => {
           <BackIcon />
         </TouchableOpacity>
         <Text style={styles.title}>Notifications</Text>
-        {/* Mark all read button */}
+        {/* Mark all read button – shown for all/activity/unread when there are unreads */}
         {unreadCount > 0 && activeFilter !== 'requests' ? (
           <TouchableOpacity
             onPress={() => void handleMarkAllRead()}
@@ -513,20 +585,46 @@ export const NotificationScreen: React.FC = () => {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipsScroll}>
-          {(['all', 'activity', 'requests'] as NotificationFilter[]).map(filter => (
-            <TouchableOpacity
-              key={filter}
-              style={[styles.chip, activeFilter === filter && styles.activeChip]}
-              onPress={() => setActiveFilter(filter)}>
-              <Text
-                style={[
-                  styles.chipText,
-                  activeFilter === filter && styles.activeChipText,
-                ]}>
-                {filter === 'all' ? 'All' : filter === 'activity' ? 'Interactions' : 'Friend Requests'}
-              </Text>
-            </TouchableOpacity>
-          ))}
+          {(['all', 'unread', 'activity', 'requests'] as NotificationFilter[]).map(filter => {
+            const label =
+              filter === 'all'
+                ? 'All'
+                : filter === 'unread'
+                ? 'Unread'
+                : filter === 'activity'
+                ? 'Interactions'
+                : 'Friend Requests';
+            const showBadge = filter === 'unread' && totalUnreadCount > 0;
+            return (
+              <TouchableOpacity
+                key={filter}
+                style={[styles.chip, activeFilter === filter && styles.activeChip]}
+                onPress={() => setActiveFilter(filter)}>
+                <View style={styles.chipInner}>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      activeFilter === filter && styles.activeChipText,
+                    ]}>
+                    {label}
+                  </Text>
+                  {showBadge && (
+                    <View style={[
+                      styles.chipBadge,
+                      activeFilter === filter && styles.chipBadgeActive,
+                    ]}>
+                      <Text style={[
+                        styles.chipBadgeText,
+                        activeFilter === filter && styles.chipBadgeTextActive,
+                      ]}>
+                        {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       </View>
 
@@ -546,7 +644,11 @@ export const NotificationScreen: React.FC = () => {
         </View>
       ) : filteredNotifications.length === 0 ? (
         <View style={styles.stateWrap}>
-          <Text style={styles.stateText}>No notifications to show.</Text>
+          <Text style={styles.stateText}>
+            {activeFilter === 'unread'
+              ? "You're all caught up!"
+              : 'No notifications to show.'}
+          </Text>
         </View>
       ) : (
         <FlatList
