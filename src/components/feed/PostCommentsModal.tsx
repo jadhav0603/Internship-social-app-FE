@@ -43,6 +43,7 @@ import {
 } from '../../utils/socialFormatters';
 import { SocialAvatar } from './SocialAvatar';
 import { MentionSuggestionList } from './MentionSuggestionList';
+import { ExpandableText } from '../common/ExpandableText';
 import { useMentionComposer } from '../../hooks/useMentionComposer';
 import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
 import { type RootStackParamList } from '../../navigation/RootNavigator';
@@ -438,14 +439,16 @@ const CommentRow: React.FC<CommentRowProps> = ({
           ) : null}
 
           {/* Render comment text with @mentions highlighted */}
-          <Text
+          <ExpandableText
+            numberOfLines={1}
             style={[
               styles.commentText,
               comment.isDeleted ? styles.deletedCommentText : null,
             ]}
-          >
+            showMoreStyle={{color: PREMIUM_BLUE}}
+            showLessStyle={{color: PREMIUM_BLUE}}>
             {renderMentionText(visibleText, comment.mentions, onPressUser)}
-          </Text>
+          </ExpandableText>
 
           <View style={styles.commentFooterRow}>
             <View style={styles.commentFooterLeft}>

@@ -21,6 +21,7 @@ import {GlassCard} from '../common/GlassCard';
 import {PostActions} from './PostActions';
 import {PostHeader} from './PostHeader';
 import {PostImage} from './PostImage';
+import {ExpandableText} from '../common/ExpandableText';
 
 interface PostCardProps {
   post: Post;
@@ -159,7 +160,8 @@ export const PostCard: React.FC<PostCardProps> = memo(
                   styles.textPostBody,
                   {backgroundColor: textPostBackgroundColor},
                 ]}>
-                <Text
+                <ExpandableText
+                  numberOfLines={9}
                   style={[
                     styles.textPostContent,
                     {
@@ -168,9 +170,11 @@ export const PostCard: React.FC<PostCardProps> = memo(
                       fontWeight: textPostFontWeight,
                     ...(post.textStyle?.fontSize ? { fontSize: post.textStyle.fontSize, lineHeight: post.textStyle.fontSize * 1.5 } : {}),
                     },
-                  ]}>
+                  ]}
+                  showMoreStyle={{color: Colors.accent.blue}}
+                  showLessStyle={{color: Colors.accent.blue}}>
                   {caption}
-                </Text>
+                </ExpandableText>
               </View>
             </DoubleTapToLike>
           ) : null}
@@ -209,14 +213,18 @@ export const PostCard: React.FC<PostCardProps> = memo(
 
             {!isTextOnlyPost && caption ? (
               <View>
-                <Text style={[styles.caption, dynamicTypography.secondary]}>
+                <ExpandableText
+                  numberOfLines={1}
+                  style={[styles.caption, dynamicTypography.secondary]}
+                  showMoreStyle={dynamicTypography.link}
+                  showLessStyle={dynamicTypography.link}>
                   <Text
                     style={[styles.captionUser, dynamicTypography.primary]}
                     onPress={onPressProfile ? handlePressProfile : undefined}>
                     {post.user.displayName}{' '}
                   </Text>
                   {caption}
-                </Text>
+                </ExpandableText>
               </View>
             ) : null}
 
