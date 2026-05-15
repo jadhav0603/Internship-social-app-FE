@@ -1,8 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
-  Alert,
   Dimensions,
   Image,
   KeyboardAvoidingView,
@@ -55,6 +54,11 @@ const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
 type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
 type TextStylePopupKey = 'font' | 'size' | 'background' | 'textColor' | null;
+type PendingPermissionAction = 'camera' | 'video' | 'gallery' | null;
+type PermissionDialogState = {
+  title: string;
+  message: string;
+} | null;
 
 const IMAGE_FILTER_OPTIONS: { key: ImageFilterKey; label: string }[] = [
   { key: 'original', label: 'Original' },
@@ -144,18 +148,36 @@ const FILTER_MATRICES: Record<Exclude<ImageFilterKey, 'original'>, number[]> = {
   ],
 };
 
+const hasAndroidPermission = async (permission?: Permission | null) => {
+  if (Platform.OS !== 'android' || !permission) {
+    return true;
+  }
+
+  return PermissionsAndroid.check(permission);
+};
+
 const requestAndroidPermission = async (permission?: Permission | null) => {
   if (Platform.OS !== 'android' || !permission) {
     return true;
   }
 
-  const alreadyGranted = await PermissionsAndroid.check(permission);
-  if (alreadyGranted) {
-    return true;
-  }
-
   const result = await PermissionsAndroid.request(permission);
   return result === PermissionsAndroid.RESULTS.GRANTED;
+};
+
+const getGalleryPermissions = (): Permission[] => {
+  if (Platform.OS !== 'android') {
+    return [];
+  }
+
+  if (typeof Platform.Version === 'number' && Platform.Version >= 33) {
+    return [
+      PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+      PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
+    ];
+  }
+
+  return [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
 };
 
 const getDefaultMediaDraft = (resourceType: MediaResourceType): LocalMediaDraft => ({
@@ -240,7 +262,6 @@ export const CreatePostScreen: React.FC = () => {
   const [caption, setCaption] = useState('');
   const [location, setLocation] = useState('');
   const [media, setMedia] = useState<LocalMediaDraft>(getDefaultMediaDraft('image'));
-  const [uploadedMedia, setUploadedMedia] = useState<CreatePostMediaPayload | null>(null);
   const [error, setError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -249,8 +270,9 @@ export const CreatePostScreen: React.FC = () => {
   const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
   const [activeTextStylePopup, setActiveTextStylePopup] = useState<TextStylePopupKey>(null);
   const [isMediaPickerVisible, setIsMediaPickerVisible] = useState(false);
-  const uploadRequestRef = useRef(0);
-  const uploadPromiseRef = useRef<Promise<CreatePostMediaPayload | null> | null>(null);
+  const [permissionDialog, setPermissionDialog] = useState<PermissionDialogState>(null);
+  const [pendingPermissionAction, setPendingPermissionAction] =
+    useState<PendingPermissionAction>(null);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
@@ -276,7 +298,7 @@ export const CreatePostScreen: React.FC = () => {
       return Boolean(media.uri.trim()) && isImageLoaded && !isSubmitting;
     }
 
-    return Boolean(uploadedMedia && media.uri.trim()) && !isUploading && !isSubmitting;
+    return Boolean(media.uri.trim()) && !isUploading && !isSubmitting;
   }, [
     charCount,
     isImageLoaded,
@@ -285,7 +307,6 @@ export const CreatePostScreen: React.FC = () => {
     isTextOnlyPost,
     isUploading,
     media.uri,
-    uploadedMedia,
   ]);
 
   const galleryPickerOptions = useMemo<ImageLibraryOptions>(() => ({
@@ -317,46 +338,6 @@ export const CreatePostScreen: React.FC = () => {
     durationLimit: 60,
   }), []);
 
-  const uploadPickedMedia = async (nextMedia: LocalMediaDraft) => {
-    const requestId = uploadRequestRef.current + 1;
-    uploadRequestRef.current = requestId;
-    setUploadedMedia(null);
-    setIsUploading(true);
-
-    const uploadPromise = (async () => {
-      const nextUploadedMedia = await uploadMedia(nextMedia);
-
-      if (uploadRequestRef.current !== requestId) {
-        return null;
-      }
-
-      setUploadedMedia(nextUploadedMedia);
-      setError('');
-      return nextUploadedMedia;
-    })();
-
-    uploadPromiseRef.current = uploadPromise;
-
-    try {
-      return await uploadPromise;
-    } catch (nextError) {
-      if (uploadRequestRef.current !== requestId) {
-        return null;
-      }
-
-      setUploadedMedia(null);
-      setError(nextError instanceof Error ? nextError.message : 'Unable to upload media.');
-      return null;
-    } finally {
-      if (uploadRequestRef.current === requestId) {
-        setIsUploading(false);
-      }
-      if (uploadPromiseRef.current === uploadPromise) {
-        uploadPromiseRef.current = null;
-      }
-    }
-  };
-
   const applyPickedAsset = async (asset?: Asset) => {
     if (!asset?.uri) {
       setError('The selected media did not include a usable file URI.');
@@ -369,14 +350,7 @@ export const CreatePostScreen: React.FC = () => {
     setMedia(nextMedia);
     setSelectedFilter('original');
     setIsImageLoaded(nextResourceType === 'image' ? false : true);
-    setUploadedMedia(null);
     setError('');
-
-    if (nextResourceType === 'video') {
-      await uploadPickedMedia(nextMedia);
-    } else {
-      void uploadPickedMedia(nextMedia);
-    }
   };
 
   const handlePickerResponse = async (
@@ -391,7 +365,10 @@ export const CreatePostScreen: React.FC = () => {
       setError(message);
 
       if (response.errorCode === 'permission') {
-        Alert.alert('Permission needed', message);
+        setPermissionDialog({
+          title: 'Permission needed',
+          message,
+        });
       }
       return;
     }
@@ -407,23 +384,89 @@ export const CreatePostScreen: React.FC = () => {
     setIsMediaPickerVisible(true);
   };
 
-  const ensureCameraPermissions = async () => {
+  const openPermissionDialog = (message: string, action: PendingPermissionAction) => {
+    setPendingPermissionAction(action);
+    setPermissionDialog({
+      title: 'Permission needed',
+      message,
+    });
+  };
+
+  const ensurePermissions = async (
+    permissions: Permission[],
+    action: Exclude<PendingPermissionAction, null>,
+    errorMessage: string,
+    dialogMessage: string,
+  ) => {
     if (Platform.OS !== 'android') {
       return true;
     }
 
-    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
-
-    for (const permission of requiredPermissions) {
-      const granted = await requestAndroidPermission(permission);
-      if (!granted) {
-        setError('Camera permission is required to capture media.');
-        Alert.alert('Permission needed', 'Allow camera access to capture media.');
+    for (const permission of permissions) {
+      const alreadyGranted = await hasAndroidPermission(permission);
+      if (!alreadyGranted) {
+        setError(errorMessage);
+        openPermissionDialog(dialogMessage, action);
         return false;
       }
     }
 
     return true;
+  };
+
+  const ensureCameraPermissions = async (action: Exclude<PendingPermissionAction, null>) =>
+    ensurePermissions(
+      [PermissionsAndroid.PERMISSIONS.CAMERA],
+      action,
+      'Camera permission is required to capture media.',
+      'Allow camera access to capture media.',
+    );
+
+  const ensureGalleryPermissions = async () =>
+    ensurePermissions(
+      getGalleryPermissions(),
+      'gallery',
+      'Gallery permission is required to select media.',
+      'Allow gallery access to choose images and videos.',
+    );
+
+  const launchPendingMediaCapture = async (action: Exclude<PendingPermissionAction, null>) => {
+    const response =
+      action === 'camera'
+        ? await launchCamera(photoCameraOptions)
+        : action === 'video'
+          ? await launchCamera(videoCameraOptions)
+          : await launchImageLibrary(galleryPickerOptions);
+
+    await handlePickerResponse(response);
+  };
+
+  const handlePermissionDialogClose = () => {
+    setPermissionDialog(null);
+    setPendingPermissionAction(null);
+  };
+
+  const handleAllowPermission = async () => {
+    if (!pendingPermissionAction) {
+      setPermissionDialog(null);
+      return;
+    }
+
+    setPermissionDialog(null);
+    const actionToRun = pendingPermissionAction;
+    const granted =
+      actionToRun === 'gallery'
+        ? true
+        : await requestAndroidPermission(PermissionsAndroid.PERMISSIONS.CAMERA);
+
+    if (!granted) {
+      setError('Camera permission is required to capture media.');
+      openPermissionDialog('Allow camera access to capture media.', actionToRun);
+      return;
+    }
+
+    setPendingPermissionAction(null);
+    await launchPendingMediaCapture(actionToRun);
   };
 
   const handleOpenCamera = async () => {
@@ -433,21 +476,17 @@ export const CreatePostScreen: React.FC = () => {
 
     setIsMediaPickerVisible(false);
     setError('');
-    const permissionGranted = await ensureCameraPermissions();
+    const permissionGranted = await ensureCameraPermissions('camera');
     if (!permissionGranted) {
       return;
     }
 
-    const response = await launchCamera(photoCameraOptions);
-    await handlePickerResponse(response);
+    await launchPendingMediaCapture('camera');
   };
 
   const handleChangeType = (nextType: CreatePostType) => {
-    uploadRequestRef.current += 1;
     setResourceType(nextType);
-      setMedia(getDefaultMediaDraft(nextType === 'text' ? 'image' : nextType));
-    setUploadedMedia(null);
-    uploadPromiseRef.current = null;
+    setMedia(getDefaultMediaDraft(nextType === 'text' ? 'image' : nextType));
     setSelectedFilter('original');
     setIsImageLoaded(false);
     setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
@@ -510,8 +549,12 @@ export const CreatePostScreen: React.FC = () => {
 
     setIsMediaPickerVisible(false);
     setError('');
-    const response = await launchImageLibrary(galleryPickerOptions);
-    await handlePickerResponse(response);
+    const permissionGranted = await ensureGalleryPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
+    await launchPendingMediaCapture('gallery');
   };
 
   const handleOpenVideoPicker = async () => {
@@ -521,13 +564,12 @@ export const CreatePostScreen: React.FC = () => {
 
     setIsMediaPickerVisible(false);
     setError('');
-    const permissionGranted = await ensureCameraPermissions();
+    const permissionGranted = await ensureCameraPermissions('video');
     if (!permissionGranted) {
       return;
     }
 
-    const response = await launchCamera(videoCameraOptions);
-    await handlePickerResponse(response);
+    await launchPendingMediaCapture('video');
   };
 
   const handleCreatePost = async () => {
@@ -573,26 +615,15 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    if (resourceType === 'video' && !uploadedMedia) {
-      setError('The selected media is not ready yet. Please try again in a moment.');
-      return;
-    }
-
     setError('');
     setIsSubmitting(true);
+    setIsUploading(true);
 
     try {
       const nextUploadedMedia =
         resourceType === 'image'
-          ? applySelectedFilterToUploadedMedia(
-              uploadedMedia || (await uploadPromiseRef.current) || (await uploadMedia(media)),
-              selectedFilter,
-            )
-          : uploadedMedia;
-
-      if (!nextUploadedMedia) {
-        throw new Error('The selected media is not ready yet. Please try again in a moment.');
-      }
+          ? applySelectedFilterToUploadedMedia(await uploadMedia(media), selectedFilter)
+          : await uploadMedia(media);
 
       const createdPost = await createPost({
         caption: trimmedCaption,
@@ -607,6 +638,7 @@ export const CreatePostScreen: React.FC = () => {
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : 'Unable to create post.');
     } finally {
+      setIsUploading(false);
       setIsSubmitting(false);
     }
   };
@@ -1142,10 +1174,10 @@ export const CreatePostScreen: React.FC = () => {
                         style={styles.previewImage}
                         resizeMode="cover"
                       />
-                      {isUploading && (
+                      {isSubmitting && isUploading && (
                         <View style={styles.videoUploadOverlay}>
                           <ActivityIndicator color={Colors.accent.purple} size="small" />
-                          <Text style={styles.videoUploadText}>Uploading video…</Text>
+                          <Text style={styles.videoUploadText}>Uploading video...</Text>
                         </View>
                       )}
                     </View>
@@ -1196,10 +1228,10 @@ export const CreatePostScreen: React.FC = () => {
                   <Text style={styles.helperText}>
                     {resourceType === 'image' ? 'Uploading image...' : 'Uploading media...'}
                   </Text>
-                ) : uploadedMedia ? (
-                  <Text style={styles.helperText}>Selected media is uploaded and ready to post.</Text>
                 ) : resourceType === 'image' && media.uri.trim() ? (
                   <Text style={styles.helperText}>Selected image is ready. The chosen filter will be saved into the shared post.</Text>
+                ) : resourceType === 'video' && media.uri.trim() ? (
+                  <Text style={styles.helperText}>Selected video is ready. It will upload when you tap Share.</Text>
                 ) : null}
               </>
             )}
@@ -1388,6 +1420,40 @@ export const CreatePostScreen: React.FC = () => {
                     </View>
                     <Text style={styles.mediaPickerActionTitle}>Camera</Text>
                     <Text style={styles.mediaPickerActionMeta}>Capture a photo</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          ) : null}
+
+          {permissionDialog ? (
+            <View style={styles.dialogOverlay}>
+              <Pressable
+                style={styles.dialogBackdrop}
+                onPress={handlePermissionDialogClose}
+              />
+              <View style={styles.dialogCard}>
+                <View style={styles.dialogAccent} />
+                <Text style={styles.dialogTitle}>{permissionDialog.title}</Text>
+                <Text style={styles.dialogMessage}>{permissionDialog.message}</Text>
+                <View style={styles.dialogButtonRow}>
+                  <Pressable
+                    onPress={handlePermissionDialogClose}
+                    style={[styles.dialogButton, styles.dialogButtonSecondary]}>
+                    <View style={styles.dialogButtonSecondaryFill}>
+                      <Text style={styles.dialogButtonSecondaryText}>Cancel</Text>
+                    </View>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleAllowPermission}
+                    style={styles.dialogButton}>
+                    <LinearGradient
+                      colors={Gradients.addButton as unknown as string[]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.dialogButtonGradient}>
+                      <Text style={styles.dialogButtonText}>Allow</Text>
+                    </LinearGradient>
                   </Pressable>
                 </View>
               </View>
@@ -1861,6 +1927,94 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     fontSize: 14,
     fontWeight: '700',
+  },
+  dialogOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  dialogBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  dialogCard: {
+    width: '100%',
+    maxWidth: 380,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.bg.secondary,
+    paddingHorizontal: 22,
+    paddingTop: 18,
+    paddingBottom: 20,
+    gap: 14,
+  },
+  dialogAccent: {
+    width: 48,
+    height: 5,
+    borderRadius: 999,
+    alignSelf: 'center',
+    backgroundColor: Colors.glass.borderBright,
+    marginBottom: 4,
+  },
+  dialogTitle: {
+    color: Colors.text.primary,
+    fontSize: 24,
+    fontWeight: '800',
+  },
+  dialogMessage: {
+    color: Colors.text.secondary,
+    fontSize: 16,
+    lineHeight: 24,
+  },
+  dialogButton: {
+    flex: 1,
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginTop: 6,
+  },
+  dialogButtonRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 6,
+  },
+  dialogButtonSecondary: {
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+  },
+  dialogButtonSecondaryFill: {
+    minHeight: 44,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialogButtonGradient: {
+    minHeight: 44,
+    paddingHorizontal: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialogButtonSecondaryText: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+  },
+  dialogButtonText: {
+    color: Colors.white,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   input: {
     minHeight: 52,

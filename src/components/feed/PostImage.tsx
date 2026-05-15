@@ -12,6 +12,7 @@ import Svg, { Path, Line } from 'react-native-svg';
 import { Colors }    from '../../theme/colors';
 import { Gradients } from '../../theme/gradients';
 import { DoubleTapToLike } from '../common/DoubleTapToLike';
+import { useFeedStore } from '../../store/feedStore';
 
 interface PostImageProps {
   uri:          string;
@@ -96,7 +97,8 @@ export const PostImage: React.FC<PostImageProps> = ({
   onLike,
 }) => {
   const [loading, setLoading] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
+  const isMuted = useFeedStore(s => s.isMutedGlobal);
+  const setIsMuted = useFeedStore(s => s.setIsMutedGlobal);
   const [isManualPaused, setIsManualPaused] = useState(false);
   const [showIndicator, setShowIndicator] = useState(false);
   const indicatorAnim = useRef(new Animated.Value(0)).current;
@@ -155,7 +157,7 @@ export const PostImage: React.FC<PostImageProps> = ({
   };
 
   const handleSoundPress = () => {
-    setIsMuted((prev) => !prev);
+    setIsMuted(!isMuted);
   };
 
   const indicatorStyle = {
@@ -178,51 +180,25 @@ export const PostImage: React.FC<PostImageProps> = ({
         onSingleTap={togglePause}
       >
         {isVideo ? (
-          <>
-            {shouldPlay ? (
-              <Video
-                source={{uri}}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-                useTextureView
-                resizeMode="cover"
-                repeat
-                paused={!shouldPlay || isManualPaused}
-                muted={isMuted}
-                controls={false}
-                ignoreSilentSwitch="ignore"
-                playInBackground={false}
-                playWhenInactive={false}
-                poster={posterUri}
-                posterResizeMode="cover"
-                onLoadStart={() => setLoading(true)}
-                onLoad={() => setLoading(false)}
-                onError={() => setLoading(false)}
-              />
-            ) : (
-              <Image
-                source={{uri: fallbackImageUri}}
-                style={StyleSheet.absoluteFill}
-                resizeMode="cover"
-                onLoad={() => setLoading(false)}
-                onError={() => setLoading(false)}
-              />
-            )}
-
-            {showIndicator && (
-              <Animated.View style={[styles.indicatorOverlay, indicatorStyle]}>
-                {isManualPaused ? <PauseIcon /> : <PlayIcon />}
-              </Animated.View>
-            )}
-
-            <Pressable
-              style={styles.soundButton}
-              onPress={handleSoundPress}
-              accessibilityRole="button"
-              accessibilityLabel={isMuted ? 'Sound off' : 'Sound on'}>
-              <SoundIcon muted={isMuted} />
-            </Pressable>
-          </>
+          <Video
+            source={{ uri }}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+            useTextureView
+            resizeMode="cover"
+            repeat
+            paused={!shouldPlay || isManualPaused}
+            muted={isMuted}
+            controls={false}
+            ignoreSilentSwitch="ignore"
+            playInBackground={false}
+            playWhenInactive={false}
+            poster={posterUri}
+            posterResizeMode="cover"
+            onLoadStart={() => setLoading(true)}
+            onLoad={() => setLoading(false)}
+            onError={() => setLoading(false)}
+          />
         ) : (
           <FastImage
             source={{
@@ -237,6 +213,27 @@ export const PostImage: React.FC<PostImageProps> = ({
           />
         )}
       </DoubleTapToLike>
+
+      {isVideo && (
+        <>
+          {showIndicator && (
+            <Animated.View 
+              style={[styles.indicatorOverlay, indicatorStyle]}
+              pointerEvents="none"
+            >
+              {isManualPaused ? <PauseIcon /> : <PlayIcon />}
+            </Animated.View>
+          )}
+
+          <Pressable
+            style={styles.soundButton}
+            onPress={handleSoundPress}
+            accessibilityRole="button"
+            accessibilityLabel={isMuted ? 'Sound off' : 'Sound on'}>
+            <SoundIcon muted={isMuted} />
+          </Pressable>
+        </>
+      )}
 
       {loading && (
         <View style={styles.loadingOverlay}>

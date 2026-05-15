@@ -31,6 +31,7 @@ interface FeedStore {
   nextCursor: string | null;
   activeTab: string;
   activePostUrl: string | null;
+  isMutedGlobal: boolean;
 
   // Actions
   setPosts: (posts: Post[], nextCursor: string | null) => void;
@@ -49,6 +50,7 @@ interface FeedStore {
   resetFeed: () => void;
   setActiveTab: (tab: string) => void;
   setActivePostUrl: (url: string | null) => void;
+  setIsMutedGlobal: (v: boolean) => void;
 }
 
 export const useFeedStore = create<FeedStore>(set => ({
@@ -60,6 +62,7 @@ export const useFeedStore = create<FeedStore>(set => ({
   nextCursor: null,
   activeTab: 'Home',
   activePostUrl: null,
+  isMutedGlobal: false, // Default audio on as requested
 
   setPosts: (posts, nextCursor) =>
     set(s => ({
@@ -189,4 +192,5 @@ export const useFeedStore = create<FeedStore>(set => ({
   resetFeed: () => set({ posts: [], nextCursor: null, hasMore: true }),
   setActiveTab: tab => set({ activeTab: tab }),
   setActivePostUrl: url => set({ activePostUrl: url }),
+  setIsMutedGlobal: v => set({ isMutedGlobal: v }),
 }));
