@@ -295,7 +295,7 @@ export const CreatePostScreen: React.FC = () => {
     }
 
     if (isImagePost) {
-      return Boolean(media.uri.trim()) && isImageLoaded && !isUploading && !isSubmitting;
+      return Boolean(media.uri.trim()) && isImageLoaded && !isSubmitting;
     }
 
     return Boolean(media.uri.trim()) && !isUploading && !isSubmitting;
@@ -312,8 +312,10 @@ export const CreatePostScreen: React.FC = () => {
   const galleryPickerOptions = useMemo<ImageLibraryOptions>(() => ({
     mediaType: 'mixed',
     selectionLimit: 1,
-    quality: 0.9,
-    videoQuality: 'high',
+    quality: 0.8,
+    videoQuality: 'medium',
+    maxWidth: 1600,
+    maxHeight: 1600,
     presentationStyle: 'fullScreen',
     includeExtra: false,
   }), []);

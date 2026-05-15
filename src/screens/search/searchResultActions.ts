@@ -1,6 +1,7 @@
-import {type NavigationProp, type ParamListBase} from '@react-navigation/native';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
-import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
+import { type NavigationProp, type ParamListBase } from '@react-navigation/native';
+import { StackActions } from '@react-navigation/native';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
+import { AccountResult, PlaceResult, PostResult, TagResult } from './data';
 
 type SearchNavigationProp = NavigationProp<ParamListBase>;
 

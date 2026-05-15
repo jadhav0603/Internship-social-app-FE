@@ -103,6 +103,7 @@ export const PostImage: React.FC<PostImageProps> = ({
   const [showIndicator, setShowIndicator] = useState(false);
   const indicatorAnim = useRef(new Animated.Value(0)).current;
   
+  const [isPausedByUser, setIsPausedByUser] = useState(false);
   // Clamp aspect ratio to prevent overly lengthy cards (min 0.8 = 4:5 ratio)
   const clampedAspectRatio = Math.max(0.8, Math.min(1.91, aspectRatio));
   const imageHeight = CARD_W / clampedAspectRatio;
@@ -137,6 +138,22 @@ export const PostImage: React.FC<PostImageProps> = ({
         useNativeDriver: true,
       }),
     ]).start(() => setShowIndicator(false));
+  };
+
+  useEffect(() => {
+    setLoading(true);
+  }, [fallbackImageUri, uri]);
+
+  useEffect(() => {
+    if (!shouldPlay) {
+      setIsPausedByUser(false);
+    }
+  }, [shouldPlay]);
+
+  const isPaused = !shouldPlay || isPausedByUser;
+
+  const handleVideoPress = () => {
+    setIsPausedByUser((prev) => !prev);
   };
 
   const handleSoundPress = () => {
@@ -184,7 +201,7 @@ export const PostImage: React.FC<PostImageProps> = ({
           />
         ) : (
           <FastImage
-            source={{ 
+            source={{
               uri: fallbackImageUri,
               priority: FastImage.priority.normal,
               cache: FastImage.cacheControl.immutable,
@@ -192,6 +209,7 @@ export const PostImage: React.FC<PostImageProps> = ({
             style={StyleSheet.absoluteFill}
             resizeMode={FastImage.resizeMode.cover}
             onLoad={() => setLoading(false)}
+            onError={() => setLoading(false)}
           />
         )}
       </DoubleTapToLike>

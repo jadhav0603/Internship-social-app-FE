@@ -1,6 +1,9 @@
 import { Dimensions, StyleSheet } from 'react-native';
+import { NAV } from '../../global/constants';
 
 export const SCREEN_HEIGHT = Dimensions.get('window').height;
+export const REEL_HEIGHT = SCREEN_HEIGHT;
+export const REEL_VIDEO_HEIGHT = SCREEN_HEIGHT - NAV.height - NAV.bottomOffset - 6;
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.52;
 export const SHEET_DISMISS_DISTANCE = 90;
 
@@ -13,10 +16,57 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  emptyListContent: {
+    flexGrow: 1,
+    minHeight: REEL_HEIGHT,
+  },
+  emptyState: {
+    minHeight: REEL_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  backButton: {
+    position: 'absolute',
+    top: 46,
+    left: 14,
+    zIndex: 20,
+    elevation: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.32)',
+  },
   reelContainer: {
-    height: SCREEN_HEIGHT,
+    height: REEL_HEIGHT,
     width: '100%',
     backgroundColor: '#000',
+    overflow: 'hidden',
+  },
+  videoFrame: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: REEL_VIDEO_HEIGHT,
+    overflow: 'hidden',
+  },
+  sharedReelOverlay: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 28,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.28)',
+  },
+  sharedSenderName: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
   },
   statusText: {
     color: '#fff',
