@@ -43,6 +43,13 @@ import {
 } from '../../utils/socialFormatters';
 import { SocialAvatar } from './SocialAvatar';
 import { MentionSuggestionList } from './MentionSuggestionList';
+import {
+  ReplyIcon,
+  EditIcon,
+  TrashIcon,
+  XIcon,
+  PinIcon,
+} from './CommentMenuIcons';
 import { ExpandableText } from '../common/ExpandableText';
 import { useMentionComposer } from '../../hooks/useMentionComposer';
 import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
@@ -119,7 +126,7 @@ type CommentRowProps = {
   onToggleLike: (comment: CommentItem) => void;
   onToggleReplies: (comment: CommentItem) => void;
   onLoadMoreReplies: (commentId: string) => void;
-  onOpenMenu: (comment: CommentItem) => void;
+  onOpenMenu: (comment: CommentItem, position?: { x: number; y: number; width: number; height: number }) => void;
   onPressUser: (userId?: string, username?: string) => void;
 };
 
@@ -317,6 +324,8 @@ const CommentRow: React.FC<CommentRowProps> = ({
   onOpenMenu,
   onPressUser,
 }) => {
+  const menuButtonRef = useRef<View>(null);
+
   const visibleText = comment.text;
   const timeLabel = formatRelativeTime(comment.createdAt);
   const permissions = getEffectiveCommentPermissions(
@@ -373,13 +382,13 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 </Text>
               ) : null}
               {comment.isPinned && !isReply ? (
-                <View style={[styles.metaPill, styles.headerMetaItem]}>
-                  <Text style={styles.metaPillText}>Pinned</Text>
+                <View style={styles.headerMetaItem}>
+                  <PinIcon size={13} color={Colors.text.secondary} />
                 </View>
               ) : null}
               {comment.isEdited ? (
-                <View style={[styles.metaPillMuted, styles.headerMetaItem]}>
-                  <Text style={styles.metaPillMutedText}>Edited</Text>
+                <View style={styles.headerMetaItem}>
+                  <EditIcon size={12} color={Colors.text.secondary} />
                 </View>
               ) : null}
             </View>
@@ -407,10 +416,15 @@ const CommentRow: React.FC<CommentRowProps> = ({
 
               {menuActions.hasMenu ? (
                 <Pressable
+                  ref={menuButtonRef}
                   hitSlop={6}
                   testID={`comment-menu-button-${comment.id}`}
                   style={styles.menuButton}
-                  onPress={() => onOpenMenu(comment)}
+                  onPress={() => {
+                    menuButtonRef.current?.measureInWindow((x, y, width, height) => {
+                      onOpenMenu(comment, { x, y, width, height });
+                    });
+                  }}
                 >
                   <MoreIcon size={16} />
                 </Pressable>
@@ -426,10 +440,10 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 onPress={
                   comment.replyingTo.user?.id
                     ? () =>
-                        onPressUser(
-                          comment.replyingTo?.user?.id,
-                          comment.replyingTo?.user?.displayName,
-                        )
+                      onPressUser(
+                        comment.replyingTo?.user?.id,
+                        comment.replyingTo?.user?.displayName,
+                      )
                     : undefined
                 }
               >
@@ -445,8 +459,8 @@ const CommentRow: React.FC<CommentRowProps> = ({
               styles.commentText,
               comment.isDeleted ? styles.deletedCommentText : null,
             ]}
-            showMoreStyle={{color: PREMIUM_BLUE}}
-            showLessStyle={{color: PREMIUM_BLUE}}>
+            showMoreStyle={{ color: PREMIUM_BLUE }}
+            showLessStyle={{ color: PREMIUM_BLUE }}>
             {renderMentionText(visibleText, comment.mentions, onPressUser)}
           </ExpandableText>
 
@@ -474,9 +488,8 @@ const CommentRow: React.FC<CommentRowProps> = ({
                   <Text style={styles.commentActionText}>
                     {replyState?.loaded && replyState.items.length > 0
                       ? 'Hide replies'
-                      : `View ${comment.repliesCount} repl${
-                          comment.repliesCount === 1 ? 'y' : 'ies'
-                        }`}
+                      : `View ${comment.repliesCount} repl${comment.repliesCount === 1 ? 'y' : 'ies'
+                      }`}
                   </Text>
                 </Pressable>
               ) : null}
@@ -585,9 +598,9 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     ) ||
     Boolean(
       currentUserName &&
-        post?.user?.displayName &&
-        post.user.displayName.trim().toLowerCase() ===
-          currentUserName.trim().toLowerCase(),
+      post?.user?.displayName &&
+      post.user.displayName.trim().toLowerCase() ===
+      currentUserName.trim().toLowerCase(),
     );
   const currentUserAvatar =
     resolvedProfile?.photoURL || firebaseUser?.photoURL || '';
@@ -609,6 +622,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const [editTarget, setEditTarget] = useState<CommentItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [menuComment, setMenuComment] = useState<CommentItem | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ x: number, y: number, width: number, height: number } | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<
     string | null
   >(null);
@@ -671,7 +685,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       }
     };
 
-    hydrateCurrentUser().catch(() => {});
+    hydrateCurrentUser().catch(() => { });
 
     return () => {
       cancelled = true;
@@ -747,14 +761,14 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         setComments(current =>
           mode === 'append'
             ? [
-                ...current,
-                ...response.items.filter(
-                  nextComment =>
-                    !current.some(
-                      existingComment => existingComment.id === nextComment.id,
-                    ),
-                ),
-              ]
+              ...current,
+              ...response.items.filter(
+                nextComment =>
+                  !current.some(
+                    existingComment => existingComment.id === nextComment.id,
+                  ),
+              ),
+            ]
             : response.items,
         );
         setPage(response.page);
@@ -805,14 +819,14 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             [commentId]: {
               items: append
                 ? [
-                    ...thread.items,
-                    ...response.items.filter(
-                      nextReply =>
-                        !thread.items.some(
-                          existingReply => existingReply.id === nextReply.id,
-                        ),
-                    ),
-                  ]
+                  ...thread.items,
+                  ...response.items.filter(
+                    nextReply =>
+                      !thread.items.some(
+                        existingReply => existingReply.id === nextReply.id,
+                      ),
+                  ),
+                ]
                 : mergeReplyWithTarget(response.items, preserveComment),
               page: response.page,
               hasMore: response.hasMore,
@@ -861,7 +875,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     setBusyCommentIds({});
     setHighlightedCommentId(null);
     setScrollTargetCommentId(null);
-    loadComments(1, 'replace').catch(() => {});
+    loadComments(1, 'replace').catch(() => { });
   }, [clearComposer, loadComments, postId, visible]);
 
   useEffect(() => {
@@ -928,7 +942,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       }
     };
 
-    resolveCommentContext().catch(() => {});
+    resolveCommentContext().catch(() => { });
 
     return () => {
       cancelled = true;
@@ -960,7 +974,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   }, [comments, scrollTargetCommentId, visible]);
 
   const handleRefresh = useCallback(() => {
-    loadComments(1, 'refresh').catch(() => {});
+    loadComments(1, 'refresh').catch(() => { });
   }, [loadComments]);
 
   const handleLoadMore = useCallback(() => {
@@ -968,7 +982,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
       return;
     }
 
-    loadComments(page + 1, 'append').catch(() => {});
+    loadComments(page + 1, 'append').catch(() => { });
   }, [hasMore, loadComments, loadingMore, page]);
 
   const handleToggleReplies = useCallback(
@@ -986,7 +1000,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         return;
       }
 
-      loadReplies(comment.id, 1, false).catch(() => {});
+      loadReplies(comment.id, 1, false).catch(() => { });
     },
     [loadReplies, replyThreads],
   );
@@ -999,7 +1013,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
         return;
       }
 
-      loadReplies(commentId, thread.page + 1, true).catch(() => {});
+      loadReplies(commentId, thread.page + 1, true).catch(() => { });
     },
     [loadReplies, replyThreads],
   );
@@ -1176,8 +1190,11 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     [loadComments, markBusy],
   );
 
-  const handleOpenMenu = useCallback((comment: CommentItem) => {
+  const handleOpenMenu = useCallback((comment: CommentItem, position?: { x: number, y: number, width: number, height: number }) => {
     setMenuComment(comment);
+    if (position) {
+      setMenuPosition(position);
+    }
   }, []);
 
   const handleOpenProfile = useCallback(
@@ -1318,13 +1335,13 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   }, [comments.length, post?.commentsCount]);
   const menuPermissions = menuComment
     ? getEffectiveCommentPermissions(
-        menuComment,
-        resolvedProfile?.id,
-        firebaseUser?.uid,
-        currentUserEmail,
-        currentUserName,
-        canModeratePostComments,
-      )
+      menuComment,
+      resolvedProfile?.id,
+      firebaseUser?.uid,
+      currentUserEmail,
+      currentUserName,
+      canModeratePostComments,
+    )
     : null;
   const menuActions = getCommentActionVisibility(menuComment, menuPermissions);
   const isCompactComposer = isCompactCommentComposer({
@@ -1345,7 +1362,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
   const androidSheetTranslateY =
     Platform.OS === 'android' ? -keyboardOffset : 0;
-  
+
   const dynamicSheetHeight = maxAvailableHeight ?? sheetHeight;
 
   return (
@@ -1374,326 +1391,323 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
             },
           ]}
         >
-        <View style={styles.handle} />
-        <View style={styles.header}>
-          <View style={styles.headerSpacer} />
-          <Text style={styles.title} maxFontSizeMultiplier={1.2}>
-            Comments
-          </Text>
-          <Pressable style={styles.closeButton} onPress={onClose}>
-            <CloseIcon />
-          </Pressable>
-        </View>
-
-        <Text style={styles.subtitle} maxFontSizeMultiplier={1.2}>
-          {commentTitle}
-        </Text>
-
-        {loading ? (
-          <View style={styles.stateWrap}>
-            <ActivityIndicator color={PREMIUM_BLUE} />
-          </View>
-        ) : error ? (
-          <View style={styles.stateWrap}>
-            <Text style={styles.errorText}>{error}</Text>
-            <Pressable style={styles.retryButton} onPress={handleRefresh}>
-              <Text style={styles.retryText}>Reload comments</Text>
+          <View style={styles.handle} />
+          <View style={styles.header}>
+            <View style={styles.headerSpacer} />
+            <Text style={styles.title} maxFontSizeMultiplier={1.2}>
+              Comments
+            </Text>
+            <Pressable style={styles.closeButton} onPress={onClose}>
+              <CloseIcon />
             </Pressable>
           </View>
-        ) : (
-          <FlatList
-            ref={commentsListRef}
-            data={comments}
-            keyExtractor={item => item.id}
-            contentContainerStyle={[
-              styles.commentsContent,
+
+          <Text style={styles.subtitle} maxFontSizeMultiplier={1.2}>
+            {commentTitle}
+          </Text>
+
+          {loading ? (
+            <View style={styles.stateWrap}>
+              <ActivityIndicator color={PREMIUM_BLUE} />
+            </View>
+          ) : error ? (
+            <View style={styles.stateWrap}>
+              <Text style={styles.errorText}>{error}</Text>
+              <Pressable style={styles.retryButton} onPress={handleRefresh}>
+                <Text style={styles.retryText}>Reload comments</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <FlatList
+              ref={commentsListRef}
+              data={comments}
+              keyExtractor={item => item.id}
+              contentContainerStyle={[
+                styles.commentsContent,
+                {
+                  paddingBottom:
+                    insets.bottom +
+                    (isCompactComposer ? 118 : 166) +
+                    composerBottomOffset,
+                },
+              ]}
+              showsVerticalScrollIndicator={false}
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              onEndReached={handleLoadMore}
+              onEndReachedThreshold={0.35}
+              keyboardShouldPersistTaps="handled"
+              onScrollToIndexFailed={info => {
+                setTimeout(() => {
+                  commentsListRef.current?.scrollToIndex({
+                    index: info.index,
+                    animated: true,
+                    viewPosition: 0.2,
+                  });
+                }, 240);
+              }}
+              renderItem={({ item }) => (
+                <CommentRow
+                  comment={item}
+                  highlightedCommentId={highlightedCommentId}
+                  replyState={replyThreads[item.id]}
+                  currentUserId={resolvedProfile?.id}
+                  currentFirebaseUid={firebaseUser?.uid}
+                  currentUserEmail={currentUserEmail}
+                  currentUserName={currentUserName}
+                  canModeratePostComments={canModeratePostComments}
+                  isBusy={commentId => Boolean(busyCommentIds[commentId])}
+                  onReply={handleReply}
+                  onToggleLike={handleToggleCommentLike}
+                  onToggleReplies={handleToggleReplies}
+                  onLoadMoreReplies={handleLoadMoreReplies}
+                  onOpenMenu={handleOpenMenu}
+                  onPressUser={handleOpenProfile}
+                />
+              )}
+              ListEmptyComponent={
+                <View style={styles.stateWrap}>
+                  <Text style={styles.emptyTitle}>No comments yet</Text>
+                  <Text style={styles.emptyText}>
+                    Start the conversation.
+                  </Text>
+                </View>
+              }
+              ListFooterComponent={
+                loadingMore ? (
+                  <View style={styles.listFooterLoader}>
+                    <ActivityIndicator
+                      size="small"
+                      color={Colors.text.secondary}
+                    />
+                  </View>
+                ) : null
+              }
+            />
+          )}
+
+          <View
+            style={[
+              styles.composerWrap,
               {
-                paddingBottom:
-                  insets.bottom +
-                  (isCompactComposer ? 118 : 166) +
-                  composerBottomOffset,
+                bottom: composerBottomOffset,
+                paddingBottom: Math.max(insets.bottom, 12),
               },
             ]}
-            showsVerticalScrollIndicator={false}
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            onEndReached={handleLoadMore}
-            onEndReachedThreshold={0.35}
-            keyboardShouldPersistTaps="handled"
-            onScrollToIndexFailed={info => {
-              setTimeout(() => {
-                commentsListRef.current?.scrollToIndex({
-                  index: info.index,
-                  animated: true,
-                  viewPosition: 0.2,
-                });
-              }, 240);
-            }}
-            renderItem={({ item }) => (
-              <CommentRow
-                comment={item}
-                highlightedCommentId={highlightedCommentId}
-                replyState={replyThreads[item.id]}
-                currentUserId={resolvedProfile?.id}
-                currentFirebaseUid={firebaseUser?.uid}
-                currentUserEmail={currentUserEmail}
-                currentUserName={currentUserName}
-                canModeratePostComments={canModeratePostComments}
-                isBusy={commentId => Boolean(busyCommentIds[commentId])}
-                onReply={handleReply}
-                onToggleLike={handleToggleCommentLike}
-                onToggleReplies={handleToggleReplies}
-                onLoadMoreReplies={handleLoadMoreReplies}
-                onOpenMenu={handleOpenMenu}
-                onPressUser={handleOpenProfile}
-              />
-            )}
-            ListEmptyComponent={
-              <View style={styles.stateWrap}>
-                <Text style={styles.emptyTitle}>No comments yet</Text>
-                <Text style={styles.emptyText}>
-                  Start the conversation.
-                </Text>
-              </View>
-            }
-            ListFooterComponent={
-              loadingMore ? (
-                <View style={styles.listFooterLoader}>
-                  <ActivityIndicator
-                    size="small"
-                    color={Colors.text.secondary}
-                  />
-                </View>
-              ) : null
-            }
-          />
-        )}
+          >
+            <MentionSuggestionList
+              suggestions={mentionSuggestions}
+              searching={mentionSearching}
+              query={mentionQuery}
+              onSelect={insertMention}
+            />
 
-        <View
-          style={[
-            styles.composerWrap,
-            {
-              bottom: composerBottomOffset,
-              paddingBottom: Math.max(insets.bottom, 12),
-            },
-          ]}
-        >
-          <MentionSuggestionList
-            suggestions={mentionSuggestions}
-            searching={mentionSearching}
-            query={mentionQuery}
-            onSelect={insertMention}
-          />
-
-          {editTarget ? (
-            <View style={styles.replyBanner}>
-              <Text style={styles.replyBannerText}>Editing comment</Text>
-              <Pressable
-                style={styles.replyBannerActionButton}
-                onPress={handleCancelComposerMode}
-              >
-                <Text style={styles.replyBannerAction}>Cancel</Text>
-              </Pressable>
-            </View>
-          ) : replyTarget ? (
-            <View style={styles.replyBanner}>
-              <Text style={styles.replyBannerText}>
-                Replying to {replyTarget.name}
-              </Text>
-              <Pressable
-                style={styles.replyBannerActionButton}
-                onPress={handleCancelComposerMode}
-              >
-                <Text style={styles.replyBannerAction}>Cancel</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
-          <View style={styles.quickEmojiWrap}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.quickEmojiContent}
-            >
-              {COMMENT_QUICK_REACTIONS.slice(
-                0,
-                COMMENT_QUICK_REACTIONS.length,
-              ).map(emoji => (
+            {editTarget ? (
+              <View style={styles.replyBanner}>
+                <Text style={styles.replyBannerText}>Editing comment</Text>
                 <Pressable
-                  key={emoji}
-                  onPress={() => handleQuickEmojiPress(emoji)}
-                  style={({ pressed }) => [
-                    styles.quickEmojiChip,
-                    isCompactComposer ? styles.quickEmojiChipCompact : null,
-                    pressed ? styles.quickEmojiChipPressed : null,
-                  ]}
+                  style={styles.replyBannerActionButton}
+                  onPress={handleCancelComposerMode}
                 >
-                  <Text
-                    style={[
-                      styles.quickEmojiText,
-                      isCompactComposer ? styles.quickEmojiTextCompact : null,
-                    ]}
-                    maxFontSizeMultiplier={1.05}
-                  >
-                    {emoji}
-                  </Text>
+                  <Text style={styles.replyBannerAction}>Cancel</Text>
                 </Pressable>
-              ))}
-            </ScrollView>
-          </View>
+              </View>
+            ) : replyTarget ? (
+              <View style={styles.replyBanner}>
+                <Text style={styles.replyBannerText}>
+                  Replying to {replyTarget.name}
+                </Text>
+                <Pressable
+                  style={styles.replyBannerActionButton}
+                  onPress={handleCancelComposerMode}
+                >
+                  <Text style={styles.replyBannerAction}>Cancel</Text>
+                </Pressable>
+              </View>
+            ) : null}
 
-          <View style={styles.composerRow}>
-            <View style={styles.composerAvatarWrap}>
-              <SocialAvatar
-                name={currentUserName}
-                uri={currentUserAvatar}
-                size={34}
-              />
+            <View style={styles.quickEmojiWrap}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.quickEmojiContent}
+              >
+                {COMMENT_QUICK_REACTIONS.slice(
+                  0,
+                  COMMENT_QUICK_REACTIONS.length,
+                ).map(emoji => (
+                  <Pressable
+                    key={emoji}
+                    onPress={() => handleQuickEmojiPress(emoji)}
+                    style={({ pressed }) => [
+                      styles.quickEmojiChip,
+                      isCompactComposer ? styles.quickEmojiChipCompact : null,
+                      pressed ? styles.quickEmojiChipPressed : null,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.quickEmojiText,
+                        isCompactComposer ? styles.quickEmojiTextCompact : null,
+                      ]}
+                      maxFontSizeMultiplier={1.05}
+                    >
+                      {emoji}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
             </View>
 
-            <View style={styles.inputShell}>
-              <TextInput
-                value={composerText}
-                onChangeText={onComposerTextChange}
-                placeholder={
-                  editTarget
-                    ? 'Edit your comment...'
-                    : replyTarget
-                    ? `Reply to ${replyTarget.name}`
-                    : 'Join the conversation...'
-                }
-                placeholderTextColor="rgba(255,255,255,0.34)"
-                multiline
-                blurOnSubmit={true}
-                onSubmitEditing={handleSubmit}
-                returnKeyType="send"
-                maxLength={1000}
-                style={styles.input}
-                maxFontSizeMultiplier={1.2}
-              />
-            </View>
+            <View style={styles.composerRow}>
+              <View style={styles.composerAvatarWrap}>
+                <SocialAvatar
+                  name={currentUserName}
+                  uri={currentUserAvatar}
+                  size={34}
+                />
+              </View>
 
-            <Pressable
-              disabled={!composerText.trim() || submitting}
-              onPress={handleSubmit}
-              style={[
-                styles.sendButton,
-                styles.sendButtonSpacing,
-                !composerText.trim() || submitting
-                  ? styles.sendButtonDisabled
-                  : null,
-              ]}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color={Colors.text.primary} />
-              ) : (
-                <SendIcon />
-              )}
-            </Pressable>
+              <View style={styles.inputShell}>
+                <TextInput
+                  value={composerText}
+                  onChangeText={onComposerTextChange}
+                  placeholder={
+                    editTarget
+                      ? 'Edit your comment...'
+                      : replyTarget
+                        ? `Reply to ${replyTarget.name}`
+                        : 'Join the conversation...'
+                  }
+                  placeholderTextColor="rgba(255,255,255,0.34)"
+                  multiline
+                  blurOnSubmit={true}
+                  onSubmitEditing={handleSubmit}
+                  returnKeyType="send"
+                  maxLength={1000}
+                  style={styles.input}
+                  maxFontSizeMultiplier={1.2}
+                />
+              </View>
+
+              <Pressable
+                disabled={!composerText.trim() || submitting}
+                onPress={handleSubmit}
+                style={[
+                  styles.sendButton,
+                  styles.sendButtonSpacing,
+                  !composerText.trim() || submitting
+                    ? styles.sendButtonDisabled
+                    : null,
+                ]}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color={Colors.text.primary} />
+                ) : (
+                  <SendIcon />
+                )}
+              </Pressable>
+            </View>
           </View>
         </View>
-      </View>
       </View>
 
       <Modal
         isVisible={Boolean(menuComment)}
-        onBackdropPress={() => setMenuComment(null)}
-        onBackButtonPress={() => setMenuComment(null)}
-        style={styles.actionModal}
+        onBackdropPress={() => { setMenuComment(null); setMenuPosition(null); }}
+        onBackButtonPress={() => { setMenuComment(null); setMenuPosition(null); }}
+        style={styles.floatingActionModal}
         animationIn="fadeIn"
         animationOut="fadeOut"
+        animationInTiming={150}
+        animationOutTiming={150}
         backdropOpacity={0}
         useNativeDriver
       >
-        <View style={styles.actionSheet}>
-          <Text style={styles.actionTitle}>Comment actions</Text>
-
-          {menuActions.showReplyAction ? (
-            <Pressable
-              style={styles.actionSheetButton}
-              testID="comment-action-reply"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleReply(activeComment);
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonText}>Reply</Text>
-            </Pressable>
-          ) : null}
-
-          {menuActions.showEditAction ? (
-            <Pressable
-              style={[
-                styles.actionSheetButton,
-                styles.actionSheetButtonSpacing,
-              ]}
-              testID="comment-action-edit"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleEdit(activeComment);
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonText}>Edit comment</Text>
-            </Pressable>
-          ) : null}
-
-          {menuActions.showModerateAction ? (
-            <Pressable
-              style={[
-                styles.actionSheetButton,
-                styles.actionSheetButtonSpacing,
-              ]}
-              testID="comment-action-pin"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleTogglePin(activeComment).catch(() => {});
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonText}>
-                {menuComment?.isPinned ? 'Unpin comment' : 'Pin comment'}
-              </Text>
-            </Pressable>
-          ) : null}
-
-          {menuActions.showDeleteAction ? (
-            <Pressable
-              style={[
-                styles.actionSheetButton,
-                styles.actionSheetButtonSpacing,
-                styles.actionSheetButtonDanger,
-              ]}
-              testID="comment-action-delete"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleDeleteComment(activeComment).catch(() => {});
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonDangerText}>
-                Delete comment
-              </Text>
-            </Pressable>
-          ) : null}
-
-          <Pressable
-            style={styles.actionSheetCancel}
-            testID="comment-action-cancel"
-            onPress={() => setMenuComment(null)}
+        {menuPosition ? (
+          <View
+            style={[
+              styles.floatingMenu,
+              {
+                top: menuPosition.y - 12,
+                right: windowWidth - (menuPosition.x + menuPosition.width) + 16,
+              }
+            ]}
           >
-            <Text style={styles.actionSheetCancelText}>Cancel</Text>
-          </Pressable>
-        </View>
+            <Pressable
+              style={styles.floatingMenuCloseButton}
+              onPress={() => { setMenuComment(null); setMenuPosition(null); }}
+            >
+              <XIcon size={16} color="#9ca3af" />
+            </Pressable>
+            {menuActions.showReplyAction ? (
+              <Pressable
+                style={styles.floatingMenuItem}
+                testID="comment-action-reply"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleReply(activeComment);
+                }}
+              >
+                <ReplyIcon size={18} color="#d1d5db" />
+                <Text style={styles.floatingMenuItemText}>Reply</Text>
+              </Pressable>
+            ) : null}
+
+            {menuActions.showEditAction ? (
+              <Pressable
+                style={styles.floatingMenuItem}
+                testID="comment-action-edit"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleEdit(activeComment);
+                }}
+              >
+                <EditIcon size={18} color="#d1d5db" />
+                <Text style={styles.floatingMenuItemText}>Edit comment</Text>
+              </Pressable>
+            ) : null}
+
+            {menuActions.showModerateAction ? (
+              <Pressable
+                style={styles.floatingMenuItem}
+                testID="comment-action-pin"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleTogglePin(activeComment).catch(() => { });
+                }}
+              >
+                <PinIcon size={18} color="#d1d5db" />
+                <Text style={styles.floatingMenuItemText}>
+                  {menuComment?.isPinned ? 'Unpin comment' : 'Pin comment'}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {menuActions.showDeleteAction ? (
+              <Pressable
+                style={styles.floatingMenuItemDanger}
+                testID="comment-action-delete"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleDeleteComment(activeComment).catch(() => { });
+                }}
+              >
+                <TrashIcon size={18} color="#fb7185" />
+                <Text style={styles.floatingMenuItemDangerText}>Delete comment</Text>
+              </Pressable>
+            ) : null}
+
+          </View>
+        ) : null}
       </Modal>
     </Modal>
   );
@@ -2118,63 +2132,61 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
   },
-  actionSheet: {
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 12,
-    backgroundColor: '#1C1E24',
+  floatingActionModal: {
+    margin: 0,
+    justifyContent: 'flex-start',
+  },
+  floatingMenu: {
+    position: 'absolute',
+    width: 180,
+    borderRadius: 16,
+    backgroundColor: 'rgba(24, 26, 32, 0.95)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
+    borderColor: 'rgba(255,255,255,0.1)',
+    overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    shadowOpacity: 0.45,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
     shadowRadius: 16,
-    elevation: 12,
+    elevation: 24,
   },
-  actionTitle: {
-    color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  actionSheetButton: {
-    minHeight: 52,
-    borderRadius: 14,
+  floatingMenuItem: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#26292F',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  actionSheetButtonSpacing: {
-    marginTop: 10,
-  },
-  actionSheetButtonDanger: {
-    backgroundColor: '#2A1A1A',
-  },
-  actionSheetButtonText: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    fontWeight: Fonts.weight.semibold,
-  },
-  actionSheetButtonDangerText: {
-    color: '#FF8B84',
-    fontSize: Fonts.size.lg,
-    fontWeight: Fonts.weight.semibold,
-  },
-  actionSheetCancel: {
-    minHeight: 50,
-    borderRadius: 14,
-    marginTop: 10,
+  floatingMenuItemDanger: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#26292F',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(239, 68, 68, 0.05)',
   },
-  actionSheetCancelText: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    fontWeight: Fonts.weight.semibold,
+  floatingMenuItemText: {
+    color: '#f3f4f6',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  floatingMenuItemDangerText: {
+    color: '#fb7185',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  floatingMenuItemCancelText: {
+    color: '#d1d5db',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  floatingMenuCloseButton: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    zIndex: 10,
+    padding: 4,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
   },
 });
