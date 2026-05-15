@@ -50,6 +50,7 @@ import {
 } from '../../types';
 import { createPost, uploadMedia } from '../../services/createPost';
 import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
+import { socialApi } from '../../api/socialApi';
 
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
@@ -373,6 +374,24 @@ export const CreatePostScreen: React.FC = () => {
   const [permissionDialog, setPermissionDialog] = useState<PermissionDialogState>(null);
   const [pendingPermissionAction, setPendingPermissionAction] =
     useState<PendingPermissionAction>(null);
+  const [userProfile, setUserProfile] = useState<{ displayName: string; photoURL: string } | null>(null);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const profile = await socialApi.getMyProfile();
+        if (profile) {
+          setUserProfile({
+            displayName: profile.displayName,
+            photoURL: profile.photoURL,
+          });
+        }
+      } catch (err) {
+        console.log('Error fetching updated profile:', err);
+      }
+    };
+    fetchProfile();
+  }, []);
 
   const {
     rootRef,
@@ -1225,10 +1244,10 @@ export const CreatePostScreen: React.FC = () => {
 
           <View style={styles.header}>
             <View style={styles.authorRow}>
-              <Image source={{ uri: fallbackAvatar }} style={styles.avatar} />
+              <Image source={{ uri: userProfile?.photoURL || fallbackAvatar }} style={styles.avatar} />
               <View>
                 <Text style={styles.eyebrow}>Create Post</Text>
-                <Text style={styles.authorName}>{fallbackName}</Text>
+                <Text style={styles.authorName}>{userProfile?.displayName || fallbackName}</Text>
               </View>
             </View>
             <Pressable

@@ -199,4 +199,13 @@ export const socialApi = {
         params: {q: query, limit},
       }),
     ),
+
+  getMyProfile: () =>
+    unwrap<{
+      id: string;
+      firebaseUid: string;
+      displayName: string;
+      photoURL: string;
+      email: string;
+    }>(client => client.get('/profile/me')),
 };
