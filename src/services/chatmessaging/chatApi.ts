@@ -27,6 +27,7 @@ export type ChatAttachment = {
 export type SharedContentPayload = {
   contentType: 'post' | 'reel' | 'profile';
   postId?: string;
+  contentId?: string;
   thumbnailUrl?: string;
   mediaUrl?: string;
   caption?: string;
@@ -38,6 +39,8 @@ export type SharedContentPayload = {
   name?: string;
   profilePhoto?: string;
   bio?: string;
+  postUrl?: string;
+  deepLink?: string;
 };
 
 export type ChatMessage = {
@@ -346,8 +349,8 @@ export const shareContentToChats = (body: {
     method: 'POST',
     body: {
       recipientUserIds: body.recipientUserIds,
-      contentType: body.sharedContent.contentType,
-      postId: body.sharedContent.postId,
+      contentType: body.sharedContent?.contentType,
+      postId: body.sharedContent?.postId || body.sharedContent?.contentId,
       sharedContent: body.sharedContent,
     },
   });

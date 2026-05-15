@@ -209,8 +209,9 @@ export const postsApi = {
     return payload.data;
   },
   getSharedPost: async (token: string, postId: string): Promise<Post> => {
-    const response = await fetch(
-      `${API_BASE_URL}/posts/shared/${encodeURIComponent(postId)}`,
+    const normalizedPostId = postId.trim();
+    const response = await fetchApiWithFallback(
+      `/posts/shared/${encodeURIComponent(normalizedPostId)}`,
       {
         method: 'GET',
         headers: {
@@ -226,7 +227,9 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to open shared post.');
+      throw markNonRetryable(
+        new Error(payload.message || 'Unable to open shared post.'),
+      );
     }
 
     return payload.data;
