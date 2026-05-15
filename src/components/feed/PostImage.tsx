@@ -12,6 +12,7 @@ import Svg, { Path, Line } from 'react-native-svg';
 import { Colors }    from '../../theme/colors';
 import { Gradients } from '../../theme/gradients';
 import { DoubleTapToLike } from '../common/DoubleTapToLike';
+import { useFeedStore } from '../../store/feedStore';
 
 interface PostImageProps {
   uri:          string;
@@ -96,7 +97,8 @@ export const PostImage: React.FC<PostImageProps> = ({
   onLike,
 }) => {
   const [loading, setLoading] = useState(true);
-  const [isMuted, setIsMuted] = useState(true);
+  const isMuted = useFeedStore(s => s.isMutedGlobal);
+  const setIsMuted = useFeedStore(s => s.setIsMutedGlobal);
   const [isManualPaused, setIsManualPaused] = useState(false);
   const [showIndicator, setShowIndicator] = useState(false);
   const indicatorAnim = useRef(new Animated.Value(0)).current;
