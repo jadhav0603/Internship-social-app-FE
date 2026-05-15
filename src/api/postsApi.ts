@@ -25,6 +25,13 @@ type SoftDeletePostResponse = {
   };
 };
 
+type SinglePostResponse = {
+  success: boolean;
+  message?: string;
+  code?: string;
+  data?: Post;
+};
+
 export type PostFeedQueryParams = {
   authorId?: string;
   cursor?: string | null;
@@ -194,6 +201,29 @@ export const postsApi = {
 
     if (!response.ok || !payload.success || !payload.data) {
       throw new Error(payload.message || 'Unable to delete post.');
+    }
+
+    return payload.data;
+  },
+  getSharedPost: async (token: string, postId: string): Promise<Post> => {
+    const response = await fetch(
+      `${API_BASE_URL}/posts/shared/${encodeURIComponent(postId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
+    const payload = await readJsonResponse<SinglePostResponse>(
+      response,
+      'The shared post endpoint returned an unexpected response. Check backend availability.',
+    );
+
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(payload.message || 'Unable to open shared post.');
     }
 
     return payload.data;

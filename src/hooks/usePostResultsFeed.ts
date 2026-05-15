@@ -68,6 +68,10 @@ const buildPostFeedParams = (
     };
   }
 
+  if (source.type === 'shared') {
+    return baseParams;
+  }
+
   if (source.type === 'tag') {
     return {
       ...baseParams,
@@ -76,11 +80,15 @@ const buildPostFeedParams = (
     };
   }
 
-  return {
-    ...baseParams,
-    location: source.value,
-    postId: !cursor ? source.postId : undefined,
-  };
+  if (source.type === 'location') {
+    return {
+      ...baseParams,
+      location: source.value,
+      postId: !cursor ? source.postId : undefined,
+    };
+  }
+
+  return baseParams;
 };
 
 export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
@@ -117,6 +125,19 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
+      if (
+        (source.type === 'post' || source.type === 'shared') &&
+        !source.postId?.trim()
+      ) {
+        setPosts([]);
+        setNextCursor(null);
+        setMessage('This post reference is invalid.');
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+        return;
+      }
+
       if (source.type === 'profile' && !source.userId?.trim()) {
         setPosts([]);
         setNextCursor(null);
@@ -150,6 +171,17 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
       try {
         const token = await user.getIdToken();
+
+        if (source.type === 'shared') {
+          const sharedPost = await postsApi.getSharedPost(token, source.postId);
+          setPosts([sharedPost]);
+          postsRef.current = [sharedPost];
+          setNextCursor(null);
+          nextCursorRef.current = null;
+          setMessage(null);
+          return;
+        }
+
         const response = await postsApi.getPostsFeed(
           token,
           buildPostFeedParams(
