@@ -12,6 +12,8 @@ import {
   FlatList,
   Image,
   Keyboard,
+  Permission,
+  PermissionsAndroid,
   Platform,
   Pressable,
   ScrollView,
@@ -22,7 +24,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
+import { launchCamera, launchImageLibrary } from '../../services/mediaPicker';
+import Video from 'react-native-video';
 import {
   errorCodes,
   isErrorWithCode,
@@ -745,11 +748,6 @@ const ChatConversationScreen = ({
   }, [messages.length]);
 
   useEffect(() => {
-    if (Platform.OS !== 'ios') {
-      setKeyboardOffset(0);
-      return;
-    }
-
     const keyboardShowEvent =
       Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const keyboardHideEvent =
@@ -963,8 +961,46 @@ const ChatConversationScreen = ({
     }
   }, [appendDocumentAssets]);
 
+  const requestAndroidPermission = useCallback(async (permission?: Permission | null) => {
+    if (Platform.OS !== 'android' || !permission) {
+      return true;
+    }
+  
+    const alreadyGranted = await PermissionsAndroid.check(permission);
+    if (alreadyGranted) {
+      return true;
+    }
+  
+    const result = await PermissionsAndroid.request(permission);
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  }, []);
+
+  const ensureCameraPermissions = useCallback(async () => {
+    if (Platform.OS !== 'android') {
+      return true;
+    }
+
+    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
+
+    for (const permission of requiredPermissions) {
+      const granted = await requestAndroidPermission(permission);
+      if (!granted) {
+        Alert.alert('Permission needed', 'Allow camera access to capture media.');
+        return false;
+      }
+    }
+
+    return true;
+  }, [requestAndroidPermission]);
+
   const handleOpenCamera = useCallback(async () => {
     setShowAttachSheet(false);
+    
+    const permissionGranted = await ensureCameraPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
     const result = await launchCamera({
       mediaType: 'photo',
       quality: 0.9,
@@ -985,10 +1021,16 @@ const ChatConversationScreen = ({
     }
 
     appendMediaAssets(result.assets);
-  }, [appendMediaAssets]);
+  }, [appendMediaAssets, ensureCameraPermissions]);
 
   const handleOpenVideoCamera = useCallback(async () => {
     setShowAttachSheet(false);
+
+    const permissionGranted = await ensureCameraPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
     const result = await launchCamera({
       mediaType: 'video',
       videoQuality: 'high',
@@ -1010,7 +1052,7 @@ const ChatConversationScreen = ({
     }
 
     appendMediaAssets(result.assets);
-  }, [appendMediaAssets]);
+  }, [appendMediaAssets, ensureCameraPermissions]);
 
   const handleRemoveAttachment = useCallback((id: string) => {
     setDraftMedia(current => current.filter(item => item.id !== id));
@@ -1744,14 +1786,20 @@ const ChatConversationScreen = ({
                   {previewAttachment.mimeType || 'File'}
                 </Text>
               </View>
+            ) : previewAttachment.kind === 'video' ? (
+              <Video
+                source={{
+                  uri: previewAttachment.url,
+                }}
+                style={styles.previewImage}
+                controls={true}
+                resizeMode="contain"
+                ignoreSilentSwitch="ignore"
+              />
             ) : (
               <Image
                 source={{
-                  uri:
-                    previewAttachment.kind === 'video' &&
-                    previewAttachment.thumbnailUrl
-                      ? previewAttachment.thumbnailUrl
-                      : previewAttachment.url,
+                  uri: previewAttachment.url,
                 }}
                 style={styles.previewImage}
                 resizeMode="contain"
