@@ -10,9 +10,16 @@ import {
   Image,
   Animated,
   PanResponder,
+  InteractionManager,
 } from 'react-native';
 import auth from '@react-native-firebase/auth';
-import {useIsFocused, useRoute, type RouteProp, useNavigation} from '@react-navigation/native';
+import {
+  StackActions,
+  useIsFocused,
+  useRoute,
+  type RouteProp,
+  useNavigation,
+} from '@react-navigation/native';
 import { ShareContentModal } from '../../components/common/ShareContentModal';
 import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
@@ -259,9 +266,16 @@ export const ReelsScreen = () => {
   const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
   const [friendshipStateByAuthorId, setFriendshipStateByAuthorId] = useState<Record<string, FriendshipState>>({});
   const [processingFriendIds, setProcessingFriendIds] = useState<Record<string, boolean>>({});
+  const [pendingProfileTarget, setPendingProfileTarget] = useState<{
+    userId?: string;
+    firebaseUid?: string;
+    displayName?: string;
+    isSelf: boolean;
+  } | null>(null);
   const shareSheetY = useRef(new Animated.Value(0)).current;
   const isClosingShareRef = useRef(false);
   const isFetchingRef = useRef(false);
+  const isNavigatingToProfileRef = useRef(false);
   const flatListRef = useRef<FlatList>(null);
 
   const displayReels = useMemo(
@@ -592,6 +606,10 @@ export const ReelsScreen = () => {
   }, [navigation]);
 
   const openAuthorProfile = useCallback((reel: Reel) => {
+    if (isNavigatingToProfileRef.current) {
+      return;
+    }
+
     const post = reelToPost(reel);
     const targetFirebaseUid = post.user?.firebaseUid;
 
@@ -600,7 +618,10 @@ export const ReelsScreen = () => {
       currentFirebaseUid &&
       targetFirebaseUid === currentFirebaseUid
     ) {
-      navigation.navigate('Profile');
+      isNavigatingToProfileRef.current = true;
+      setPendingProfileTarget({
+        isSelf: true,
+      });
       return;
     }
 
@@ -608,12 +629,60 @@ export const ReelsScreen = () => {
       return;
     }
 
-    navigation.navigate('UserProfile', {
+    isNavigatingToProfileRef.current = true;
+    setPendingProfileTarget({
       userId: post.user?.id,
       firebaseUid: targetFirebaseUid,
       displayName: post.user?.displayName || post.user?.username,
+      isSelf: false,
     });
   }, [currentFirebaseUid, navigation]);
+
+  useEffect(() => {
+    if (!pendingProfileTarget) {
+      return;
+    }
+
+    const rootNavigation = navigation.getParent<NativeStackNavigationProp<RootStackParamList>>();
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      requestAnimationFrame(() => {
+        if (pendingProfileTarget.isSelf) {
+          (rootNavigation || navigation).navigate('Profile');
+          return;
+        }
+
+        if (rootNavigation) {
+          rootNavigation.dispatch(
+            StackActions.push('UserProfile', {
+              userId: pendingProfileTarget.userId,
+              firebaseUid: pendingProfileTarget.firebaseUid,
+              displayName: pendingProfileTarget.displayName,
+            }),
+          );
+          return;
+        }
+
+        navigation.navigate('UserProfile', {
+          userId: pendingProfileTarget.userId,
+          firebaseUid: pendingProfileTarget.firebaseUid,
+          displayName: pendingProfileTarget.displayName,
+        });
+      });
+    });
+
+    return () => {
+      interactionTask.cancel();
+    };
+  }, [navigation, pendingProfileTarget]);
+
+  useEffect(() => {
+    if (isFocused || !pendingProfileTarget) {
+      return;
+    }
+
+    setPendingProfileTarget(null);
+    isNavigatingToProfileRef.current = false;
+  }, [isFocused, pendingProfileTarget]);
 
   const openComments = useCallback((reelId: string) => {
     setActiveCommentReelId(reelId);
@@ -633,8 +702,9 @@ export const ReelsScreen = () => {
 
   const renderItem = useCallback(
     ({ item, index }: { item: Reel; index: number }) => {
-      const isVisible = isFocused && index === viewableIndex;
-      const shouldPreload = isFocused && Math.abs(index - viewableIndex) <= 4;
+      const shouldSuspendPlayback = pendingProfileTarget !== null;
+      const isVisible = !shouldSuspendPlayback && isFocused && index === viewableIndex;
+      const shouldPreload = !shouldSuspendPlayback && isFocused && Math.abs(index - viewableIndex) <= 4;
       const isSharedPreviewItem = Boolean(sharedReelPreview && item.id === sharedReelPreview.id);
       const authorFirebaseUid = item.author?.firebaseUid;
       const isOwnReel = Boolean(
@@ -707,7 +777,7 @@ export const ReelsScreen = () => {
         </View>
       );
     },
-    [commentsByReel, handleDoubleTapLike, handleFollow, handleLike, isFocused, openComments, openRelatedDetails, viewableIndex]
+    [commentsByReel, currentFirebaseUid, friendshipStateByAuthorId, handleDoubleTapLike, handleFollow, handleLike, isFocused, openAuthorProfile, openComments, openRelatedDetails, pendingProfileTarget, processingFriendIds, sharedReelPreview, viewableIndex]
   );
 
   const getItemLayout = useCallback(
