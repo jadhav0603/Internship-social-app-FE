@@ -247,10 +247,25 @@ export const getSearchResults = async ({
   trackSearch = false,
   query,
 }: SearchRequestParams): Promise<SearchResponse> => {
+  const normalizedQuery = query.trim();
+  const cacheKey = getSearchCacheKey({
+    limit,
+    page,
+    query: normalizedQuery,
+  });
+
+  if (!trackSearch) {
+    const cachedResponse = getCachedSearchResponse(cacheKey);
+
+    if (cachedResponse) {
+      return cachedResponse;
+    }
+  }
+
   const token = await getCurrentUserToken(false);
-  const shouldTrackSearch = trackSearch && query.trim().length >= 2;
+  const shouldTrackSearch = trackSearch && normalizedQuery.length >= 2;
   const searchParams = new URLSearchParams({
-    q: query,
+    q: normalizedQuery,
     page: `${page}`,
     limit: `${limit}`,
     persistRecent: shouldTrackSearch ? 'true' : 'false',
@@ -269,7 +284,12 @@ export const getSearchResults = async ({
     throw new Error('Search response was empty.');
   }
 
-  const normalizedResponse = normalizeSearchResponse(payload, query, page, limit);
+  const normalizedResponse = normalizeSearchResponse(
+    payload,
+    normalizedQuery,
+    page,
+    limit,
+  );
 
   if (!trackSearch) {
     setCachedSearchResponse(cacheKey, normalizedResponse);

@@ -27,7 +27,13 @@ import {
 import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
-import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
+import {
+  AccountResult,
+  MIN_SEARCH_QUERY_LENGTH,
+  PlaceResult,
+  PostResult,
+  TagResult,
+} from './data';
 import {ExploreItem} from './explore.types';
 import {normalizeSearchQuery} from './search.utils';
 import {useExploreController} from './useExploreController';
@@ -155,7 +161,8 @@ const Search = ({
 
   const handleQueryChangeWithSuggestions = useCallback(
     (value: string) => {
-      setShowResultsOnly(false);
+      const normalizedValue = normalizeSearchQuery(value);
+      setShowResultsOnly(normalizedValue.length >= MIN_SEARCH_QUERY_LENGTH);
       handleQueryChange(value);
     },
     [handleQueryChange],

@@ -263,6 +263,43 @@ const createSuggestion = (
   };
 };
 
+const getSuggestionMatchRank = (label: string, normalizedQuery: string) => {
+  const normalizedLabel = normalizeSearchKey(label);
+
+  if (normalizedLabel === normalizedQuery) {
+    return 0;
+  }
+
+  if (normalizedLabel.startsWith(normalizedQuery)) {
+    return 1;
+  }
+
+  if (normalizedLabel.split(' ').some(token => token.startsWith(normalizedQuery))) {
+    return 2;
+  }
+
+  return 3;
+};
+
+const getSuggestionSourceRank = (source: SearchSuggestion['source']) => {
+  switch (source) {
+    case 'account':
+      return 0;
+    case 'tag':
+      return 1;
+    case 'place':
+      return 2;
+    case 'post':
+      return 3;
+    case 'recent':
+      return 4;
+    case 'trending':
+      return 5;
+    default:
+      return 6;
+  }
+};
+
 export const buildSearchSuggestions = ({
   query,
   recentSearches,
@@ -315,6 +352,24 @@ export const buildSearchSuggestions = ({
 
       seen.add(key);
       return true;
+    })
+    .sort((left, right) => {
+      const matchRankDifference =
+        getSuggestionMatchRank(left.label, normalizedQuery) -
+        getSuggestionMatchRank(right.label, normalizedQuery);
+
+      if (matchRankDifference !== 0) {
+        return matchRankDifference;
+      }
+
+      const sourceRankDifference =
+        getSuggestionSourceRank(left.source) - getSuggestionSourceRank(right.source);
+
+      if (sourceRankDifference !== 0) {
+        return sourceRankDifference;
+      }
+
+      return left.label.localeCompare(right.label);
     })
     .slice(0, 6);
 };

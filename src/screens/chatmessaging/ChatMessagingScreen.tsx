@@ -69,6 +69,37 @@ const upsertConversationSummary = (
   return sortConversations([conversation, ...filtered]);
 };
 
+const resolveSharedContentId = (
+  content: import('../../services/chatmessaging/chatApi').SharedContentPayload,
+) => {
+  const directCandidates = [
+    content.postId,
+    content.contentId,
+    content.userId,
+    content.authorId,
+  ]
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+
+  if (directCandidates.length > 0) {
+    return directCandidates[0];
+  }
+
+  const linkCandidates = [content.deepLink, content.postUrl]
+    .map(value => String(value || '').trim())
+    .filter(Boolean);
+
+  for (const candidate of linkCandidates) {
+    const match = candidate.match(/([a-fA-F0-9]{24})(?=[/?#]?|$)/);
+
+    if (match?.[1]) {
+      return match[1];
+    }
+  }
+
+  return '';
+};
+
 const upsertMessage = (items: ChatMessage[], message: ChatMessage) => {
   const next = items.filter(item => {
     if (item.id === message.id) {
@@ -1250,7 +1281,7 @@ const ChatMessagingScreen = () => {
       content: import('../../services/chatmessaging/chatApi').SharedContentPayload,
     ) => {
       if (content.contentType === 'profile') {
-        const targetUserId = content.userId || content.authorId;
+        const targetUserId = resolveSharedContentId(content);
 
         if (!targetUserId) {
           return;
@@ -1270,12 +1301,24 @@ const ChatMessagingScreen = () => {
       }
 
       if (content.contentType === 'reel') {
+        const targetPostId = resolveSharedContentId(content);
+
+        if (!targetPostId) {
+          Alert.alert(
+            'Unable to open reel',
+            'This shared reel reference is missing or invalid.',
+          );
+          return;
+        }
+
         navigation.navigate('MainTabs', {
           screen: 'Reels',
-          params: { focusReelId: content.postId },
+          params: {focusReelId: targetPostId},
         });
       } else {
-        if (!content.postId) {
+        const targetPostId = resolveSharedContentId(content);
+
+        if (!targetPostId) {
           Alert.alert(
             'Unable to open post',
             'This shared post reference is missing or invalid.',
@@ -1285,7 +1328,7 @@ const ChatMessagingScreen = () => {
 
         navigation.navigate('Posts', {
           source: 'shared',
-          initialPostId: content.postId,
+          initialPostId: targetPostId,
           title: 'Shared Post',
         });
       }
