@@ -27,6 +27,7 @@ import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {useFeedStore} from '../../store/feedStore';
 import {Colors, Fonts, Glass, spacing} from '../../theme';
 import {type Post} from '../../types';
+import {FeedSkeleton} from '../loaders/SkeletonLoader';
 import {PostCard} from './PostCard';
 
 const getActiveMediaUrl = (post?: Post) => {
@@ -64,6 +65,7 @@ type PostFeedListProps = {
   title: string;
   initialPostId?: string;
   useAnimatedSearchResultHeader?: boolean;
+  useFeedSkeleton?: boolean;
 };
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -109,6 +111,7 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
   title,
   initialPostId,
   useAnimatedSearchResultHeader = false,
+  useFeedSkeleton = false,
 }) => {
   const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
@@ -343,10 +346,16 @@ export const PostFeedList: React.FC<PostFeedListProps> = React.memo(({
           <Text style={styles.title}>{title}</Text>
           <View style={styles.headerSpacer} />
         </View>
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator color={Colors.accent.purple} size="large" />
-          <Text style={styles.loadingText}>{loadingText}</Text>
-        </View>
+        {useFeedSkeleton ? (
+          <View style={[styles.skeletonWrap, {paddingTop: headerContentInset}]}>
+            <FeedSkeleton />
+          </View>
+        ) : (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator color={Colors.accent.purple} size="large" />
+            <Text style={styles.loadingText}>{loadingText}</Text>
+          </View>
+        )}
       </View>
     );
   }
@@ -448,6 +457,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
+  },
+  skeletonWrap: {
+    flex: 1,
   },
   loadingText: {
     color: Colors.text.secondary,

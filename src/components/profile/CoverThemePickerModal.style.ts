@@ -64,16 +64,20 @@ export const coverThemePickerStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    justifyContent: 'space-between',
+  },
+  optionsScroll: {
+    maxHeight: 420,
   },
   card: {
-    width: '47%',
-    minWidth: 148,
+    width: '48%',
+    minWidth: 0,
     borderRadius: 20,
     padding: 3,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
     backgroundColor: Colors.glass.surface,
+    marginBottom: 12,
   },
   cardActive: {
     borderColor: 'rgba(255,255,255,0.52)',

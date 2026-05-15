@@ -1,6 +1,5 @@
 import React, {memo, useMemo} from 'react';
-import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
-import {Colors} from '../../theme';
+import {Image, Pressable, Text, View} from 'react-native';
 import {type ProfileTabKey} from './ProfileTabs';
 import {profilePostGridStyles as styles} from './ProfilePostGrid.style';
 
@@ -49,9 +48,12 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = memo(({
 
   if (loading && visiblePosts.length === 0) {
     return (
-      <View style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color={Colors.accent.purple} />
-        <Text style={styles.loadingText}>Loading your profile</Text>
+      <View style={styles.grid}>
+        {Array.from({length: 6}).map((_, index) => (
+          <View key={index} style={styles.postTile}>
+            <View style={[styles.postTileCard, styles.skeletonTile]} />
+          </View>
+        ))}
       </View>
     );
   }

@@ -29,6 +29,11 @@ export const profilePostGridStyles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.04)',
   },
+  skeletonTile: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: Colors.glass.borderSubtle,
+  },
   postImage: {
     width: '100%',
     height: '100%',

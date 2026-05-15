@@ -69,6 +69,133 @@ export const SettingsIcon = ({color = Colors.text.primary}: {color?: string}) =>
   </Svg>
 );
 
+export const EditPencilIcon = ({
+  color = Colors.text.primary,
+  size = 16,
+}: {
+  color?: string;
+  size?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M4 20H8L18.5 9.5C19.33 8.67 19.33 7.33 18.5 6.5C17.67 5.67 16.33 5.67 15.5 6.5L5 17V20Z"
+      stroke={color}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M13.5 8.5L16.5 11.5"
+      stroke={color}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const BookmarkOutlineIcon = ({
+  color = Colors.text.primary,
+  size = 12,
+}: {
+  color?: string;
+  size?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M7 4.5H17C17.55 4.5 18 4.95 18 5.5V19.5L12 15.5L6 19.5V5.5C6 4.95 6.45 4.5 7 4.5Z"
+      stroke={color}
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const FriendsGroupIcon = ({
+  color = Colors.text.primary,
+  size = 12,
+}: {
+  color?: string;
+  size?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx="9" cy="9" r="2.75" stroke={color} strokeWidth={1.7} />
+    <Circle cx="16.5" cy="8.25" r="2.25" stroke={color} strokeWidth={1.5} />
+    <Path
+      d="M4.75 18.25C4.75 15.76 6.77 13.75 9.25 13.75H10.75C13.23 13.75 15.25 15.76 15.25 18.25"
+      stroke={color}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M14.25 14.75C15.11 14.24 16.09 14 17.25 14C19.05 14 20.5 15.32 20.5 17.13"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const ImageOutlineIcon = ({
+  color = Colors.text.primary,
+  size = 22,
+}: {
+  color?: string;
+  size?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect
+      x="4.5"
+      y="5.5"
+      width="15"
+      height="13"
+      rx="2.5"
+      stroke={color}
+      strokeWidth="1.8"
+      fill="none"
+    />
+    <Path
+      d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    />
+    <Path
+      d="M9 9.25H9.01"
+      stroke={color}
+      strokeWidth="2.2"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+export const PaletteSwatchIcon = ({
+  color = Colors.text.primary,
+  size = 22,
+}: {
+  color?: string;
+  size?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 4.5C7.58 4.5 4 7.86 4 12C4 15.31 6.62 18 9.86 18H11.15C11.8 18 12.33 18.52 12.33 19.17C12.33 19.63 12.7 20 13.17 20H13.6C17.69 20 20.5 17.08 20.5 13.4C20.5 8.5 16.7 4.5 12 4.5Z"
+      stroke={color}
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Circle cx="8.2" cy="11.1" r="1" fill={color} />
+    <Circle cx="10.8" cy="8.4" r="1" fill={color} />
+    <Circle cx="14.1" cy="8.7" r="1" fill={color} />
+    <Circle cx="16" cy="11.6" r="1" fill={color} />
+  </Svg>
+);
+
 export const AddFriendIcon = () => (
   <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
     <Path
