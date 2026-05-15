@@ -4,22 +4,22 @@ import {
   useRoute,
   type RouteProp,
 } from '@react-navigation/native';
-import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import Modal from 'react-native-modal';
-import {ShareContentModal} from '../../components/common/ShareContentModal';
-import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
-import {PostFeedList} from '../../components/feed/PostFeedList';
-import {PostLikesModal} from '../../components/feed/PostLikesModal';
-import {postsApi} from '../../api/postsApi';
-import {usePostResultsFeed} from '../../hooks/usePostResultsFeed';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
-import {type PostFeedSourceConfig} from '../../navigation/routeParams';
-import {getCachedProfile, setCachedProfile} from '../../services/profile';
-import {showAlert} from '../../components/common/ThemedAlert';
-import {type Post} from '../../types';
-import {postsScreenStyles as styles} from './PostsScreen.style';
+import { ShareContentModal } from '../../components/common/ShareContentModal';
+import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
+import { PostFeedList } from '../../components/feed/PostFeedList';
+import { PostLikesModal } from '../../components/feed/PostLikesModal';
+import { postsApi } from '../../api/postsApi';
+import { usePostResultsFeed } from '../../hooks/usePostResultsFeed';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
+import { type PostFeedSourceConfig } from '../../navigation/routeParams';
+import { getCachedProfile, setCachedProfile } from '../../services/profile';
+import { showAlert } from '../../components/common/ThemedAlert';
+import { type Post } from '../../types';
+import { postsScreenStyles as styles } from './PostsScreen.style';
 
 type PostsRouteProp = RouteProp<RootStackParamList, 'Posts'>;
 type PostsNavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -34,7 +34,9 @@ export const PostsScreen: React.FC = () => {
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [menuPost, setMenuPost] = useState<Post | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
-  const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
+  const [pendingFocusCommentId, setPendingFocusCommentId] = useState<
+    string | null
+  >(null);
   const routeProfileIdentifiers = useMemo(
     () =>
       [params?.userId, params?.firebaseUid]
@@ -50,7 +52,10 @@ export const PostsScreen: React.FC = () => {
     [cachedProfile?.firebaseUid, cachedProfile?.id],
   );
   const scopedProfileIdentifiers = useMemo(
-    () => (routeProfileIdentifiers.length > 0 ? routeProfileIdentifiers : ownProfileIdentifiers),
+    () =>
+      routeProfileIdentifiers.length > 0
+        ? routeProfileIdentifiers
+        : ownProfileIdentifiers,
     [ownProfileIdentifiers, routeProfileIdentifiers],
   );
   const profileOwnerId = scopedProfileIdentifiers[0];
@@ -78,8 +83,12 @@ export const PostsScreen: React.FC = () => {
       userId: params?.userId || params?.firebaseUid,
       postId: params?.initialPostId,
     };
-  }, [params?.initialPostId, params?.source, profileOwnerId]);
-  }, [params?.firebaseUid, params?.source, profileOwnerId]);
+  }, [
+    params?.initialPostId,
+    params?.firebaseUid,
+    params?.source,
+    profileOwnerId,
+  ]);
 
   const {
     handleBookmark,
@@ -114,7 +123,12 @@ export const PostsScreen: React.FC = () => {
 
   const filteredPosts = useMemo(() => {
     const resolvePostType = (post: Post) =>
-      post.postType || (post.mediaType === 'video' ? 'video' : post.mediaType === 'image' ? 'image' : 'text');
+      post.postType ||
+      (post.mediaType === 'video'
+        ? 'video'
+        : post.mediaType === 'image'
+        ? 'image'
+        : 'text');
 
     const profileScopedPosts =
       source.type === 'profile'
@@ -125,11 +139,15 @@ export const PostsScreen: React.FC = () => {
                 .map(value => value?.trim())
                 .filter((value): value is string => Boolean(value));
 
-              return postIdentifiers.some(identifier => profileIdentifiers.has(identifier));
+              return postIdentifiers.some(identifier =>
+                profileIdentifiers.has(identifier),
+              );
             })
         : posts;
 
-    const activePosts = profileScopedPosts.filter(post => post.isActive !== false);
+    const activePosts = profileScopedPosts.filter(
+      post => post.isActive !== false,
+    );
 
     if (params?.filter === 'images') {
       return activePosts.filter(post => resolvePostType(post) === 'image');
@@ -151,12 +169,19 @@ export const PostsScreen: React.FC = () => {
       return;
     }
 
-    const targetPost = filteredPosts.find(post => post.id === params.initialPostId);
+    const targetPost = filteredPosts.find(
+      post => post.id === params.initialPostId,
+    );
 
     if (targetPost) {
       setCommentsPost(targetPost);
     }
-  }, [commentsPost, filteredPosts, params?.initialPostId, pendingFocusCommentId]);
+  }, [
+    commentsPost,
+    filteredPosts,
+    params?.initialPostId,
+    pendingFocusCommentId,
+  ]);
 
   const handleOpenProfileFromPost = useCallback(
     (post: Post) => {
@@ -206,8 +231,8 @@ export const PostsScreen: React.FC = () => {
         : params?.filter === 'videos'
         ? 'Video posts will appear here in the same feed layout.'
         : params?.filter === 'images'
-          ? 'Image posts will appear here in the same feed layout.'
-          : 'Posts will appear here when they are available.',
+        ? 'Image posts will appear here in the same feed layout.'
+        : 'Posts will appear here when they are available.',
     [params?.filter, params?.source],
   );
 
@@ -218,8 +243,8 @@ export const PostsScreen: React.FC = () => {
         : params?.filter === 'videos'
         ? 'No videos yet'
         : params?.filter === 'images'
-          ? 'No images yet'
-          : 'No posts yet',
+        ? 'No images yet'
+        : 'No posts yet',
     [params?.filter, params?.source],
   );
 
@@ -228,8 +253,8 @@ export const PostsScreen: React.FC = () => {
       params?.source === 'shared'
         ? 'Opening shared post'
         : params?.source === 'post'
-          ? 'Loading post'
-          : 'Loading posts',
+        ? 'Loading post'
+        : 'Loading posts',
     [params?.source],
   );
 
@@ -259,8 +284,12 @@ export const PostsScreen: React.FC = () => {
   const handleCommentsPostUpdate = useCallback(
     (postId: string, updater: (post: Post) => Post) => {
       updatePostById(postId, updater);
-      setCommentsPost(current => (current?.id === postId ? updater(current) : current));
-      setLikesPost(current => (current?.id === postId ? updater(current) : current));
+      setCommentsPost(current =>
+        current?.id === postId ? updater(current) : current,
+      );
+      setLikesPost(current =>
+        current?.id === postId ? updater(current) : current,
+      );
     },
     [updatePostById],
   );
@@ -269,13 +298,16 @@ export const PostsScreen: React.FC = () => {
     setLikesPost(null);
   }, []);
 
-  const handleOpenPostMenu = useCallback((post: Post) => {
-    if (!isOwnProfileFeed || deletingPostId) {
-      return;
-    }
+  const handleOpenPostMenu = useCallback(
+    (post: Post) => {
+      if (!isOwnProfileFeed || deletingPostId) {
+        return;
+      }
 
-    setMenuPost(post);
-  }, [deletingPostId, isOwnProfileFeed]);
+      setMenuPost(post);
+    },
+    [deletingPostId, isOwnProfileFeed],
+  );
 
   const handleDeletePost = useCallback(async () => {
     const activePost = menuPost;
@@ -302,9 +334,13 @@ export const PostsScreen: React.FC = () => {
         ...post,
         isActive: false,
       }));
-      setCommentsPost(current => (current?.id === activePostId ? null : current));
+      setCommentsPost(current =>
+        current?.id === activePostId ? null : current,
+      );
       setLikesPost(current => (current?.id === activePostId ? null : current));
-      setPendingFocusCommentId(current => (commentsPost?.id === activePostId ? null : current));
+      setPendingFocusCommentId(current =>
+        commentsPost?.id === activePostId ? null : current,
+      );
 
       const cachedProfile = getCachedProfile();
       if (cachedProfile) {
@@ -339,7 +375,9 @@ export const PostsScreen: React.FC = () => {
         loadingMore={loadingMore}
         loadingText={loadingText}
         message={message}
-        onBackPress={useAnimatedSearchResultHeader ? handleBackPress : undefined}
+        onBackPress={
+          useAnimatedSearchResultHeader ? handleBackPress : undefined
+        }
         onBookmark={handleBookmark}
         onCommentPress={handleCommentPress}
         onLike={handleLike}
@@ -370,7 +408,8 @@ export const PostsScreen: React.FC = () => {
         animationIn="fadeIn"
         animationOut="fadeOut"
         backdropOpacity={0}
-        useNativeDriver>
+        useNativeDriver
+      >
         <View style={styles.actionSheet}>
           <Text style={styles.actionTitle}>Post actions</Text>
 
@@ -380,16 +419,16 @@ export const PostsScreen: React.FC = () => {
             testID="post-action-delete"
             onPress={() => {
               void handleDeletePost();
-            }}>
-            <Text style={styles.actionSheetButtonDangerText}>
-              Delete Post
-            </Text>
+            }}
+          >
+            <Text style={styles.actionSheetButtonDangerText}>Delete Post</Text>
           </Pressable>
 
           <Pressable
             style={styles.actionSheetCancel}
             testID="post-action-cancel"
-            onPress={() => setMenuPost(null)}>
+            onPress={() => setMenuPost(null)}
+          >
             <Text style={styles.actionSheetCancelText}>Cancel</Text>
           </Pressable>
         </View>
@@ -414,16 +453,24 @@ export const PostsScreen: React.FC = () => {
         visible={Boolean(sharePost)}
         contentType="post"
         postId={sharePost?.id || ''}
-        thumbnailUrl={sharePost?.media?.thumbnailUrl || sharePost?.imageUrl || sharePost?.mediaUrl || ''}
+        thumbnailUrl={
+          sharePost?.media?.thumbnailUrl ||
+          sharePost?.imageUrl ||
+          sharePost?.mediaUrl ||
+          ''
+        }
         mediaUrl={sharePost?.media?.secureUrl || sharePost?.mediaUrl || ''}
         caption={sharePost?.caption || ''}
         authorName={sharePost?.user?.displayName || ''}
         authorAvatar={sharePost?.user?.avatarUrl || ''}
         authorId={sharePost?.user?.id || ''}
         onClose={() => setSharePost(null)}
-        onShareComplete={(newCount) => {
+        onShareComplete={newCount => {
           if (sharePost) {
-            updatePostById(sharePost.id, post => ({...post, sharesCount: newCount}));
+            updatePostById(sharePost.id, post => ({
+              ...post,
+              sharesCount: newCount,
+            }));
           }
         }}
       />
