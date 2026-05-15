@@ -1,237 +1,242 @@
 import {StyleSheet} from 'react-native';
 
-import {NAV} from '../../../global/constants';
 import {colors, spacing} from '../../../theme';
 
+const TILE_GAP = spacing.xs;
+const GRID_HORIZONTAL_PADDING = spacing.sm;
+
 const styles = StyleSheet.create({
-  listContent: {
-    paddingBottom: NAV.height + NAV.bottomOffset + spacing.xl,
-    paddingHorizontal: 0,
-    paddingTop: 2,
-  },
-  tileContainer: {
-    flex: 1,
-    paddingHorizontal: 0.5,
-    paddingVertical: 0.5,
-  },
-  tilePressable: {
-    backgroundColor: '#0A0E16',
-    borderRadius: 1,
-    overflow: 'hidden',
-  },
-  mediaFrame: {
-    aspectRatio: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    width: '100%',
-  },
-  mediaFill: {
-    ...StyleSheet.absoluteFill,
-  },
-  tileFallback: {
-    alignItems: 'flex-start',
-    justifyContent: 'flex-end',
-    padding: spacing.sm,
-  },
-  tileFallbackReel: {
-    backgroundColor: '#10253B',
-  },
-  tileFallbackPost: {
-    backgroundColor: '#1E2435',
-  },
-  tileOverlay: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'space-between',
-    padding: 6,
-  },
-  tileTopRow: {
-    alignItems: 'center',
+  badge: {
+    position: 'absolute',
+    top: spacing.xs,
+    left: spacing.xs,
+    zIndex: 2,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  typePill: {
-    borderRadius: 999,
-    borderWidth: 0,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  typePillPost: {
-    backgroundColor: 'rgba(0, 0, 0, 0.26)',
-  },
-  typePillReel: {
-    backgroundColor: 'rgba(0, 0, 0, 0.26)',
-  },
-  typePillText: {
-    color: '#F8FAFC',
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-    textTransform: 'uppercase',
-  },
-  playBadge: {
     alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.28)',
-    borderRadius: 999,
-    height: 22,
-    justifyContent: 'center',
-    width: 22,
-  },
-  playDot: {
-    width: 0,
-    height: 0,
-    borderTopWidth: 4,
-    borderBottomWidth: 4,
-    borderLeftWidth: 7,
-    borderTopColor: 'transparent',
-    borderBottomColor: 'transparent',
-    borderLeftColor: '#F8FAFC',
-    marginLeft: 2,
-  },
-  tileContent: {
-    gap: 2,
-  },
-  tileTitle: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
-    lineHeight: 13,
-  },
-  tileSubtitle: {
-    color: 'rgba(244, 247, 251, 0.82)',
-    fontSize: 10,
-    fontWeight: '600',
-  },
-  tileFooterRow: {
-    alignItems: 'flex-end',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    minHeight: 18,
-  },
-  statPill: {
-    alignItems: 'center',
-    flexDirection: 'row',
     gap: 4,
-  },
-  statText: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.15,
-  },
-  tileFallbackLabel: {
-    color: 'rgba(255,255,255,0.88)',
-    flex: 1,
-    fontSize: 9,
-    fontWeight: '700',
-    marginLeft: spacing.xs,
-    textAlign: 'right',
-  },
-  footerCard: {
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 20,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(7, 11, 23, 0.66)',
     borderWidth: 1,
-    gap: spacing.xs,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+  },
+  badgeText: {
+    color: '#F8FAFC',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  card: {
+    alignItems: 'center',
     justifyContent: 'center',
     marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-  },
-  footerAction: {
-    color: colors.accentStrong,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  footerText: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  footerSpacer: {
-    height: spacing.lg,
-  },
-  stateCard: {
-    alignItems: 'center',
-    backgroundColor: colors.card,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    borderRadius: 24,
-    borderWidth: 1,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.xl,
+    marginTop: spacing.md,
+    borderRadius: 20,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.xl,
+    paddingVertical: spacing.lg,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  stateTitle: {
-    color: colors.textPrimary,
-    fontSize: 18,
+  cardAction: {
+    marginTop: spacing.sm,
+    color: colors.accentStrong,
+    fontSize: 14,
     fontWeight: '700',
-    marginBottom: spacing.xs,
-    textAlign: 'center',
   },
-  stateText: {
+  cardDescription: {
+    marginTop: spacing.xs,
     color: colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
   },
-  stateButton: {
-    backgroundColor: 'rgba(26, 214, 255, 0.16)',
-    borderRadius: 999,
+  cardTitle: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  emptyCard: {
     marginTop: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
   },
-  stateButtonText: {
-    color: colors.accentStrong,
-    fontSize: 14,
-    fontWeight: '700',
+  footerCard: {
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xl,
+    marginTop: spacing.sm,
+    borderRadius: 20,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
-  emptyStateLabel: {
-    color: 'rgba(26, 214, 255, 0.84)',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.3,
-    marginBottom: spacing.sm,
-    textTransform: 'uppercase',
+  footerSpacer: {
+    height: spacing.xl,
+  },
+  footerText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  gridContent: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    paddingHorizontal: GRID_HORIZONTAL_PADDING,
+  },
+  heroCell: {
+    width: '100%',
+  },
+  heroTile: {
+    minHeight: 180,
+  },
+  loadingText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+  },
+  mediaFill: {
+    ...StyleSheet.absoluteFill,
+  },
+  mediaFrame: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  shimmer: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: '42%',
+    backgroundColor: 'rgba(255, 255, 255, 0.13)',
+    opacity: 0.72,
+  },
+  skeletonCell: {
+    width: '50%',
+    paddingHorizontal: TILE_GAP / 2,
+    paddingBottom: TILE_GAP,
   },
   skeletonWrap: {
-    paddingBottom: spacing.md,
-  },
-  skeletonGridRow: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+    paddingHorizontal: GRID_HORIZONTAL_PADDING,
     flexDirection: 'row',
-    gap: 2,
-    paddingHorizontal: 2,
+    flexWrap: 'wrap',
   },
   skeletonTile: {
     aspectRatio: 1,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 1,
-    flex: 1,
+    borderRadius: 18,
     overflow: 'hidden',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  skeletonShimmer: {
-    backgroundColor: 'rgba(255,255,255,0.16)',
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-    top: 0,
-    width: '42%',
+  skeletonTileCard: {
+    backgroundColor: colors.card,
   },
-  skeletonTileTall: {
+  skeletonTextTile: {
+    backgroundColor: 'rgba(56, 189, 248, 0.14)',
+  },
+  skeletonBadgeShell: {
+    backgroundColor: 'rgba(7, 11, 23, 0.58)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  skeletonImageFill: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  skeletonTextBody: {
     flex: 1,
+    justifyContent: 'space-between',
+    padding: spacing.sm,
   },
-  skeletonTileColumn: {
-    flex: 2,
-    flexDirection: 'row',
+  skeletonTextTitleGroup: {
     gap: 6,
   },
-  skeletonTileCompact: {
+  skeletonLine: {
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.11)',
+  },
+  skeletonBadgeLine: {
+    width: 28,
+    height: 10,
+  },
+  skeletonTextEyebrow: {
+    width: 58,
+    height: 12,
+  },
+  skeletonTextTitleLong: {
+    width: '88%',
+    height: 14,
+  },
+  skeletonTextTitleShort: {
+    width: '64%',
+    height: 14,
+    marginTop: 6,
+  },
+  skeletonTitleLine: {
+    width: '72%',
+    height: 13,
+  },
+  skeletonSubtitleLine: {
+    width: '48%',
+    height: 11,
+  },
+  textTileBody: {
+    flex: 1,
+    justifyContent: 'space-between',
+    padding: spacing.sm,
+  },
+  textTileCaption: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+  },
+  textTileKind: {
+    color: 'rgba(248, 250, 252, 0.82)',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+  },
+  tile: {
+    aspectRatio: 1,
+    borderRadius: 18,
+    overflow: 'hidden',
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  tileCell: {
+    flex: 1,
+    paddingHorizontal: TILE_GAP / 2,
+    paddingBottom: TILE_GAP,
+  },
+  tileImage: {
     flex: 1,
   },
-  skeletonTileHero: {
-    flex: 1,
+  tileOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(7, 11, 23, 0.12)',
+  },
+  tileMeta: {
+    position: 'absolute',
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: spacing.sm,
+    gap: 3,
+  },
+  tileSubtitle: {
+    color: 'rgba(248, 250, 252, 0.82)',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  tileTitle: {
+    color: '#F8FAFC',
+    fontSize: 13,
+    fontWeight: '700',
   },
 });
 
+export {GRID_HORIZONTAL_PADDING, TILE_GAP};
 export default styles;

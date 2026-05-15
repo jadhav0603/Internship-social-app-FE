@@ -8,6 +8,9 @@ import {ExploreItem, ExploreTileVariant} from './explore.types';
 
 const EXPLORE_POST_BATCH_SIZE = 12;
 const EXPLORE_REEL_BATCH_SIZE = 6;
+const EXPLORE_COLUMN_COUNT = 2;
+const HERO_BALANCE_THRESHOLD = 0.24;
+const HERO_LOOKAHEAD_LIMIT = 8;
 
 type ExplorePaginationState = {
   hasMorePosts: boolean;
@@ -262,6 +265,128 @@ const mixExploreItems = ({
   return mixed;
 };
 
+const getItemHeightUnits = (item: ExploreItem) => {
+  const safeAspectRatio = clamp(item.aspectRatio || 1, 0.45, 2.4);
+  const widthUnits = item.span;
+  const estimatedHeight = widthUnits / safeAspectRatio;
+
+  if (item.variant === 'hero') {
+    return Math.max(estimatedHeight, 1.08);
+  }
+
+  if (item.type === 'reel') {
+    return Math.max(estimatedHeight, 0.92);
+  }
+
+  return estimatedHeight;
+};
+
+const placeExploreItem = (columnHeights: number[], item: ExploreItem) => {
+  const nextColumnHeights = [...columnHeights];
+  const itemHeight = getItemHeightUnits(item);
+
+  if (item.span > 1) {
+    const nextHeight = Math.max(...nextColumnHeights) + itemHeight;
+
+    return Array(EXPLORE_COLUMN_COUNT).fill(nextHeight);
+  }
+
+  const shortestColumnIndex =
+    nextColumnHeights[0] <= nextColumnHeights[1] ? 0 : 1;
+  nextColumnHeights[shortestColumnIndex] += itemHeight;
+
+  return nextColumnHeights;
+};
+
+const computeExploreColumnHeights = (items: ExploreItem[]) =>
+  items.reduce(
+    (columnHeights, item) => placeExploreItem(columnHeights, item),
+    Array(EXPLORE_COLUMN_COUNT).fill(0) as number[],
+  );
+
+const getBestBalancingCandidateIndex = (
+  items: ExploreItem[],
+  columnHeights: number[],
+) => {
+  const currentDelta = Math.abs(columnHeights[0] - columnHeights[1]);
+  let bestIndex = -1;
+  let bestDelta = currentDelta;
+
+  for (
+    let index = 0;
+    index < items.length && index < HERO_LOOKAHEAD_LIMIT;
+    index += 1
+  ) {
+    const candidate = items[index];
+
+    if (!candidate || candidate.span !== 1) {
+      continue;
+    }
+
+    const nextColumnHeights = placeExploreItem(columnHeights, candidate);
+    const nextDelta = Math.abs(nextColumnHeights[0] - nextColumnHeights[1]);
+
+    if (nextDelta < bestDelta) {
+      bestDelta = nextDelta;
+      bestIndex = index;
+    }
+  }
+
+  return bestIndex;
+};
+
+const packExploreItems = (
+  items: ExploreItem[],
+  initialColumnHeights?: number[],
+) => {
+  const remainingItems = [...items];
+  const packedItems: ExploreItem[] = [];
+  let columnHeights =
+    initialColumnHeights && initialColumnHeights.length === EXPLORE_COLUMN_COUNT
+      ? [...initialColumnHeights]
+      : Array(EXPLORE_COLUMN_COUNT).fill(0);
+
+  while (remainingItems.length > 0) {
+    const nextItem = remainingItems.shift();
+
+    if (!nextItem) {
+      break;
+    }
+
+    if (nextItem.span > 1) {
+      while (
+        Math.abs(columnHeights[0] - columnHeights[1]) > HERO_BALANCE_THRESHOLD
+      ) {
+        const balancingCandidateIndex = getBestBalancingCandidateIndex(
+          remainingItems,
+          columnHeights,
+        );
+
+        if (balancingCandidateIndex < 0) {
+          break;
+        }
+
+        const [balancingCandidate] = remainingItems.splice(
+          balancingCandidateIndex,
+          1,
+        );
+
+        if (!balancingCandidate) {
+          break;
+        }
+
+        packedItems.push(balancingCandidate);
+        columnHeights = placeExploreItem(columnHeights, balancingCandidate);
+      }
+    }
+
+    packedItems.push(nextItem);
+    columnHeights = placeExploreItem(columnHeights, nextItem);
+  }
+
+  return packedItems;
+};
+
 const parseReelsPayload = (
   payload: unknown,
 ): {hasMore: boolean; reels: Reel[]} => {
@@ -304,6 +429,7 @@ export const useExploreController = () => {
   const requestIdRef = useRef(0);
   const seenContentIdsRef = useRef<Set<string>>(new Set());
   const itemCountRef = useRef(0);
+  const itemsRef = useRef<ExploreItem[]>([]);
   const paginationStateRef = useRef<ExplorePaginationState>(
     createInitialPaginationState(),
   );
@@ -311,7 +437,8 @@ export const useExploreController = () => {
 
   useEffect(() => {
     itemCountRef.current = items.length;
-  }, [items.length]);
+    itemsRef.current = items;
+  }, [items]);
 
   const fetchExplore = useCallback(
     async ({
@@ -398,6 +525,12 @@ export const useExploreController = () => {
           reels: nextReels,
           refreshSeed: refreshSeedRef.current + (reset ? 0 : itemCountRef.current),
         });
+        const packedItems = reset
+          ? packExploreItems(mixedItems)
+          : packExploreItems(
+              mixedItems,
+              computeExploreColumnHeights(itemsRef.current),
+            );
 
         seenContentIdsRef.current = nextSeenIds;
         paginationStateRef.current = {
@@ -408,7 +541,9 @@ export const useExploreController = () => {
         };
 
         startTransition(() => {
-          setItems(currentItems => (reset ? mixedItems : [...currentItems, ...mixedItems]));
+          setItems(currentItems =>
+            reset ? packedItems : [...currentItems, ...packedItems],
+          );
         });
       } catch (fetchError) {
         if (!isMountedRef.current || requestId !== requestIdRef.current) {

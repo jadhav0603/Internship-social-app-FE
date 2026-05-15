@@ -22,21 +22,29 @@ export const SearchScreen = () => {
     () => createSearchResultActionMapper(navigation),
     [navigation],
   );
+  const navigateToRootRoute = useCallback(
+    <
+      TRouteName extends keyof RootStackParamList,
+    >(
+      routeName: TRouteName,
+      params: RootStackParamList[TRouteName],
+    ) => {
+      const targetNavigation = rootNavigation || navigation;
+
+      (targetNavigation as any).navigate(routeName, params);
+    },
+    [navigation, rootNavigation],
+  );
 
   const handleGoBack = useCallback(() => {
     if (rootNavigation?.canGoBack()) {
       rootNavigation.goBack();
-      return;
     }
-
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    }
-  }, [navigation, rootNavigation]);
+  }, [rootNavigation]);
 
   const handleOpenRecentSearches = useCallback((recentSearches: RecentSearchItem[]) => {
-    rootNavigation?.navigate('RecentSearches', {recentSearches});
-  }, [rootNavigation]);
+    navigateToRootRoute('RecentSearches', {recentSearches});
+  }, [navigateToRootRoute]);
 
   const handleSelectedRecentSearchHandled = useCallback(() => {
     setSelectedRecentSearch('');
@@ -44,31 +52,38 @@ export const SearchScreen = () => {
 
   const handleOpenExplorePost = useCallback(
     (item: ExploreItem) => {
-      if (!item.post?.id) {
+      const postId = item.post?.id || item.contentId;
+
+      if (!postId) {
         return;
       }
 
-      rootNavigation?.navigate('Posts', {
+      navigateToRootRoute('Posts', {
         source: 'post',
         origin: 'search',
-        initialPostId: item.post.id,
+        initialPostId: postId,
         title: 'Post',
       });
     },
-    [rootNavigation],
+    [navigateToRootRoute],
   );
 
   const handleOpenExploreReel = useCallback(
     (item: ExploreItem) => {
-      if (!item.reel?.id) {
+      const reelId = item.reel?.id || item.contentId;
+
+      if (!reelId) {
         return;
       }
 
-      navigation.navigate('Reels', {
-        focusReelId: item.reel.id,
+      navigateToRootRoute('MainTabs', {
+        screen: 'Reels',
+        params: {
+          focusReelId: reelId,
+        },
       });
     },
-    [navigation],
+    [navigateToRootRoute],
   );
 
   useFocusEffect(
@@ -89,6 +104,7 @@ export const SearchScreen = () => {
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
       />
       <Search
+        canGoBackToParent={Boolean(rootNavigation?.canGoBack())}
         onGoBack={handleGoBack}
         onOpenRecentSearches={handleOpenRecentSearches}
         onPressAccount={resultActions.onPressAccount}

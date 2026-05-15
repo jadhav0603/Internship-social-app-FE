@@ -2,6 +2,8 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
+  BackHandler,
+  Keyboard,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -9,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {FlashList} from '@shopify/flash-list';
 
@@ -32,6 +35,7 @@ import {useExploreController} from './useExploreController';
 import styles from './search.style';
 
 type SearchProps = {
+  canGoBackToParent?: boolean;
   onGoBack: () => void;
   onOpenRecentSearches: (recentSearches: RecentSearchItem[]) => void;
   onPressAccount: (account: AccountResult) => void;
@@ -50,6 +54,7 @@ type SearchListItem = {
 };
 
 const Search = ({
+  canGoBackToParent = false,
   onGoBack,
   onOpenRecentSearches,
   onPressAccount,
@@ -161,10 +166,75 @@ const Search = ({
     handleClear();
   }, [handleClear]);
 
+  const handleBlur = useCallback(() => {
+    setIsInputFocused(false);
+
+    if (!hasInputQuery) {
+      setShowResultsOnly(false);
+    }
+  }, [hasInputQuery]);
+
+  const handleHeaderBack = useCallback(() => {
+    Keyboard.dismiss();
+
+    if (hasInputQuery) {
+      setIsInputFocused(false);
+      setShowResultsOnly(false);
+      handleClear();
+      return;
+    }
+
+    setIsInputFocused(false);
+    setShowResultsOnly(false);
+
+    if (canGoBackToParent) {
+      onGoBack();
+    }
+  }, [canGoBackToParent, handleClear, hasInputQuery, onGoBack]);
+
   const handleSearchWithResultsOnly = useCallback(() => {
     setShowResultsOnly(true);
     handleSearch();
   }, [handleSearch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const handleBackPress = () => {
+        Keyboard.dismiss();
+
+        if (isInputFocused || hasInputQuery) {
+          setIsInputFocused(false);
+          setShowResultsOnly(false);
+
+          if (hasInputQuery) {
+            handleClear();
+          }
+
+          return true;
+        }
+
+        if (canGoBackToParent) {
+          onGoBack();
+          return true;
+        }
+
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        handleBackPress,
+      );
+
+      return () => subscription.remove();
+    }, [
+      canGoBackToParent,
+      handleClear,
+      hasInputQuery,
+      isInputFocused,
+      onGoBack,
+    ]),
+  );
 
   useEffect(() => {
     const normalizedSelectedRecentSearch = normalizeSearchQuery(
@@ -340,8 +410,8 @@ const Search = ({
             onChangeQuery={handleQueryChangeWithSuggestions}
             onClearQuery={handleClearWithSuggestions}
             onFocus={() => setIsInputFocused(true)}
-            onGoBack={onGoBack}
-            onBlur={() => setIsInputFocused(false)}
+            onGoBack={handleHeaderBack}
+            onBlur={handleBlur}
             onSearch={handleSearchWithResultsOnly}
             isInputFocused={isInputFocused}
             query={query}
