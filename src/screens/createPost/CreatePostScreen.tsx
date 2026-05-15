@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import auth from '@react-native-firebase/auth';
 import {
   ActivityIndicator,
   Dimensions,
   Image,
   KeyboardAvoidingView,
+  LayoutChangeEvent,
   Permission,
   PermissionsAndroid,
   Platform,
@@ -49,6 +50,7 @@ import {
 } from '../../types';
 import { createPost, uploadMedia } from '../../services/createPost';
 import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
+import { socialApi } from '../../api/socialApi';
 
 const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
@@ -95,27 +97,25 @@ const TEXT_POST_BACKGROUND_OPTIONS = [
   '#0F766E',
   '#BE123C',
   '#1D4ED8',
-  '#92400E',
   '#166534',
-  '#4338CA',
 ];
 const TEXT_POST_TEXT_COLOR_OPTIONS = [
   '#F8FAFC',
   '#FDE68A',
   '#BFDBFE',
   '#FBCFE8',
-  '#C7F9CC',
   '#1F2937',
-  '#E9D5FF',
   '#FDBA74',
 ];
 const PREVIEW_IMAGE_HEIGHT = 220;
-const COLOR_SWATCH_COUNT = 8;
+const COLOR_SWATCH_COUNT = 6;
 const COLOR_SWATCH_GAP = 10;
 const COLOR_ROW_WIDTH = Dimensions.get('window').width - 36; // sheet paddingHorizontal 18 * 2
 const COLOR_SWATCH_SIZE = Math.floor(
-  (COLOR_ROW_WIDTH - (COLOR_SWATCH_COUNT - 1) * COLOR_SWATCH_GAP) / COLOR_SWATCH_COUNT,
+  (COLOR_ROW_WIDTH - COLOR_SWATCH_COUNT * COLOR_SWATCH_GAP) / (COLOR_SWATCH_COUNT + 1),
 );
+const COLOR_PICKER_PANEL_SIZE = Math.min(Dimensions.get('window').width - 72, 280);
+const HUE_SLIDER_HEIGHT = 18;
 const FILTER_TRANSFORMATIONS: Record<Exclude<ImageFilterKey, 'original'>, string> = {
   sepia: 'e_sepia',
   mono: 'e_grayscale',
@@ -147,6 +147,113 @@ const FILTER_MATRICES: Record<Exclude<ImageFilterKey, 'original'>, number[]> = {
     0, 0, 0.78, 0, 0.089,
     0, 0, 0, 1, 0,
   ],
+};
+
+type RgbColor = {
+  r: number;
+  g: number;
+  b: number;
+};
+
+type HsvColor = {
+  h: number;
+  s: number;
+  v: number;
+};
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
+
+const normalizeHexColor = (value: string) => {
+  const cleanedValue = value.trim().replace(/^#/, '').replace(/[^0-9a-fA-F]/g, '').slice(0, 6);
+  return cleanedValue ? `#${cleanedValue.toUpperCase()}` : '#';
+};
+
+const isFullHexColor = (value: string) => /^#[0-9A-F]{6}$/.test(value);
+
+const hexToRgb = (hex: string): RgbColor | null => {
+  const normalizedHex = normalizeHexColor(hex);
+
+  if (!isFullHexColor(normalizedHex)) {
+    return null;
+  }
+
+  const value = normalizedHex.slice(1);
+
+  return {
+    r: Number.parseInt(value.slice(0, 2), 16),
+    g: Number.parseInt(value.slice(2, 4), 16),
+    b: Number.parseInt(value.slice(4, 6), 16),
+  };
+};
+
+const rgbToHex = ({ r, g, b }: RgbColor) =>
+  `#${[r, g, b]
+    .map((channel) => clamp(Math.round(channel), 0, 255).toString(16).padStart(2, '0').toUpperCase())
+    .join('')}`;
+
+const rgbToHsv = ({ r, g, b }: RgbColor): HsvColor => {
+  const red = r / 255;
+  const green = g / 255;
+  const blue = b / 255;
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const delta = max - min;
+
+  let hue = 0;
+
+  if (delta !== 0) {
+    if (max === red) {
+      hue = 60 * (((green - blue) / delta) % 6);
+    } else if (max === green) {
+      hue = 60 * ((blue - red) / delta + 2);
+    } else {
+      hue = 60 * ((red - green) / delta + 4);
+    }
+  }
+
+  return {
+    h: hue < 0 ? hue + 360 : hue,
+    s: max === 0 ? 0 : delta / max,
+    v: max,
+  };
+};
+
+const hsvToRgb = ({ h, s, v }: HsvColor): RgbColor => {
+  const normalizedHue = ((h % 360) + 360) % 360;
+  const chroma = v * s;
+  const x = chroma * (1 - Math.abs(((normalizedHue / 60) % 2) - 1));
+  const match = v - chroma;
+
+  let red = 0;
+  let green = 0;
+  let blue = 0;
+
+  if (normalizedHue < 60) {
+    red = chroma;
+    green = x;
+  } else if (normalizedHue < 120) {
+    red = x;
+    green = chroma;
+  } else if (normalizedHue < 180) {
+    green = chroma;
+    blue = x;
+  } else if (normalizedHue < 240) {
+    green = x;
+    blue = chroma;
+  } else if (normalizedHue < 300) {
+    red = x;
+    blue = chroma;
+  } else {
+    red = chroma;
+    blue = x;
+  }
+
+  return {
+    r: Math.round((red + match) * 255),
+    g: Math.round((green + match) * 255),
+    b: Math.round((blue + match) * 255),
+  };
 };
 
 const hasAndroidPermission = async (permission?: Permission | null) => {
@@ -256,10 +363,35 @@ export const CreatePostScreen: React.FC = () => {
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
   const [activeTextStylePopup, setActiveTextStylePopup] = useState<TextStylePopupKey>(null);
+  const [backgroundHexInput, setBackgroundHexInput] = useState(
+    DEFAULT_TEXT_POST_STYLE.backgroundColor || '#2F3642',
+  );
+  const [textHexInput, setTextHexInput] = useState(
+    DEFAULT_TEXT_POST_STYLE.textColor || '#F8FAFC',
+  );
+  const [colorPickerPanelWidth, setColorPickerPanelWidth] = useState(COLOR_PICKER_PANEL_SIZE);
   const [isMediaPickerVisible, setIsMediaPickerVisible] = useState(false);
   const [permissionDialog, setPermissionDialog] = useState<PermissionDialogState>(null);
   const [pendingPermissionAction, setPendingPermissionAction] =
     useState<PendingPermissionAction>(null);
+  const [userProfile, setUserProfile] = useState<{ displayName: string; photoURL: string } | null>(null);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const profile = await socialApi.getMyProfile();
+        if (profile) {
+          setUserProfile({
+            displayName: profile.displayName,
+            photoURL: profile.photoURL,
+          });
+        }
+      } catch (err) {
+        console.log('Error fetching updated profile:', err);
+      }
+    };
+    fetchProfile();
+  }, []);
 
   const {
     rootRef,
@@ -286,6 +418,28 @@ export const CreatePostScreen: React.FC = () => {
     'Regular';
   const activeTextSize =
     textPostStyle.fontSize ?? DEFAULT_TEXT_POST_STYLE.fontSize ?? TEXT_SIZE_MIN;
+  const activeBackgroundHsv = useMemo(() => {
+    const rgb = hexToRgb(textPostStyle.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor || '#2F3642');
+    return rgb ? rgbToHsv(rgb) : { h: 0, s: 0, v: 0 };
+  }, [textPostStyle.backgroundColor]);
+  const activeTextColorHsv = useMemo(() => {
+    const rgb = hexToRgb(textPostStyle.textColor || DEFAULT_TEXT_POST_STYLE.textColor || '#F8FAFC');
+    return rgb ? rgbToHsv(rgb) : { h: 0, s: 0, v: 1 };
+  }, [textPostStyle.textColor]);
+  const activeHueColor = useMemo(
+    () => rgbToHex(hsvToRgb({ h: activeBackgroundHsv.h, s: 1, v: 1 })),
+    [activeBackgroundHsv.h],
+  );
+  const activeTextHueColor = useMemo(
+    () => rgbToHex(hsvToRgb({ h: activeTextColorHsv.h, s: 1, v: 1 })),
+    [activeTextColorHsv.h],
+  );
+  const pickerThumbLeft = activeBackgroundHsv.s * colorPickerPanelWidth;
+  const pickerThumbTop = (1 - activeBackgroundHsv.v) * colorPickerPanelWidth;
+  const hueThumbLeft = (activeBackgroundHsv.h / 360) * colorPickerPanelWidth;
+  const textPickerThumbLeft = activeTextColorHsv.s * colorPickerPanelWidth;
+  const textPickerThumbTop = (1 - activeTextColorHsv.v) * colorPickerPanelWidth;
+  const textHueThumbLeft = (activeTextColorHsv.h / 360) * colorPickerPanelWidth;
   const canSubmit = useMemo(() => {
     if (isTextOnlyPost) {
       return charCount > 0 && !isSubmitting;
@@ -305,6 +459,18 @@ export const CreatePostScreen: React.FC = () => {
     isUploading,
     media.uri,
   ]);
+
+  useEffect(() => {
+    setBackgroundHexInput(
+      normalizeHexColor(textPostStyle.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor || '#2F3642'),
+    );
+  }, [textPostStyle.backgroundColor]);
+
+  useEffect(() => {
+    setTextHexInput(
+      normalizeHexColor(textPostStyle.textColor || DEFAULT_TEXT_POST_STYLE.textColor || '#F8FAFC'),
+    );
+  }, [textPostStyle.textColor]);
 
   const galleryPickerOptions = useMemo<ImageLibraryOptions>(() => ({
     mediaType: 'mixed',
@@ -484,6 +650,93 @@ export const CreatePostScreen: React.FC = () => {
     setIsMediaPickerVisible(false);
     setError('');
     setIsUploading(false);
+  };
+
+  const applyBackgroundColor = (color: string) => {
+    setTextPostStyle((current) => ({
+      ...current,
+      backgroundColor: color,
+    }));
+  };
+
+  const applyTextColor = (color: string) => {
+    setTextPostStyle((current) => ({
+      ...current,
+      textColor: color,
+    }));
+  };
+
+  const resetBackgroundColor = () => {
+    applyBackgroundColor(DEFAULT_TEXT_POST_STYLE.backgroundColor || '#2F3642');
+  };
+
+  const resetTextColor = () => {
+    applyTextColor(DEFAULT_TEXT_POST_STYLE.textColor || '#F8FAFC');
+  };
+
+  const updateBackgroundColorFromPanel = (x: number, y: number) => {
+    const safeWidth = Math.max(colorPickerPanelWidth, 1);
+    const saturation = clamp(x / safeWidth, 0, 1);
+    const value = clamp(1 - y / safeWidth, 0, 1);
+    const nextColor = rgbToHex(
+      hsvToRgb({
+        h: activeBackgroundHsv.h,
+        s: saturation,
+        v: value,
+      }),
+    );
+
+    applyBackgroundColor(nextColor);
+  };
+
+  const updateBackgroundHue = (x: number) => {
+    const safeWidth = Math.max(colorPickerPanelWidth, 1);
+    const hue = clamp((x / safeWidth) * 360, 0, 360);
+    const nextColor = rgbToHex(
+      hsvToRgb({
+        h: hue,
+        s: activeBackgroundHsv.s,
+        v: activeBackgroundHsv.v,
+      }),
+    );
+
+    applyBackgroundColor(nextColor);
+  };
+
+  const updateTextColorFromPanel = (x: number, y: number) => {
+    const safeWidth = Math.max(colorPickerPanelWidth, 1);
+    const saturation = clamp(x / safeWidth, 0, 1);
+    const value = clamp(1 - y / safeWidth, 0, 1);
+    const nextColor = rgbToHex(
+      hsvToRgb({
+        h: activeTextColorHsv.h,
+        s: saturation,
+        v: value,
+      }),
+    );
+
+    applyTextColor(nextColor);
+  };
+
+  const updateTextHue = (x: number) => {
+    const safeWidth = Math.max(colorPickerPanelWidth, 1);
+    const hue = clamp((x / safeWidth) * 360, 0, 360);
+    const nextColor = rgbToHex(
+      hsvToRgb({
+        h: hue,
+        s: activeTextColorHsv.s,
+        v: activeTextColorHsv.v,
+      }),
+    );
+
+    applyTextColor(nextColor);
+  };
+
+  const handleColorPanelLayout = (event: LayoutChangeEvent) => {
+    const { width } = event.nativeEvent.layout;
+    if (width > 0 && width !== colorPickerPanelWidth) {
+      setColorPickerPanelWidth(width);
+    }
   };
 
   const renderImagePreview = () => {
@@ -718,13 +971,117 @@ export const CreatePostScreen: React.FC = () => {
     if (activeTextStylePopup === 'background') {
       return (
         <View style={styles.fieldGroup}>
+          <View
+            onLayout={handleColorPanelLayout}
+            onStartShouldSetResponder={() => true}
+            onMoveShouldSetResponder={() => true}
+            onResponderGrant={(event) => {
+              const { locationX, locationY } = event.nativeEvent;
+              updateBackgroundColorFromPanel(locationX, locationY);
+            }}
+            onResponderMove={(event) => {
+              const { locationX, locationY } = event.nativeEvent;
+              updateBackgroundColorFromPanel(locationX, locationY);
+            }}
+            style={styles.colorPickerPanel}>
+            <View style={[styles.colorPickerBaseLayer, { backgroundColor: activeHueColor }]} />
+            <LinearGradient
+              colors={['#FFFFFF', 'rgba(255,255,255,0)']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.colorPickerWhiteOverlay}
+            />
+            <LinearGradient
+              colors={['rgba(0,0,0,0)', '#000000']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={styles.colorPickerBlackOverlay}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.colorPickerThumb,
+                {
+                  left: clamp(pickerThumbLeft, 0, colorPickerPanelWidth) - 11,
+                  top: clamp(pickerThumbTop, 0, colorPickerPanelWidth) - 11,
+                },
+              ]}
+            />
+          </View>
+
+          <View
+            onStartShouldSetResponder={() => true}
+            onMoveShouldSetResponder={() => true}
+            onResponderGrant={(event) => {
+              updateBackgroundHue(event.nativeEvent.locationX);
+            }}
+            onResponderMove={(event) => {
+              updateBackgroundHue(event.nativeEvent.locationX);
+            }}
+            style={styles.hueSliderTrack}>
+            <LinearGradient
+              colors={['#FF0000', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#FF00FF', '#FF0000']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.hueSliderGradient}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.hueSliderThumb,
+                {
+                  left: clamp(hueThumbLeft, 0, colorPickerPanelWidth) - 10,
+                },
+              ]}
+            />
+          </View>
+
+          <View style={styles.colorPickerFooterRow}>
+            <View
+              style={[
+                styles.colorPickerPreviewSwatch,
+                { backgroundColor: textPostStyle.backgroundColor || DEFAULT_TEXT_POST_STYLE.backgroundColor },
+              ]}
+            />
+            <TextInput
+              value={backgroundHexInput}
+              onChangeText={(value) => {
+                const normalizedValue = normalizeHexColor(value);
+                setBackgroundHexInput(normalizedValue);
+
+                if (isFullHexColor(normalizedValue)) {
+                  applyBackgroundColor(normalizedValue);
+                }
+              }}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={7}
+              placeholder="#2F3642"
+              placeholderTextColor={Colors.text.tertiary}
+              style={styles.colorPickerHexInput}
+            />
+          </View>
+
           <View style={styles.popupColorGrid}>
+            <Pressable
+              onPress={resetBackgroundColor}
+              style={[
+                styles.colorSwatch,
+                styles.textPostColorSwatch,
+                styles.resetColorSwatch,
+                textPostStyle.backgroundColor === DEFAULT_TEXT_POST_STYLE.backgroundColor &&
+                  styles.colorSwatchActive,
+              ]}>
+              <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+                <Path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6" stroke={Colors.text.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </Pressable>
             {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
               const active = textPostStyle.backgroundColor === color;
               return (
                 <Pressable
                   key={color}
-                  onPress={() => setTextPostStyle((current) => ({ ...current, backgroundColor: color }))}
+                  onPress={() => applyBackgroundColor(color)}
                   style={[
                     styles.colorSwatch,
                     styles.textPostColorSwatch,
@@ -742,13 +1099,118 @@ export const CreatePostScreen: React.FC = () => {
 
     return (
       <View style={styles.fieldGroup}>
+        <View
+          onLayout={handleColorPanelLayout}
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderGrant={(event) => {
+            const { locationX, locationY } = event.nativeEvent;
+            updateTextColorFromPanel(locationX, locationY);
+          }}
+          onResponderMove={(event) => {
+            const { locationX, locationY } = event.nativeEvent;
+            updateTextColorFromPanel(locationX, locationY);
+          }}
+          style={styles.colorPickerPanel}>
+          <View style={[styles.colorPickerBaseLayer, { backgroundColor: activeTextHueColor }]} />
+          <LinearGradient
+            colors={['#FFFFFF', 'rgba(255,255,255,0)']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.colorPickerWhiteOverlay}
+          />
+          <LinearGradient
+            colors={['rgba(0,0,0,0)', '#000000']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={styles.colorPickerBlackOverlay}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.colorPickerThumb,
+              {
+                left: clamp(textPickerThumbLeft, 0, colorPickerPanelWidth) - 11,
+                top: clamp(textPickerThumbTop, 0, colorPickerPanelWidth) - 11,
+              },
+            ]}
+          />
+        </View>
+
+        <View
+          onStartShouldSetResponder={() => true}
+          onMoveShouldSetResponder={() => true}
+          onResponderGrant={(event) => {
+            updateTextHue(event.nativeEvent.locationX);
+          }}
+          onResponderMove={(event) => {
+            updateTextHue(event.nativeEvent.locationX);
+          }}
+          style={styles.hueSliderTrack}>
+          <LinearGradient
+            colors={['#FF0000', '#FFFF00', '#00FF00', '#00FFFF', '#0000FF', '#FF00FF', '#FF0000']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={styles.hueSliderGradient}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.hueSliderThumb,
+              {
+                left: clamp(textHueThumbLeft, 0, colorPickerPanelWidth) - 10,
+              },
+            ]}
+          />
+        </View>
+
+        <View style={styles.colorPickerFooterRow}>
+          <View
+            style={[
+              styles.colorPickerPreviewSwatch,
+              { backgroundColor: textPostStyle.textColor || DEFAULT_TEXT_POST_STYLE.textColor },
+            ]}
+          />
+          <TextInput
+            value={textHexInput}
+            onChangeText={(value) => {
+              const normalizedValue = normalizeHexColor(value);
+              setTextHexInput(normalizedValue);
+
+              if (isFullHexColor(normalizedValue)) {
+                applyTextColor(normalizedValue);
+              }
+            }}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={7}
+            placeholder="#F8FAFC"
+            placeholderTextColor={Colors.text.tertiary}
+            style={styles.colorPickerHexInput}
+          />
+        </View>
+
         <View style={styles.popupColorGrid}>
+          <Pressable
+            onPress={resetTextColor}
+            style={[
+              styles.colorSwatch,
+              styles.textPostColorSwatch,
+              styles.resetColorSwatch,
+              styles.textColorSwatch,
+              textPostStyle.textColor === DEFAULT_TEXT_POST_STYLE.textColor &&
+                styles.colorSwatchActive,
+            ]}>
+            <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+              <Path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6" stroke={Colors.text.primary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Pressable>
           {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
             const active = textPostStyle.textColor === color;
             return (
               <Pressable
                 key={color}
-                onPress={() => setTextPostStyle((current) => ({ ...current, textColor: color }))}
+                onPress={() => applyTextColor(color)}
                 style={[
                   styles.colorSwatch,
                   styles.textPostColorSwatch,
@@ -782,10 +1244,10 @@ export const CreatePostScreen: React.FC = () => {
 
           <View style={styles.header}>
             <View style={styles.authorRow}>
-              <Image source={{ uri: fallbackAvatar }} style={styles.avatar} />
+              <Image source={{ uri: userProfile?.photoURL || fallbackAvatar }} style={styles.avatar} />
               <View>
                 <Text style={styles.eyebrow}>Create Post</Text>
-                <Text style={styles.authorName}>{fallbackName}</Text>
+                <Text style={styles.authorName}>{userProfile?.displayName || fallbackName}</Text>
               </View>
             </View>
             <Pressable
@@ -1684,8 +2146,92 @@ const styles = StyleSheet.create({
   },
   popupColorGrid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexWrap: 'nowrap',
     gap: COLOR_SWATCH_GAP,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  colorPickerPanel: {
+    width: '100%',
+    maxWidth: COLOR_PICKER_PANEL_SIZE,
+    aspectRatio: 1,
+    alignSelf: 'center',
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: '#FF0000',
+  },
+  colorPickerBaseLayer: {
+    ...StyleSheet.absoluteFill,
+  },
+  colorPickerWhiteOverlay: {
+    ...StyleSheet.absoluteFill,
+  },
+  colorPickerBlackOverlay: {
+    ...StyleSheet.absoluteFill,
+  },
+  colorPickerThumb: {
+    position: 'absolute',
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: Colors.white,
+    backgroundColor: 'transparent',
+    shadowColor: '#000000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+  },
+  hueSliderTrack: {
+    width: '100%',
+    maxWidth: COLOR_PICKER_PANEL_SIZE,
+    height: HUE_SLIDER_HEIGHT,
+    alignSelf: 'center',
+    borderRadius: HUE_SLIDER_HEIGHT / 2,
+    overflow: 'hidden',
+    marginTop: 4,
+  },
+  hueSliderGradient: {
+    width: '100%',
+    height: '100%',
+  },
+  hueSliderThumb: {
+    position: 'absolute',
+    top: -1,
+    width: 20,
+    height: HUE_SLIDER_HEIGHT + 2,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: Colors.white,
+    backgroundColor: 'transparent',
+  },
+  colorPickerFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  colorPickerPreviewSwatch: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.bg.tertiary,
+  },
+  colorPickerHexInput: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    color: Colors.text.primary,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   fontStyleOptionRow: {
     flexDirection: 'row',
@@ -1761,6 +2307,15 @@ const styles = StyleSheet.create({
     width: COLOR_SWATCH_SIZE,
     height: COLOR_SWATCH_SIZE,
     borderRadius: COLOR_SWATCH_SIZE / 2,
+  },
+  resetColorSwatch: {
+    backgroundColor: Colors.glass.surface,
+    borderColor: Colors.glass.borderBright,
+  },
+  resetColorSwatchText: {
+    color: Colors.text.primary,
+    fontSize: 12,
+    fontWeight: '800',
   },
   colorSwatchActive: {
     borderColor: Colors.white,
