@@ -135,7 +135,7 @@ export const socialApi = {
 
   updateComment: (commentId: string, text: string, mentionedUserIds: string[] = []) =>
     unwrap<{comment: CommentItem}>(
-      socialClient.patch(`/comments/${commentId}`, {
+      client => client.patch(`/comments/${commentId}`, {
         text,
         mentionedUserIds,
       }),
