@@ -33,7 +33,6 @@ export const PostsScreen: React.FC = () => {
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [menuPost, setMenuPost] = useState<Post | null>(null);
-  const [confirmDeletePost, setConfirmDeletePost] = useState<Post | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const routeProfileIdentifiers = useMemo(
@@ -83,7 +82,6 @@ export const PostsScreen: React.FC = () => {
     message,
     posts,
     refreshing,
-    removePostById,
     updatePostById,
   } = usePostResultsFeed(source);
 
@@ -122,15 +120,17 @@ export const PostsScreen: React.FC = () => {
             })
         : posts;
 
+    const activePosts = profileScopedPosts.filter(post => post.isActive !== false);
+
     if (params?.filter === 'images') {
-      return profileScopedPosts.filter(post => resolvePostType(post) === 'image');
+      return activePosts.filter(post => resolvePostType(post) === 'image');
     }
 
     if (params?.filter === 'videos') {
-      return profileScopedPosts.filter(post => resolvePostType(post) === 'video');
+      return activePosts.filter(post => resolvePostType(post) === 'video');
     }
 
-    return profileScopedPosts;
+    return activePosts;
   }, [params?.filter, posts, profileIdentifiers, source]);
 
   useEffect(() => {
@@ -260,7 +260,7 @@ export const PostsScreen: React.FC = () => {
   }, [deletingPostId, isOwnProfileFeed]);
 
   const handleDeletePost = useCallback(async () => {
-    const activePost = confirmDeletePost ?? menuPost;
+    const activePost = menuPost;
 
     if (!activePost || deletingPostId) {
       return;
@@ -279,9 +279,11 @@ export const PostsScreen: React.FC = () => {
       const token = await user.getIdToken();
       await postsApi.softDeletePost(token, activePostId);
 
-      removePostById(activePostId);
       setMenuPost(null);
-      setConfirmDeletePost(null);
+      updatePostById(activePostId, post => ({
+        ...post,
+        isActive: false,
+      }));
       setCommentsPost(current => (current?.id === activePostId ? null : current));
       setLikesPost(current => (current?.id === activePostId ? null : current));
       setPendingFocusCommentId(current => (commentsPost?.id === activePostId ? null : current));
@@ -308,7 +310,7 @@ export const PostsScreen: React.FC = () => {
     } finally {
       setDeletingPostId(null);
     }
-  }, [commentsPost?.id, confirmDeletePost, deletingPostId, menuPost, removePostById]);
+  }, [commentsPost?.id, deletingPostId, menuPost, updatePostById]);
 
   return (
     <>
@@ -325,6 +327,7 @@ export const PostsScreen: React.FC = () => {
         onLike={handleLike}
         onLikesPress={handleLikesPress}
         onLoadMore={handleLoadMore}
+        onMenuPress={handleOpenPostMenu}
         onPressProfile={
           params?.source === 'post' && params?.origin === 'search'
             ? handleOpenProfileFromPost
@@ -355,60 +358,21 @@ export const PostsScreen: React.FC = () => {
           <Pressable
             disabled={!menuPost || Boolean(deletingPostId)}
             style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
+            testID="post-action-delete"
             onPress={() => {
-              if (!menuPost || deletingPostId) {
-                return;
-              }
-
-              setConfirmDeletePost(menuPost);
-              setMenuPost(null);
+              void handleDeletePost();
             }}>
             <Text style={styles.actionSheetButtonDangerText}>
               Delete Post
             </Text>
           </Pressable>
 
-          <Pressable style={styles.actionSheetCancel} onPress={() => setMenuPost(null)}>
+          <Pressable
+            style={styles.actionSheetCancel}
+            testID="post-action-cancel"
+            onPress={() => setMenuPost(null)}>
             <Text style={styles.actionSheetCancelText}>Cancel</Text>
           </Pressable>
-        </View>
-      </Modal>
-
-      <Modal
-        isVisible={Boolean(confirmDeletePost)}
-        onBackdropPress={() => (deletingPostId ? null : setConfirmDeletePost(null))}
-        onBackButtonPress={() => (deletingPostId ? null : setConfirmDeletePost(null))}
-        style={styles.confirmModal}
-        animationIn="fadeIn"
-        animationOut="fadeOut"
-        backdropOpacity={0.52}
-        useNativeDriver>
-        <View style={styles.confirmCard}>
-          <Text style={styles.confirmTitle}>Delete Post</Text>
-          <Text style={styles.confirmMessage}>
-            Are you sure you want to delete this post? This action cannot be undone.
-          </Text>
-          <View style={styles.confirmActions}>
-            <Pressable
-              style={styles.confirmCancelButton}
-              onPress={() => setConfirmDeletePost(null)}
-              disabled={Boolean(deletingPostId)}>
-              <Text style={styles.confirmCancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={[
-                styles.confirmDeleteButton,
-                deletingPostId ? styles.confirmDeleteButtonDisabled : null,
-              ]}
-              onPress={() => {
-                void handleDeletePost();
-              }}
-              disabled={Boolean(deletingPostId)}>
-              <Text style={styles.confirmDeleteText}>
-                {deletingPostId ? 'Deleting...' : 'Delete'}
-              </Text>
-            </Pressable>
-          </View>
         </View>
       </Modal>
 

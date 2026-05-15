@@ -34,6 +34,7 @@ import {
   Asset,
   CameraOptions,
   ImageLibraryOptions,
+  ImagePickerResponse,
   launchCamera,
   launchImageLibrary,
 } from '../../services/mediaPicker';
@@ -53,6 +54,7 @@ const DEFAULT_IMAGE_TYPE = 'image/jpeg';
 const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
 type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
+type TextStylePopupKey = 'font' | 'size' | 'background' | 'textColor' | null;
 
 const IMAGE_FILTER_OPTIONS: { key: ImageFilterKey; label: string }[] = [
   { key: 'original', label: 'Original' },
@@ -189,6 +191,14 @@ const mapAssetToDraft = (asset: Asset, resourceType: MediaResourceType): LocalMe
   };
 };
 
+const inferAssetResourceType = (asset: Asset): MediaResourceType => {
+  if (asset.type?.startsWith('video/')) {
+    return 'video';
+  }
+
+  return 'image';
+};
+
 const buildTransformedCloudinaryUrl = (url: string, transformation: string) => {
   const uploadMarker = '/upload/';
 
@@ -237,18 +247,25 @@ export const CreatePostScreen: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = useState<ImageFilterKey>('original');
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [textPostStyle, setTextPostStyle] = useState<TextPostStyle>(DEFAULT_TEXT_POST_STYLE);
+  const [activeTextStylePopup, setActiveTextStylePopup] = useState<TextStylePopupKey>(null);
+  const [isMediaPickerVisible, setIsMediaPickerVisible] = useState(false);
   const uploadRequestRef = useRef(0);
 
   const charCount = caption.trim().length;
   const isTextOnlyPost = resourceType === 'text';
   const isImagePost = resourceType === 'image';
-  const textPreviewCopy = caption.trim() || 'Your text post preview will show here.';
+  const isMediaPost = resourceType !== 'text';
   const activeTextFontStyleKey =
     TEXT_POST_FONT_STYLE_OPTIONS.find(
       (option) =>
         option.fontStyle === (textPostStyle.fontStyle || DEFAULT_TEXT_POST_STYLE.fontStyle) &&
         option.fontWeight === (textPostStyle.fontWeight || DEFAULT_TEXT_POST_STYLE.fontWeight),
     )?.key || TEXT_POST_FONT_STYLE_OPTIONS[0].key;
+  const activeFontStyleLabel =
+    TEXT_POST_FONT_STYLE_OPTIONS.find((option) => option.key === activeTextFontStyleKey)?.label ||
+    'Regular';
+  const activeTextSize =
+    textPostStyle.fontSize ?? DEFAULT_TEXT_POST_STYLE.fontSize ?? TEXT_SIZE_MIN;
   const canSubmit = useMemo(() => {
     if (isTextOnlyPost) {
       return charCount > 0 && !isSubmitting;
@@ -270,14 +287,32 @@ export const CreatePostScreen: React.FC = () => {
     uploadedMedia,
   ]);
 
-  const mediaPickerOptions = useMemo<CameraOptions & ImageLibraryOptions>(() => ({
-    mediaType: resourceType === 'video' ? 'video' : 'photo',
+  const galleryPickerOptions = useMemo<ImageLibraryOptions>(() => ({
+    mediaType: 'mixed',
     selectionLimit: 1,
     quality: 0.9,
     videoQuality: 'high',
     presentationStyle: 'fullScreen',
     includeExtra: false,
-  }), [resourceType]);
+  }), []);
+
+  const photoCameraOptions = useMemo<CameraOptions>(() => ({
+    mediaType: 'photo',
+    selectionLimit: 1,
+    quality: 0.9,
+    presentationStyle: 'fullScreen',
+    includeExtra: false,
+  }), []);
+
+  const videoCameraOptions = useMemo<CameraOptions>(() => ({
+    mediaType: 'video',
+    selectionLimit: 1,
+    quality: 0.9,
+    videoQuality: 'high',
+    presentationStyle: 'fullScreen',
+    includeExtra: false,
+    durationLimit: 60,
+  }), []);
 
   const uploadPickedMedia = async (nextMedia: LocalMediaDraft) => {
     const requestId = uploadRequestRef.current + 1;
@@ -314,8 +349,9 @@ export const CreatePostScreen: React.FC = () => {
       return;
     }
 
-    const nextResourceType = resourceType === 'text' ? 'image' : resourceType;
+    const nextResourceType = inferAssetResourceType(asset);
     const nextMedia = mapAssetToDraft(asset, nextResourceType);
+    setResourceType(nextResourceType);
     setMedia(nextMedia);
     setSelectedFilter('original');
     setIsImageLoaded(nextResourceType === 'image' ? false : true);
@@ -328,7 +364,7 @@ export const CreatePostScreen: React.FC = () => {
   };
 
   const handlePickerResponse = async (
-    response: Awaited<ReturnType<typeof launchCamera>> | Awaited<ReturnType<typeof launchImageLibrary>>,
+    response: ImagePickerResponse,
   ) => {
     if (response.didCancel) {
       return;
@@ -339,12 +375,55 @@ export const CreatePostScreen: React.FC = () => {
       setError(message);
 
       if (response.errorCode === 'permission') {
-        showAlert('Permission needed', message);
+        Alert.alert('Permission needed', message);
       }
       return;
     }
 
     await applyPickedAsset(response.assets?.[0]);
+  };
+
+  const handleOpenMediaPicker = () => {
+    if (isTextOnlyPost) {
+      return;
+    }
+
+    setIsMediaPickerVisible(true);
+  };
+
+  const ensureCameraPermissions = async () => {
+    if (Platform.OS !== 'android') {
+      return true;
+    }
+
+    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
+
+    for (const permission of requiredPermissions) {
+      const granted = await requestAndroidPermission(permission);
+      if (!granted) {
+        setError('Camera permission is required to capture media.');
+        Alert.alert('Permission needed', 'Allow camera access to capture media.');
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handleOpenCamera = async () => {
+    if (isTextOnlyPost) {
+      return;
+    }
+
+    setIsMediaPickerVisible(false);
+    setError('');
+    const permissionGranted = await ensureCameraPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
+    const response = await launchCamera(photoCameraOptions);
+    await handlePickerResponse(response);
   };
 
   const handleChangeType = (nextType: CreatePostType) => {
@@ -355,6 +434,8 @@ export const CreatePostScreen: React.FC = () => {
     setSelectedFilter('original');
     setIsImageLoaded(false);
     setTextPostStyle(DEFAULT_TEXT_POST_STYLE);
+    setActiveTextStylePopup(null);
+    setIsMediaPickerVisible(false);
     setError('');
     setIsUploading(false);
   };
@@ -405,51 +486,30 @@ export const CreatePostScreen: React.FC = () => {
     );
   };
 
-  const ensureCameraPermissions = async () => {
-    if (Platform.OS !== 'android') {
-      return true;
-    }
-
-    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
-
-    if (resourceType === 'video') {
-      requiredPermissions.push(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
-    }
-
-    for (const permission of requiredPermissions) {
-      const granted = await requestAndroidPermission(permission);
-      if (!granted) {
-        setError('Camera permission is required to capture media.');
-        showAlert('Permission needed', 'Allow camera access to capture media.');
-        return false;
-      }
-    }
-
-    return true;
-  };
-
-  const handleOpenCamera = async () => {
+  const handleOpenGallery = async () => {
     if (isTextOnlyPost) {
       return;
     }
 
+    setIsMediaPickerVisible(false);
+    setError('');
+    const response = await launchImageLibrary(galleryPickerOptions);
+    await handlePickerResponse(response);
+  };
+
+  const handleOpenVideoPicker = async () => {
+    if (isTextOnlyPost) {
+      return;
+    }
+
+    setIsMediaPickerVisible(false);
     setError('');
     const permissionGranted = await ensureCameraPermissions();
     if (!permissionGranted) {
       return;
     }
 
-    const response = await launchCamera(mediaPickerOptions);
-    await handlePickerResponse(response);
-  };
-
-  const handleOpenGallery = async () => {
-    if (isTextOnlyPost) {
-      return;
-    }
-
-    setError('');
-    const response = await launchImageLibrary(mediaPickerOptions);
+    const response = await launchCamera(videoCameraOptions);
     await handlePickerResponse(response);
   };
 
@@ -531,6 +591,141 @@ export const CreatePostScreen: React.FC = () => {
     }
   };
 
+  const renderTextStylePopupContent = () => {
+    if (!activeTextStylePopup) {
+      return null;
+    }
+
+    if (activeTextStylePopup === 'font') {
+      return (
+        <View style={styles.fieldGroup}>
+          <View style={styles.fontStyleOptionRow}>
+            {TEXT_POST_FONT_STYLE_OPTIONS.map((option) => {
+              const active = activeTextFontStyleKey === option.key;
+              return (
+                <Pressable
+                  key={option.key}
+                  onPress={() =>
+                    setTextPostStyle((current) => ({
+                      ...current,
+                      fontStyle: option.fontStyle,
+                      fontWeight: option.fontWeight,
+                    }))
+                  }
+                  style={[styles.fontStyleChip, active && styles.fontStyleChipActive]}>
+                  <Text
+                    style={[
+                      styles.fontStyleChipText,
+                      active && styles.fontStyleChipTextActive,
+                      {
+                        fontStyle: option.fontStyle,
+                        fontWeight: option.fontWeight,
+                      },
+                    ]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+
+    if (activeTextStylePopup === 'size') {
+      return (
+        <View style={[styles.fieldGroup, styles.textSizePopupContent]}>
+          <View style={styles.textSizeRow}>
+            <Pressable
+              onPress={() =>
+                setTextPostStyle((current) => ({
+                  ...current,
+                  fontSize: Math.max(
+                    TEXT_SIZE_MIN,
+                    (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) - TEXT_SIZE_STEP,
+                  ),
+                }))
+              }
+              disabled={activeTextSize <= TEXT_SIZE_MIN}
+              style={[
+                styles.textSizeButton,
+                activeTextSize <= TEXT_SIZE_MIN && styles.textSizeButtonDisabled,
+              ]}>
+              <Text style={styles.textSizeButtonLabel}>A-</Text>
+            </Pressable>
+            <Text style={styles.textSizeValue}>{activeTextSize}</Text>
+            <Pressable
+              onPress={() =>
+                setTextPostStyle((current) => ({
+                  ...current,
+                  fontSize: Math.min(
+                    TEXT_SIZE_MAX,
+                    (current.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) + TEXT_SIZE_STEP,
+                  ),
+                }))
+              }
+              disabled={activeTextSize >= TEXT_SIZE_MAX}
+              style={[
+                styles.textSizeButton,
+                activeTextSize >= TEXT_SIZE_MAX && styles.textSizeButtonDisabled,
+              ]}>
+              <Text style={styles.textSizeButtonLabel}>A+</Text>
+            </Pressable>
+          </View>
+        </View>
+      );
+    }
+
+    if (activeTextStylePopup === 'background') {
+      return (
+        <View style={styles.fieldGroup}>
+          <View style={styles.popupColorGrid}>
+            {TEXT_POST_BACKGROUND_OPTIONS.map((color) => {
+              const active = textPostStyle.backgroundColor === color;
+              return (
+                <Pressable
+                  key={color}
+                  onPress={() => setTextPostStyle((current) => ({ ...current, backgroundColor: color }))}
+                  style={[
+                    styles.colorSwatch,
+                    styles.textPostColorSwatch,
+                    { backgroundColor: color },
+                    active && styles.colorSwatchActive,
+                  ]}>
+                  {active ? <View style={styles.colorSwatchInner} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.fieldGroup}>
+        <View style={styles.popupColorGrid}>
+          {TEXT_POST_TEXT_COLOR_OPTIONS.map((color) => {
+            const active = textPostStyle.textColor === color;
+            return (
+              <Pressable
+                key={color}
+                onPress={() => setTextPostStyle((current) => ({ ...current, textColor: color }))}
+                style={[
+                  styles.colorSwatch,
+                  styles.textPostColorSwatch,
+                  styles.textColorSwatch,
+                  { backgroundColor: color },
+                  active && styles.colorSwatchActive,
+                ]}>
+                {active ? <View style={styles.textColorSwatchInner} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
   return (
     <View style={styles.overlay}>
       <Pressable style={StyleSheet.absoluteFill} onPress={() => navigation.goBack()} />
@@ -561,8 +756,8 @@ export const CreatePostScreen: React.FC = () => {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}>
             <View style={styles.segmentWrap}>
-              {(['image', 'video', 'text'] as CreatePostType[]).map((type) => {
-                const active = resourceType === type;
+              {(['image', 'text'] as CreatePostType[]).map((type) => {
+                const active = type === 'image' ? isMediaPost : resourceType === type;
                 const gradientId = `segmentGradient-${type}`;
                 const segmentColor = active
                   ? Gradients.addButton[0]
@@ -617,46 +812,7 @@ export const CreatePostScreen: React.FC = () => {
                             styles.segmentLabelImage,
                             active && styles.segmentLabelActive,
                           ]}>
-                          Image
-                        </Text>
-                      </View>
-                    ) : type === 'video' ? (
-                      <View style={styles.segmentIconLabelWrap}>
-                        <Svg width={28} height={28} viewBox="0 0 24 24">
-                          {active ? (
-                            <Defs>
-                              <SvgLinearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-                                <Stop offset="0%" stopColor={Gradients.addButton[0]} />
-                                <Stop offset="100%" stopColor={Gradients.addButton[1]} />
-                              </SvgLinearGradient>
-                            </Defs>
-                          ) : null}
-                          <Rect
-                            x="4"
-                            y="5.5"
-                            width="11.5"
-                            height="13"
-                            rx="2.5"
-                            stroke={active ? `url(#${gradientId})` : segmentColor}
-                            strokeWidth="1.8"
-                            fill={active ? `url(#${gradientId})` : 'none'}
-                          />
-                          <Path
-                            d="M15.5 10L19.4 7.8C19.93 7.5 20.5 7.88 20.5 8.49V15.51C20.5 16.12 19.93 16.5 19.4 16.2L15.5 14"
-                            stroke={active ? `url(#${gradientId})` : segmentColor}
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            fill={active ? `url(#${gradientId})` : 'none'}
-                          />
-                        </Svg>
-                        <Text
-                          style={[
-                            styles.segmentLabel,
-                            styles.segmentLabelImage,
-                            active && styles.segmentLabelActive,
-                          ]}>
-                          Video
+                          Media
                         </Text>
                       </View>
                     ) : type === 'text' ? (
@@ -732,7 +888,15 @@ export const CreatePostScreen: React.FC = () => {
                       styles.textPreviewPlaceholder,
                       { backgroundColor: textPostStyle.backgroundColor },
                     ]}>
-                    <Text
+                    
+                    <TextInput
+                      value={caption}
+                      onChangeText={setCaption}
+                      placeholder="Type your post here..."
+                      placeholderTextColor={textPostStyle.textColor}
+                      multiline
+                      maxLength={500}
+                      textAlignVertical="center"
                       style={[
                         styles.textPostPreviewContent,
                         {
@@ -742,17 +906,91 @@ export const CreatePostScreen: React.FC = () => {
                           fontSize: textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize,
                           lineHeight: (textPostStyle.fontSize || DEFAULT_TEXT_POST_STYLE.fontSize!) * 1.5,
                         },
-                        !caption.trim() && styles.textPostPreviewPlaceholderText,
-                      ]}>
-                      {textPreviewCopy}
-                    </Text>
+                      ]}
+                    />
                   </View>
                 </View>
 
-                <Text style={styles.helperText}>
+                {/* <Text style={styles.helperText}>
                   Choose a background and text color for how this post will look in the feed.
-                </Text>
+                </Text> */}
 
+                <View style={styles.textStyleActionsRow}>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('font')}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={styles.textStyleActionLabel}>
+                      Font
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
+                      style={styles.textStyleActionValue}>
+                      {activeFontStyleLabel}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('size')}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={styles.textStyleActionLabel}>
+                      Size
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                      style={styles.textStyleActionValue}>
+                      {activeTextSize}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('textColor')}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      style={styles.textStyleActionLabel}>
+                      Color
+                    </Text>
+                    <View
+                      style={[
+                        styles.textStyleActionSwatch,
+                        styles.textStyleActionTextSwatch,
+                        { backgroundColor: textPostStyle.textColor },
+                      ]}
+                    />
+                  </Pressable>
+                  <Pressable
+                    style={styles.textStyleActionButton}
+                    onPress={() => setActiveTextStylePopup('background')}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={styles.textStyleActionLabel}>
+                      Background
+                    </Text>
+                    <View
+                      style={[
+                        styles.textStyleActionSwatch,
+                        { backgroundColor: textPostStyle.backgroundColor },
+                      ]}
+                    />
+                  </Pressable>
+                </View>
+
+                {false ? (
+                  <>
                 <View style={styles.fieldGroup}>
                   <Text style={styles.label}>Text font style</Text>
                   <View style={styles.fontStyleOptionRow}>
@@ -867,10 +1105,12 @@ export const CreatePostScreen: React.FC = () => {
                     })}
                   </View>
                 </View>
+                  </>
+                ) : null}
               </>
             ) : (
               <>
-                <View style={styles.previewCard}>
+                <Pressable style={styles.previewCard} onPress={handleOpenMediaPicker}>
                   {resourceType === 'image' && media.uri.trim() ? (
                     <View style={styles.previewShot}>
                       {renderImagePreview()}
@@ -891,77 +1131,25 @@ export const CreatePostScreen: React.FC = () => {
                     </View>
                   ) : (
                     <LinearGradient
-                      colors={['rgba(123,97,255,0.24)', 'rgba(78,205,196,0.16)']}
+                      colors={['rgba(123,97,255,0.16)', 'rgba(255,107,157,0.12)']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
                       style={styles.previewPlaceholder}>
                       <Text style={styles.previewTitle}>
-                        {resourceType === 'video' ? 'Select a video' : 'Select an image'}
+                        {resourceType === 'video' ? 'Select a video' : 'Select media'}
                       </Text>
                       <Text style={styles.previewMeta}>
-                        {media.name.trim() || 'Add media below to prepare the upload'}
+                        {media.name.trim() || 'Tap here to choose an image or video from your gallery'}
                       </Text>
                     </LinearGradient>
                   )}
-                </View>
+                </Pressable>
 
                 {/* <Text style={styles.helperText}>
                   {resourceType === 'image'
                     ? 'Pick one image, preview it with an Instagram-style filter, and the filtered result will be captured before upload when you tap Share.'
                     : 'Pick one video from the camera or gallery. It uploads through your backend right after selection, and the post record is created when you submit.'}
                 </Text> */}
-
-                <View style={styles.pickerActions}>
-                  <Pressable style={styles.pickerButton} onPress={handleOpenCamera}>
-                    <View style={styles.pickerButtonContent}>
-                      <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path
-                          d="M4.5 8.5C4.5 7.67 5.17 7 6 7H8.1L9.3 5.5H14.7L15.9 7H18C18.83 7 19.5 7.67 19.5 8.5V17C19.5 17.83 18.83 18.5 18 18.5H6C5.17 18.5 4.5 17.83 4.5 17V8.5Z"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          strokeLinejoin="round"
-                          fill="none"
-                        />
-                        <Path
-                          d="M12 10C13.38 10 14.5 11.12 14.5 12.5C14.5 13.88 13.38 15 12 15C10.62 15 9.5 13.88 9.5 12.5C9.5 11.12 10.62 10 12 10Z"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          fill="none"
-                        />
-                      </Svg>
-                      <Text style={styles.pickerButtonText}>Open Camera</Text>
-                    </View>
-                  </Pressable>
-                  <Pressable style={styles.pickerButton} onPress={handleOpenGallery}>
-                    <View style={styles.pickerButtonContent}>
-                      <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Rect
-                          x="4.5"
-                          y="5.5"
-                          width="15"
-                          height="13"
-                          rx="2.5"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          fill="none"
-                        />
-                        <Path
-                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          fill="none"
-                        />
-                        <Path
-                          d="M9 9.25H9.01"
-                          stroke={Colors.accent.purpleLight}
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                        />
-                      </Svg>
-                      <Text style={styles.pickerButtonText}>Open Gallery</Text>
-                    </View>
-                  </Pressable>
-                </View>
 
                 {resourceType === 'image' && media.uri.trim() ? (
                   <ScrollView
@@ -996,19 +1184,23 @@ export const CreatePostScreen: React.FC = () => {
               </>
             )}
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>{isTextOnlyPost ? 'Text' : 'Caption'}</Text>
-              <TextInput
-                value={caption}
-                onChangeText={setCaption}
-                placeholder={isTextOnlyPost ? "What's happening?" : 'Write a caption...'}
-                placeholderTextColor={Colors.text.tertiary}
-                multiline
-                maxLength={500}
-                style={[styles.input, styles.textArea]}
-              />
+            {isTextOnlyPost ? (
               <Text style={styles.counterText}>{charCount}/500</Text>
-            </View>
+            ) : (
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>Caption</Text>
+                <TextInput
+                  value={caption}
+                  onChangeText={setCaption}
+                  placeholder="Write a caption..."
+                  placeholderTextColor={Colors.text.tertiary}
+                  multiline
+                  maxLength={500}
+                  style={[styles.input, styles.textArea]}
+                />
+                <Text style={styles.counterText}>{charCount}/500</Text>
+              </View>
+            )}
 
             <View style={styles.fieldGroup}>
               <Text style={styles.label}>Location</Text>
@@ -1040,6 +1232,147 @@ export const CreatePostScreen: React.FC = () => {
               </LinearGradient>
             </Pressable>
           </ScrollView>
+
+          {isTextOnlyPost && activeTextStylePopup ? (
+            <View style={styles.popupOverlay}>
+              <Pressable
+                style={styles.popupBackdrop}
+                onPress={() => setActiveTextStylePopup(null)}
+              />
+              <View style={styles.popupSheet}>
+                <View style={styles.popupHandle} />
+                <View style={styles.popupHeader}>
+                  <Text style={styles.popupTitle}>
+                    {activeTextStylePopup === 'font'
+                      ? 'Font'
+                      : activeTextStylePopup === 'size'
+                        ? 'Size'
+                        : activeTextStylePopup === 'background'
+                          ? 'Background color'
+                          : 'Text color'}
+                  </Text>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => setActiveTextStylePopup(null)}
+                    style={styles.popupCloseButton}>
+                    <Text style={styles.popupCloseButtonText}>X</Text>
+                  </Pressable>
+                </View>
+                {renderTextStylePopupContent()}
+              </View>
+            </View>
+          ) : null}
+
+          {!isTextOnlyPost && isMediaPickerVisible ? (
+            <View style={styles.popupOverlay}>
+              <Pressable
+                style={styles.popupBackdrop}
+                onPress={() => setIsMediaPickerVisible(false)}
+              />
+              <View style={styles.popupSheet}>
+                <View style={styles.popupHandle} />
+                <View style={styles.popupHeader}>
+                  <Text style={styles.popupTitle}>Select media</Text>
+                  <Pressable
+                    hitSlop={10}
+                    onPress={() => setIsMediaPickerVisible(false)}
+                    style={styles.popupCloseButton}>
+                    <Text style={styles.popupCloseButtonText}>X</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.mediaPickerActionRow}>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenVideoPicker}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Rect
+                          x="4.5"
+                          y="6.5"
+                          width="11"
+                          height="11"
+                          rx="2.5"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                        <Path
+                          d="M11 10.25L13.9 12L11 13.75V10.25Z"
+                          fill={Colors.accent.purpleLight}
+                        />
+                        <Path
+                          d="M16.5 10.25L19.5 8.5V15.5L16.5 13.75V10.25Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Video</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Capture a video</Text>
+                  </Pressable>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenGallery}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Defs>
+                          <SvgLinearGradient id="galleryIconGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <Stop offset="0%" stopColor={Gradients.addButton[0]} />
+                            <Stop offset="100%" stopColor={Gradients.addButton[1]} />
+                          </SvgLinearGradient>
+                        </Defs>
+                        <Rect
+                          x="4.5"
+                          y="5.5"
+                          width="15"
+                          height="13"
+                          rx="2.5"
+                          stroke="url(#galleryIconGradient)"
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                        <Path
+                          d="M7.5 15L10.2 12.3C10.6 11.9 11.2 11.9 11.6 12.3L13.5 14.2C13.9 14.6 14.5 14.6 14.9 14.2L16.7 12.4C17.1 12 17.7 12 18.1 12.4L19.5 13.8"
+                          stroke="url(#galleryIconGradient)"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M9 9.25H9.01"
+                          stroke="url(#galleryIconGradient)"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Gallery</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Images and videos</Text>
+                  </Pressable>
+                  <Pressable style={styles.mediaPickerActionCard} onPress={handleOpenCamera}>
+                    <View style={styles.mediaPickerActionIconWrap}>
+                      <Svg width={24} height={24} viewBox="0 0 24 24">
+                        <Path
+                          d="M4.5 8.5C4.5 7.67 5.17 7 6 7H8.1L9.3 5.5H14.7L15.9 7H18C18.83 7 19.5 7.67 19.5 8.5V17C19.5 17.83 18.83 18.5 18 18.5H6C5.17 18.5 4.5 17.83 4.5 17V8.5Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          strokeLinejoin="round"
+                          fill="none"
+                        />
+                        <Path
+                          d="M12 10C13.38 10 14.5 11.12 14.5 12.5C14.5 13.88 13.38 15 12 15C10.62 15 9.5 13.88 9.5 12.5C9.5 11.12 10.62 10 12 10Z"
+                          stroke={Colors.accent.purpleLight}
+                          strokeWidth="1.8"
+                          fill="none"
+                        />
+                      </Svg>
+                    </View>
+                    <Text style={styles.mediaPickerActionTitle}>Camera</Text>
+                    <Text style={styles.mediaPickerActionMeta}>Capture a photo</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </View>
@@ -1192,16 +1525,22 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   textPreviewPlaceholder: {
-    minHeight: 160,
+    minHeight: 180,
+    gap: 10,
+  },
+  textPreviewHelper: {
+    fontSize: 12,
+    fontWeight: '600',
+    opacity: 0.8,
+    textAlign: 'center',
   },
   textPostPreviewContent: {
+    width: '100%',
+    minHeight: 96,
     fontSize: 28,
     fontWeight: '700',
     lineHeight: 38,
     textAlign: 'center',
-  },
-  textPostPreviewPlaceholderText: {
-    opacity: 0.78,
   },
   helperText: {
     color: Colors.text.tertiary,
@@ -1211,8 +1550,57 @@ const styles = StyleSheet.create({
   fieldGroup: {
     gap: 8,
   },
+  textStyleActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    gap: 8,
+    alignItems: 'stretch',
+  },
+  textStyleActionButton: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+    backgroundColor: Colors.glass.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  textStyleActionLabel: {
+    color: Colors.text.primary,
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+    width: '100%',
+  },
+  textStyleActionValue: {
+    color: Colors.text.secondary,
+    fontSize: 11,
+    fontWeight: '600',
+    textAlign: 'center',
+    width: '100%',
+  },
+  textStyleActionSwatch: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
+  },
+  textStyleActionTextSwatch: {
+    borderColor: 'rgba(255,255,255,0.3)',
+  },
   colorOptionRow: {
     flexDirection: 'row',
+    gap: COLOR_SWATCH_GAP,
+  },
+  popupColorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: COLOR_SWATCH_GAP,
   },
   fontStyleOptionRow: {
@@ -1223,7 +1611,12 @@ const styles = StyleSheet.create({
   textSizeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 14,
+  },
+  textSizePopupContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textSizeButton: {
     minHeight: 40,
@@ -1303,31 +1696,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(15,23,42,0.86)',
   },
-  pickerActions: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  pickerButton: {
-    flex: 1,
-    minHeight: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: Colors.glass.borderBright,
-    backgroundColor: Colors.glass.surface,
-  },
-  pickerButtonContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  pickerButtonText: {
-    color: Colors.text.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
   filterList: {
     gap: 10,
     paddingVertical: 2,
@@ -1365,6 +1733,114 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
     fontSize: 13,
     fontWeight: '600',
+  },
+  popupOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    justifyContent: 'flex-end',
+  },
+  popupBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.36)',
+  },
+  popupSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.bg.secondary,
+    paddingHorizontal: 18,
+    paddingTop: 10,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  popupHandle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 999,
+    backgroundColor: Colors.glass.borderBright,
+  },
+  popupHeader: {
+    position: 'relative',
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popupTitle: {
+    color: Colors.text.primary,
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  popupLabel: {
+    color: Colors.text.secondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  mediaPickerActionRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  mediaPickerActionCard: {
+    flex: 1,
+    minHeight: 132,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.glass.surface,
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  mediaPickerActionIconWrap: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+  },
+  mediaPickerActionTitle: {
+    color: Colors.text.primary,
+    fontSize: 16,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  mediaPickerActionMeta: {
+    color: Colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  popupCloseButton: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.glass.surface,
+    borderWidth: 1,
+    borderColor: Colors.glass.border,
+  },
+  popupCloseButtonText: {
+    color: Colors.text.secondary,
+    fontSize: 14,
+    fontWeight: '700',
   },
   input: {
     minHeight: 52,
