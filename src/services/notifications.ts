@@ -1,5 +1,5 @@
 import auth from '@react-native-firebase/auth';
-import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 
 export type NotificationActor = {
   id: string;
@@ -56,7 +56,7 @@ const callNotificationsApi = async <T>(
   options: {method?: 'GET' | 'PATCH'; body?: Record<string, unknown>} = {},
 ): Promise<T> => {
   const token = await getAuthToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method: options.method || 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -68,7 +68,15 @@ const callNotificationsApi = async <T>(
   const payload = (await response.json()) as ApiEnvelope<T>;
 
   if (!response.ok || !payload.success) {
-    throw new Error(payload.message || 'Unable to complete notification action.');
+    throw markNonRetryable(
+      new Error(payload.message || 'Unable to complete notification action.'),
+    );
+  }
+
+  if (payload.data === undefined) {
+    throw markNonRetryable(
+      new Error(payload.message || 'Unable to complete notification action.'),
+    );
   }
 
   return payload.data as T;

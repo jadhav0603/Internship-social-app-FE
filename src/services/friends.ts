@@ -1,5 +1,5 @@
 import auth from '@react-native-firebase/auth';
-import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 
 export type FriendRequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
 
@@ -69,7 +69,7 @@ const callFriendsApi = async <T>(
   } = {},
 ): Promise<T> => {
   const token = await getAuthToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method: options.method || 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -85,7 +85,7 @@ const callFriendsApi = async <T>(
   }
 
   if (!options.allowNullData && payload.data === undefined) {
-    throw new Error(payload.message || 'Unable to complete friend request action.');
+    throw markNonRetryable(new Error(payload.message || 'Unable to complete friend request action.'));
   }
 
   return payload.data as T;

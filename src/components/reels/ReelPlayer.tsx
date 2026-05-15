@@ -10,6 +10,7 @@ import {
   PanResponder,
 } from 'react-native';
 import Video from 'react-native-video';
+import Svg, { Path } from 'react-native-svg';
 import { styles } from './ReelPlayer.styles';
 import { DoubleTapToLike } from '../common/DoubleTapToLike';
 
@@ -34,6 +35,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
   shouldPreload = isVisible,
   onDoubleTap,
 }) => {
+  const [isPaused, setIsPaused] = useState(false);
   const { width, height } = useWindowDimensions();
   const isPortrait = height >= width;
   const videoRef = useRef<any>(null);
@@ -79,8 +81,15 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
       currentScaleRef.current = 1;
       pinchStartScaleRef.current = 1;
       videoScale.setValue(1);
+      setIsPaused(false);
     }
   }, [playableUrl, videoScale]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      setIsPaused(false);
+    }
+  }, [isVisible]);
 
 
 
@@ -148,7 +157,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
   }
 
   return (
-    <DoubleTapToLike onDoubleTap={onDoubleTap}>
+    <DoubleTapToLike onDoubleTap={onDoubleTap} onSingleTap={() => setIsPaused(prev => !prev)}>
       <View style={[styles.container, playerSize]} onLayout={handleLayout} {...pinchResponder.panHandlers}>
         <Animated.View style={[styles.scaledContent, { transform: [{ scale: videoScale }] }]}>
           {shouldPreload ? (
@@ -164,7 +173,7 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
               style={[styles.video, videoSize]}
               resizeMode="cover"
               repeat={true}
-              paused={!isVisible}
+              paused={!isVisible || isPaused}
               muted={false}
               onLoad={() => {
                 setHasError(false);
@@ -209,6 +218,16 @@ export const ReelPlayer: React.FC<ReelPlayerProps> = ({
             <Image source={{ uri: thumbnailUrl }} style={styles.thumbnail} resizeMode="cover" />
           ) : null}
         </Animated.View>
+
+        {isPaused && isVisible && !loading && !hasError && isReadyForDisplay && (
+          <View style={styles.pauseIconContainer} pointerEvents="none">
+            <View style={styles.playButtonCircle}>
+              <Svg width="36" height="36" viewBox="0 0 24 24" fill="#ffffff" style={{ marginLeft: 4 }}>
+                <Path d="M8 5v14l11-7z" />
+              </Svg>
+            </View>
+          </View>
+        )}
 
         {hasError && !thumbnailUrl && (
           <View style={styles.overlay}>

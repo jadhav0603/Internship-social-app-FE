@@ -13,6 +13,14 @@ import { type Post } from '../types';
 import { showToast } from '../components/common/ThemedToast';
 
 const RESULTS_PAGE_LIMIT = 10;
+const RESULTS_CACHE_TTL_MS = 45_000;
+
+const resultsFeedCache = new Map<
+  string,
+  {expiresAt: number; nextCursor: string | null; posts: Post[]}
+>();
+
+const getSourceCacheKey = (source: PostFeedSourceConfig) => JSON.stringify(source);
 
 const mergePostsById = (currentPosts: Post[], nextPosts: Post[]) => {
   const seen = new Set<string>();
@@ -101,6 +109,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const sourceCacheKey = getSourceCacheKey(source);
   const loadingMoreRef = useRef(false);
   const nextCursorRef = useRef<string | null>(null);
   const postsRef = useRef<Post[]>([]);
@@ -166,6 +175,15 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         loadingMoreRef.current = true;
         setLoadingMore(true);
       } else {
+        const cached = resultsFeedCache.get(sourceCacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          setPosts(cached.posts);
+          setNextCursor(cached.nextCursor);
+          setMessage(null);
+          setLoading(false);
+          return;
+        }
+
         setLoading(true);
       }
 
@@ -209,6 +227,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         });
         setNextCursor(response.nextCursor);
         nextCursorRef.current = response.nextCursor;
+        if (mode !== 'loadMore') {
+          resultsFeedCache.set(sourceCacheKey, {
+            expiresAt: Date.now() + RESULTS_CACHE_TTL_MS,
+            nextCursor: response.nextCursor,
+            posts: orderedPosts,
+          });
+        }
         setMessage(null);
       } catch (error) {
         if (mode !== 'loadMore' || postsRef.current.length === 0) {
@@ -223,7 +248,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         loadingMoreRef.current = false;
       }
     },
-    [source, user],
+    [loadingMore, nextCursor, posts.length, source, sourceCacheKey, user],
   );
 
   useFocusEffect(

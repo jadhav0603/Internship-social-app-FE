@@ -1,9 +1,12 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import auth from '@react-native-firebase/auth';
-import {type RouteProp, useFocusEffect, useNavigation, useRoute} from '@react-navigation/native';
-import {type NativeStackNavigationProp} from '@react-navigation/native-stack';
+import { type RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
+  AppState,
+  type AppStateStatus,
+  InteractionManager,
   type FlatListProps,
   Platform,
   RefreshControl,
@@ -19,20 +22,20 @@ import Animated, {
   useSharedValue,
   type SharedValue,
 } from 'react-native-reanimated';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {FeedHeader} from '../../components/feed/FeedHeader';
-import {PostCard} from '../../components/feed/PostCard';
-import {PostCommentsModal} from '../../components/feed/PostCommentsModal';
-import {PostLikesModal} from '../../components/feed/PostLikesModal';
-import {UserDiscoverRow} from '../../components/feed/UserDiscoverRow';
-import {SuggestedUsersRow} from '../../components/feed/SuggestedUsersRow';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FeedHeader } from '../../components/feed/FeedHeader';
+import { PostCard } from '../../components/feed/PostCard';
+import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
+import { PostLikesModal } from '../../components/feed/PostLikesModal';
+import { UserDiscoverRow } from '../../components/feed/UserDiscoverRow';
+import { SuggestedUsersRow } from '../../components/feed/SuggestedUsersRow';
 // import {DynamicBackground} from '../../components/feed/DynamicBackground';
-import {ShareContentModal} from '../../components/common/ShareContentModal';
-import {FeedSkeleton} from '../../components/loaders/SkeletonLoader';
-import {NAV} from '../../global/constants';
-import {useTheme} from '../../context/ThemeContext';
-import {useFeed} from '../../hooks/useFeed';
-import {type RootStackParamList} from '../../navigation/RootNavigator';
+import { ShareContentModal } from '../../components/common/ShareContentModal';
+import { FeedSkeleton } from '../../components/loaders/SkeletonLoader';
+import { NAV } from '../../global/constants';
+import { useTheme } from '../../context/ThemeContext';
+import { useFeed } from '../../hooks/useFeed';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
 import {
   ensureChatSocketConnected,
   subscribeToChatSocketEvent,
@@ -41,13 +44,14 @@ import {
   type ConversationUpdatePayload,
   type RealtimeMessagePayload,
 } from '../../services/chatmessaging/chatSocketManager';
-import {CHAT_SOCKET_EVENTS} from '../../services/chatmessaging/socketEvents';
-import {fetchIncomingFriendRequestCount} from '../../services/friends';
-import {useChatStore} from '../../store/chatStore';
-import {useFeedStore} from '../../store/feedStore';
-import {useNotificationStore} from '../../store/notificationStore';
-import {Colors} from '../../theme/colors';
-import {type Post} from '../../types';
+import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
+import { fetchIncomingFriendRequestCount } from '../../services/friends';
+import { fetchUnreadNotificationCount } from '../../services/notifications';
+import { useChatStore } from '../../store/chatStore';
+import { useFeedStore } from '../../store/feedStore';
+import { useNotificationStore } from '../../store/notificationStore';
+import { Colors } from '../../theme/colors';
+import { type Post } from '../../types';
 
 const getActiveMediaUrl = (post?: Post) => {
   if (!post) {
@@ -74,13 +78,13 @@ const ListHeaderComponent = React.memo(
     headerHeight,
   }: ListHeaderComponentProps) => (
     <View>
-      <View style={[styles.listHeaderSpacer, {height: topInset + headerHeight + 10}]} />
+      <View style={[styles.listHeaderSpacer, { height: topInset + headerHeight + 10 }]} />
       <UserDiscoverRow />
     </View>
   ),
 );
 
-const ListFooterComponent = React.memo(({loading}: {loading: boolean}) =>
+const ListFooterComponent = React.memo(({ loading }: { loading: boolean }) =>
   loading ? (
     <View style={styles.footer}>
       <ActivityIndicator color={Colors.accent.purple} size="small" />
@@ -132,7 +136,7 @@ const FeedItem = React.memo(({
 });
 
 export const HomeScreen: React.FC = () => {
-  const {isDarkMode, themeMode} = useTheme();
+  const { isDarkMode, themeMode } = useTheme();
   const listRef = useRef<Animated.FlatList<Post>>(null);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const insets = useSafeAreaInsets();
@@ -141,13 +145,24 @@ export const HomeScreen: React.FC = () => {
   const isHeaderVisible = useSharedValue(1);
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
-  const {hydrateUnread, upsertConversationUnread, resetUnread} = useChatStore();
+  const { hydrateUnread, upsertConversationUnread, resetUnread } = useChatStore();
+
+  // feature/friends-network: unread notification count for heart badge
+  const unreadNotificationCount = useNotificationStore(
+    state => state.unreadNotificationCount,
+  );
+  const setUnreadNotificationCount = useNotificationStore(
+    state => state.setUnreadNotificationCount,
+  );
+
+  // dev: pending friend request count
   const pendingFriendRequestCount = useNotificationStore(
     state => state.pendingFriendRequestCount,
   );
   const setPendingFriendRequestCount = useNotificationStore(
     state => state.setPendingFriendRequestCount,
   );
+
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const {
@@ -177,10 +192,10 @@ export const HomeScreen: React.FC = () => {
         animated: true,
         viewPosition: 0.5,
       });
-      
+
       setHighlightedPostId(sharedPostId);
       setTimeout(() => setHighlightedPostId(null), 3000);
-      
+
       // Clear navigation params
       navigation.setParams({ params: { sharedPostId: undefined } } as any);
     }
@@ -197,7 +212,7 @@ export const HomeScreen: React.FC = () => {
         return;
       }
 
-      listRef.current?.scrollToOffset({offset: 0, animated: true});
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
       setTimeout(() => {
         refreshFeed();
       }, 150);
@@ -206,10 +221,17 @@ export const HomeScreen: React.FC = () => {
     return unsubscribe;
   }, [navigation, refreshFeed]);
 
+  const lastActiveUrlRef = useRef<string | null>(null);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
 
+      if (lastActiveUrlRef.current) {
+        setActivePostUrl(lastActiveUrlRef.current);
+      }
+
+      // dev: load incoming friend request count after interactions settle
       const loadFriendRequestCount = async () => {
         if (!auth().currentUser) {
           if (active) {
@@ -230,13 +252,77 @@ export const HomeScreen: React.FC = () => {
         }
       };
 
-      loadFriendRequestCount().catch(() => {});
+      const interactionTask = InteractionManager.runAfterInteractions(() => {
+        loadFriendRequestCount().catch(() => { });
+      });
 
       return () => {
         active = false;
+        interactionTask.cancel();
+        lastActiveUrlRef.current = useFeedStore.getState().activePostUrl;
+        setActivePostUrl(null);
       };
-    }, [setPendingFriendRequestCount]),
+    }, [setActivePostUrl, setPendingFriendRequestCount]),
   );
+
+  // ─── Unread notification count polling (feature/friends-network) ───────────
+  // Polls every 30s while the app is foregrounded so the badge on the heart
+  // icon reflects new notifications in near real-time.
+  useEffect(() => {
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let currentAppState: AppStateStatus = AppState.currentState;
+
+    const fetchCount = async () => {
+      if (!auth().currentUser) {
+        return;
+      }
+      try {
+        const count = await fetchUnreadNotificationCount();
+        setUnreadNotificationCount(count);
+      } catch {
+        // non-critical
+      }
+    };
+
+    const startPolling = () => {
+      fetchCount().catch(() => {});
+      if (!pollTimer) {
+        pollTimer = setInterval(() => {
+          fetchCount().catch(() => {});
+        }, 30_000);
+      }
+    };
+
+    const stopPolling = () => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    if (currentAppState === 'active') {
+      startPolling();
+    }
+
+    const subscription = AppState.addEventListener(
+      'change',
+      (nextState: AppStateStatus) => {
+        const wasBackground =
+          currentAppState === 'background' || currentAppState === 'inactive';
+        currentAppState = nextState;
+        if (nextState === 'active' && wasBackground) {
+          startPolling();
+        } else if (nextState !== 'active') {
+          stopPolling();
+        }
+      },
+    );
+
+    return () => {
+      stopPolling();
+      subscription.remove();
+    };
+  }, [setUnreadNotificationCount]);
 
   useEffect(() => {
     let active = true;
@@ -291,12 +377,15 @@ export const HomeScreen: React.FC = () => {
       }
     });
 
-    hydrateUnreadState().catch(() => {
-      resetUnread();
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      hydrateUnreadState().catch(() => {
+        resetUnread();
+      });
     });
 
     return () => {
       active = false;
+      interactionTask.cancel();
       unsubscribeMessageNew();
       unsubscribeConversationUpdate();
       unsubscribeLifecycle();
@@ -337,7 +426,7 @@ export const HomeScreen: React.FC = () => {
   }));
 
   const onViewableItemsChanged = useRef(
-    ({viewableItems}: {viewableItems: ViewToken[]}) => {
+    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       const focusedItem = viewableItems.find(item => item.isViewable);
       const nextVisible = (focusedItem || viewableItems[0])?.item as
         | Post
@@ -375,7 +464,7 @@ export const HomeScreen: React.FC = () => {
   );
 
   const renderItem: ListRenderItem<Post> = useCallback(
-    ({item, index}) => (
+    ({ item, index }) => (
       <FeedItem
         item={item}
         index={index}
@@ -405,7 +494,7 @@ export const HomeScreen: React.FC = () => {
   >(
     info => {
       const safeOffset = Math.max(0, info.averageItemLength * info.index);
-      listRef.current?.scrollToOffset({offset: safeOffset, animated: true});
+      listRef.current?.scrollToOffset({ offset: safeOffset, animated: true });
 
       if (pendingScrollIndexRef.current === info.index) {
         return;
@@ -429,7 +518,7 @@ export const HomeScreen: React.FC = () => {
   }, [loadMore]);
 
   const handleMessengerPress = useCallback(() => {
-    navigation.navigate('Messenger', {participantUserId: undefined});
+    navigation.navigate('Messenger', { participantUserId: undefined });
   }, [navigation]);
 
   const handleHeartPress = useCallback(() => {
@@ -475,18 +564,18 @@ export const HomeScreen: React.FC = () => {
       <Animated.View
         style={[
           styles.headerContainer,
-          {paddingTop: insets.top},
+          { paddingTop: insets.top },
           headerAnimatedStyle,
         ]}>
         <FeedHeader
           onSendPress={handleMessengerPress}
           onHeartPress={handleHeartPress}
-          heartUnreadCount={pendingFriendRequestCount}
+          heartUnreadCount={unreadNotificationCount}
         />
       </Animated.View>
 
       {isLoading && posts.length === 0 ? (
-        <View style={[styles.skeletonWrapper, {paddingTop: insets.top + HEADER_HEIGHT}]}>
+        <View style={[styles.skeletonWrapper, { paddingTop: insets.top + HEADER_HEIGHT }]}>
           <FeedSkeleton />
         </View>
       ) : (
@@ -507,7 +596,7 @@ export const HomeScreen: React.FC = () => {
           viewabilityConfig={viewabilityConfig}
           contentContainerStyle={[
             styles.listContent,
-            {paddingBottom: bottomPad},
+            { paddingBottom: bottomPad },
           ]}
           showsVerticalScrollIndicator={false}
           removeClippedSubviews={Platform.OS === 'android'}
@@ -538,7 +627,7 @@ export const HomeScreen: React.FC = () => {
         post={likesPost}
         onClose={() => setLikesPost(null)}
       />
-      
+
       <ShareContentModal
         visible={Boolean(sharePost)}
         contentType="post"
@@ -592,7 +681,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.accent.purple,
     borderRadius: 16,
     shadowColor: Colors.accent.purple,
-    shadowOffset: {width: 0, height: 0},
+    shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.5,
     shadowRadius: 10,
     elevation: 5,

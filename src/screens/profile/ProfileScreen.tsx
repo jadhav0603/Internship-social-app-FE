@@ -83,6 +83,31 @@ type ProfileRouteProp =
   | RouteProp<RootStackParamList, 'UserProfile'>;
 
 const DEFAULT_PROFILE_BIO = "Hey there, I'm using SocialApp";
+const PROFILE_POSTS_CACHE_TTL_MS = 60_000;
+const PROFILE_POSTS_INITIAL_LIMIT = 30;
+
+const profilePostsCache = new Map<string, {expiresAt: number; posts: Post[]}>();
+
+const getProfilePostsCacheKey = (identifier: string) => identifier || 'me';
+
+const getCachedProfilePosts = (identifier: string) => {
+  const key = getProfilePostsCacheKey(identifier);
+  const cached = profilePostsCache.get(key);
+
+  if (!cached || cached.expiresAt <= Date.now()) {
+    profilePostsCache.delete(key);
+    return [];
+  }
+
+  return cached.posts;
+};
+
+const setCachedProfilePosts = (identifier: string, posts: Post[]) => {
+  profilePostsCache.set(getProfilePostsCacheKey(identifier), {
+    expiresAt: Date.now() + PROFILE_POSTS_CACHE_TTL_MS,
+    posts,
+  });
+};
 
 const normalizePosts = (posts?: Post[] | null): Post[] =>
   Array.isArray(posts) ? posts : [];
@@ -329,7 +354,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     !profileIdentifier ||
       (profileFirebaseUid && profileFirebaseUid === user?.uid),
   );
-  const initialProfile = isOwnProfileFromRoute ? getCachedProfile() : null;
+  const initialProfile = useMemo(
+    () =>
+      isOwnProfileFromRoute
+        ? getCachedProfile()
+        : createFallbackProfile({
+            displayName: profileDisplayName || 'Profile',
+            firebaseUid: profileFirebaseUid,
+            userId: profileUserId,
+          }),
+    [
+      isOwnProfileFromRoute,
+      profileDisplayName,
+      profileFirebaseUid,
+      profileUserId,
+    ],
+  );
+  const initialProfilePosts = useMemo(
+    () => (isOwnProfileFromRoute ? getCachedProfilePosts(user?.uid || 'me') : []),
+    [isOwnProfileFromRoute, user?.uid],
+  );
 
   const [activeTab, setActiveTab] = useState<ProfileTabKey>('posts');
   const [loadingProfile, setLoadingProfile] = useState(initialProfile ? false : true);
@@ -338,9 +382,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   const [uploadingCover, setUploadingCover] = useState(false);
   const [savingCoverTheme, setSavingCoverTheme] = useState(false);
   const [profile, setProfile] = useState<BackendUser | null>(initialProfile);
-  const [profilePosts, setProfilePosts] = useState<Post[]>([]);
+  const [profilePosts, setProfilePosts] = useState<Post[]>(initialProfilePosts);
   const [hasResolvedProfilePosts, setHasResolvedProfilePosts] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Component lifecycle check
+  }, [profileParams?.userId]);
   const [imageSourceTarget, setImageSourceTarget] = useState<'avatar' | 'cover' | null>(null);
   const [friendshipState, setFriendshipState] = useState<FriendshipState>({
     state: 'not_friends',
@@ -372,9 +420,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   );
   const hasSentFriendRequest = useNotificationStore(
     s => s.hasSentFriendRequest,
-  );
-  const savedPostsCount = useFeedStore(
-    state => state.posts.filter(post => post.isBookmarked).length,
   );
 
   useEffect(() => {
@@ -441,14 +486,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     try {
       const token = await user.getIdToken();
       const loadOwnProfile = async () => {
-        const nextProfile = await getMyProfile(token);
-        let nextPosts: Post[] = [];
+        const [profileResult, postsResult] = await Promise.allSettled([
+          getMyProfile(token),
+          postsApi.getMyPosts(token),
+        ]);
 
-        try {
-          nextPosts = normalizePosts(await postsApi.getMyPosts(token));
-        } catch {
-          nextPosts = [];
+        if (profileResult.status === 'rejected') {
+          throw profileResult.reason;
         }
+
+        const nextProfile = profileResult.value;
+        const nextPosts =
+          postsResult.status === 'fulfilled'
+            ? normalizePosts(postsResult.value)
+            : getCachedProfilePosts(user.uid);
 
         return {nextProfile, nextPosts};
       };
@@ -468,14 +519,23 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
         for (const identifier of identifiers) {
           try {
-            const nextProfile = await getUserProfile(token, identifier);
-            let nextPosts: Post[] = [];
+            const [profileResult, postsResult] = await Promise.allSettled([
+              getUserProfile(token, identifier),
+              postsApi.getPostsFeed(token, {
+                authorId: identifier,
+                limit: PROFILE_POSTS_INITIAL_LIMIT,
+              }),
+            ]);
 
-            try {
-              nextPosts = normalizePosts(await postsApi.getUserPosts(token, identifier));
-            } catch {
-              nextPosts = [];
+            if (profileResult.status === 'rejected') {
+              throw profileResult.reason;
             }
+
+            const nextProfile = profileResult.value;
+            const nextPosts =
+              postsResult.status === 'fulfilled'
+                ? normalizePosts(postsResult.value.posts)
+                : getCachedProfilePosts(identifier);
 
             return {nextProfile, nextPosts};
           } catch (error) {
@@ -499,6 +559,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
       if (isOwnProfile) {
         setCachedProfile(nextProfile);
+        setCachedProfilePosts(user.uid, normalizePosts(nextPosts));
+      } else if (profileIdentifier) {
+        setCachedProfilePosts(profileIdentifier, normalizePosts(nextPosts));
       }
     } catch {
       const fallbackProfile = createFallbackProfile({
@@ -753,7 +816,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         ),
     friends: profile?.profileStats?.friends || 0,
   };
-  const savedCount = isOwnProfile ? savedPostsCount : profileHighlights.length;
+  const savedCount = profileHighlights.length;
   const bottomPad = NAV.height + NAV.bottomOffset + insets.bottom + 18;
 
   const gridPosts = useMemo(
@@ -764,7 +827,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           ? safeProfilePosts
           : profilePayloadPosts;
 
-      return sourcePosts
+      const filteredPosts = sourcePosts.filter(post => {
+        if (post.isActive === false) return false;
+        if (activeTab === 'images')
+          return post.postType === 'image' || post.mediaType === 'image';
+        if (activeTab === 'videos')
+          return post.postType === 'video' || post.mediaType === 'video';
+        return true;
+      });
+
+      return filteredPosts
         .filter(post => post.isActive !== false)
         .map(post => ({
           id: post.id,
@@ -1476,6 +1548,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
             posts={visibleGridPosts}
             onPressPost={(postId, tab) =>
               navigation.navigate('Posts', {
+                source: 'profile',
                 initialPostId: postId,
                 filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
                 userId: profile?.id,

@@ -1,5 +1,5 @@
 import auth from '@react-native-firebase/auth';
-import {API_BASE_URL} from '../config/api';
+import {fetchApiWithFallback, markNonRetryable} from '../api/apiClient';
 import {TimeManagementSettings} from './settingsService';
 
 type TimeManagementPayload = {
@@ -43,7 +43,7 @@ const callApi = async <TBody extends Record<string, unknown> | undefined>(
   body?: TBody,
 ): Promise<ApiResponse> => {
   const token = await getAuthToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -69,7 +69,7 @@ const callApi = async <TBody extends Record<string, unknown> | undefined>(
   }
 
   if (!response.ok || !payload.success) {
-    throw new Error(payload.message || 'Time management request failed.');
+    throw markNonRetryable(new Error(payload.message || 'Time management request failed.'));
   }
 
   return payload;
