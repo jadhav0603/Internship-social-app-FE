@@ -11,17 +11,27 @@ import {
   Animated,
   PanResponder,
 } from 'react-native';
-import { useIsFocused, useRoute, type RouteProp } from '@react-navigation/native';
-import { RootStackParamList } from '../../navigation/RootNavigator';
+import auth from '@react-native-firebase/auth';
+import {StackActions, useIsFocused, useRoute, type RouteProp, useNavigation} from '@react-navigation/native';
 import { ShareContentModal } from '../../components/common/ShareContentModal';
+import Svg, { Path } from 'react-native-svg';
 import { REELS_PAGE_SIZE, isPlayableReel, useReelsStore, Reel } from '../../store/reelsStore';
 import { useFeedStore } from '../../store/feedStore';
 import { reelsApi } from '../../api/reelsApi';
 import { PostCommentsModal } from '../../components/feed/PostCommentsModal';
 import { ReelPlayer } from '../../components/reels/ReelPlayer';
 import { ReelActions } from '../../components/reels/ReelActions';
-import { SCREEN_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.styles';
+import { REEL_HEIGHT, SHEET_DISMISS_DISTANCE, styles } from './ReelsScreen.styles';
+import { type RootStackParamList } from '../../navigation/RootNavigator';
+import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { type Post } from '../../types';
+import { type ReelsRouteParams } from '../../navigation/routeParams';
+import {
+  resolveFriendshipState,
+  sendFriendRequest,
+  type FriendshipState,
+} from '../../services/friends';
+import { getCachedProfile } from '../../services/profile';
 
 interface ShareUser {
   id: string;
@@ -44,6 +54,21 @@ interface ReelComment {
   } | null;
 }
 
+type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+type ReelsRouteProp = RouteProp<{ Reels: ReelsRouteParams }, 'Reels'>;
+
+const BackIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M15 18l-6-6 6-6"
+      stroke="#ffffff"
+      strokeWidth={2.1}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
 const getResponseData = (response: any) => response?.data ?? response;
 
 const getLikeSummary = (response: any) => getResponseData(response)?.likeSummary;
@@ -63,17 +88,30 @@ const getCommentsPayload = (response: any) => {
   };
 };
 
+const getReelItems = (response: any): Reel[] => {
+  const data = getResponseData(response);
+
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (Array.isArray(data?.data)) {
+    return data.data;
+  }
+
+  if (Array.isArray(data?.items)) {
+    return data.items;
+  }
+
+  if (Array.isArray(data?.posts)) {
+    return data.posts;
+  }
+
+  return [];
+};
+
 const getAuthorName = (comment: ReelComment) =>
   comment.author?.displayName || comment.author?.email || 'User';
-
-const extractHashtags = (...values: Array<string | undefined>) =>
-  Array.from(
-    new Set(
-      values
-        .join(' ')
-        .match(/#[\p{L}\p{N}_]+/gu) || [],
-    ),
-  );
 
 const flattenComments = (comments: ReelComment[]) =>
   comments.flatMap((comment) => [
@@ -133,8 +171,44 @@ const getReelUpdatesFromPost = (post: Post): Partial<Reel> => ({
   thumbnailUrl: post.thumbnailUrl,
 });
 
+const buildSharedReelPreview = (params: ReelsRouteParams) => {
+  if (params?.source !== 'shared' || !params.sharedReel?.videoUrl) {
+    return null;
+  }
+
+  return {
+    id: `shared-${params.sharedReel.postId || params.sharedReel.senderId || params.sharedReel.videoUrl}`,
+    mediaUrl: params.sharedReel.videoUrl,
+    thumbnailUrl: params.sharedReel.thumbnailUrl,
+    mediaType: 'video',
+    caption: '',
+    likesCount: 0,
+    commentsCount: 0,
+    savesCount: 0,
+    sharesCount: 0,
+    isLiked: false,
+    isFollowing: false,
+    isBookmarked: false,
+    author: {
+      id: params.sharedReel.senderId || '',
+      displayName: params.sharedReel.senderName,
+      photoURL: '',
+      firebaseUid: '',
+    },
+  } satisfies Reel;
+};
+
 export const ReelsScreen = () => {
   const isFocused = useIsFocused();
+  const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<ReelsRouteProp>();
+  const listRef = useRef<FlatList<Reel>>(null);
+  const currentFirebaseUid = auth().currentUser?.uid || '';
+  const sharedReelPreview = useMemo(
+    () => buildSharedReelPreview(route.params),
+    [route.params],
+  );
+  const focusReelId = route.params?.focusReelId;
   const {
     reels,
     setReels,
@@ -176,27 +250,34 @@ export const ReelsScreen = () => {
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [activeShareReelId, setActiveShareReelId] = useState<string | null>(null);
   const [activeDetailsReelId, setActiveDetailsReelId] = useState<string | null>(null);
+  const [friendshipStateByAuthorId, setFriendshipStateByAuthorId] = useState<Record<string, FriendshipState>>({});
+  const [processingFriendIds, setProcessingFriendIds] = useState<Record<string, boolean>>({});
   const shareSheetY = useRef(new Animated.Value(0)).current;
   const isClosingShareRef = useRef(false);
   const isFetchingRef = useRef(false);
   const flatListRef = useRef<FlatList>(null);
 
-  const route = useRoute<RouteProp<RootStackParamList, 'MainTabs'>>();
-  const focusReelId = (route.params as any)?.params?.focusReelId || (route.params as any)?.focusReelId;
+  const displayReels = useMemo(
+    () => (sharedReelPreview ? [sharedReelPreview, ...resolvedReels] : resolvedReels),
+    [resolvedReels, sharedReelPreview],
+  );
 
   useEffect(() => {
-    if (!focusReelId || reels.length === 0) return;
-
-    const reelIndex = reels.findIndex(r => r.id === focusReelId);
-    if (reelIndex >= 0) {
-      flatListRef.current?.scrollToIndex({
-        index: reelIndex,
-        animated: true,
-      });
-      setViewableIndex(reelIndex);
+    if (!focusReelId || sharedReelPreview || resolvedReels.length === 0) {
+      return;
     }
-  }, [focusReelId, reels]);
 
+    const targetIndex = resolvedReels.findIndex((reel) => reel.id === focusReelId);
+
+    if (targetIndex < 0) {
+      return;
+    }
+
+    requestAnimationFrame(() => {
+      listRef.current?.scrollToIndex({ index: targetIndex, animated: false });
+      setViewableIndex(targetIndex);
+    });
+  }, [focusReelId, resolvedReels]);
 
   // ─── Fetch reels logic ──────────────────────────────────────────────────
   const fetchReels = useCallback(
@@ -212,8 +293,9 @@ export const ReelsScreen = () => {
         const targetPage = isInitial ? 1 : page;
         const response = await reelsApi.getFeed(targetPage, REELS_PAGE_SIZE);
 
-        if (response && Array.isArray(response.data)) {
-          const playableReels = response.data.filter(isPlayableReel);
+        const playableReels = getReelItems(response).filter(isPlayableReel);
+
+        if (playableReels.length > 0) {
           if (isInitial) {
             setReels(playableReels);
           } else {
@@ -241,6 +323,24 @@ export const ReelsScreen = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reels.length]);
 
+  const refreshReelsFromTop = useCallback(() => {
+    listRef.current?.scrollToOffset({offset: 0, animated: true});
+    setViewableIndex(0);
+    void fetchReels(true);
+  }, [fetchReels]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('tabPress' as never, () => {
+      if (!isFocused) {
+        return;
+      }
+
+      refreshReelsFromTop();
+    });
+
+    return unsubscribe;
+  }, [isFocused, navigation, refreshReelsFromTop]);
+
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (viewableItems.length > 0) {
       setViewableIndex(viewableItems[0].index ?? 0);
@@ -250,10 +350,24 @@ export const ReelsScreen = () => {
   const viewabilityConfig = useMemo(() => ({
     itemVisiblePercentThreshold: 50,
   }), []);
-  const activeVisibleReel = resolvedReels[viewableIndex];
+  const activeVisibleReel = displayReels[viewableIndex];
   const activeVisibleReelId = activeVisibleReel?.id;
   const activeVisibleReelIsLiked = activeVisibleReel?.isLiked ?? false;
   const activeVisibleReelLikes = activeVisibleReel?.likesCount ?? 0;
+  const isSharedPreviewVisible = Boolean(
+    sharedReelPreview && activeVisibleReel?.id === sharedReelPreview.id,
+  );
+  const activeVisibleReelFallbackRef = useRef({
+    isLiked: activeVisibleReelIsLiked,
+    likesCount: activeVisibleReelLikes,
+  });
+
+  useEffect(() => {
+    activeVisibleReelFallbackRef.current = {
+      isLiked: activeVisibleReelIsLiked,
+      likesCount: activeVisibleReelLikes,
+    };
+  }, [activeVisibleReelIsLiked, activeVisibleReelLikes]);
 
   // ─── Interaction Handlers ───────────────────────────────────────────────
   const applyLikeResult = useCallback((reelId: string, response: any, fallbackLiked: boolean, fallbackLikes: number) => {
@@ -273,6 +387,42 @@ export const ReelsScreen = () => {
       // Keep the current feed counts if likes cannot be refreshed.
     }
   }, [applyLikeResult]);
+
+  const syncFriendshipState = useCallback(async (authorId: string) => {
+    if (!authorId) {
+      return;
+    }
+
+    try {
+      const nextState = await resolveFriendshipState(authorId);
+      setFriendshipStateByAuthorId(current => ({
+        ...current,
+        [authorId]: nextState,
+      }));
+    } catch {
+      // Keep the last known button state if the refresh fails.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeVisibleReelId && !isSharedPreviewVisible) {
+      refreshReelLikes(
+        activeVisibleReelId,
+        activeVisibleReelFallbackRef.current.isLiked,
+        activeVisibleReelFallbackRef.current.likesCount,
+      );
+    }
+  }, [activeVisibleReelId, isSharedPreviewVisible, refreshReelLikes]);
+
+  useEffect(() => {
+    const activeAuthorId = activeVisibleReel?.author?.id;
+
+    if (!isFocused || !activeAuthorId || isSharedPreviewVisible) {
+      return;
+    }
+
+    void syncFriendshipState(activeAuthorId);
+  }, [activeVisibleReel?.author?.id, isFocused, isSharedPreviewVisible, syncFriendshipState]);
 
   useEffect(() => {
     if (activeVisibleReelId) {
@@ -322,16 +472,39 @@ export const ReelsScreen = () => {
     }
   }, [applyLikeResult, updateReel, syncPostState]);
 
-  const handleFollow = useCallback(async (userId: string | undefined, reelId: string, isFollowing: boolean) => {
-    if (!userId || isFollowing) return;
+  const handleFollow = useCallback(async (userId: string | undefined, reelId: string) => {
+    if (!userId) return;
 
-    updateReel(reelId, { isFollowing: true });
-    try {
-      await reelsApi.followUser(userId);
-    } catch {
-      updateReel(reelId, { isFollowing: false });
+    const currentState = friendshipStateByAuthorId[userId];
+    if (currentState?.state === 'friends' || currentState?.state === 'outgoing_pending') {
+      return;
     }
-  }, [updateReel]);
+
+    setProcessingFriendIds(current => ({
+      ...current,
+      [reelId]: true,
+    }));
+
+    try {
+      const request = await sendFriendRequest(userId);
+
+      setFriendshipStateByAuthorId(current => ({
+        ...current,
+        [userId]:
+          request.status === 'accepted'
+            ? {state: 'friends'}
+            : {state: 'outgoing_pending', requestId: request.id},
+      }));
+    } catch {
+      await syncFriendshipState(userId);
+    } finally {
+      setProcessingFriendIds(current => {
+        const next = {...current};
+        delete next[reelId];
+        return next;
+      });
+    }
+  }, [friendshipStateByAuthorId, syncFriendshipState]);
 
   const closeComments = useCallback(() => {
     setActiveCommentReelId(null);
@@ -376,6 +549,69 @@ export const ReelsScreen = () => {
     }
   }, [updateReel]);
 
+  const handleSave = useCallback(async (reelId: string, isBookmarked: boolean, currentSaves: number) => {
+    const nextBookmarked = !isBookmarked;
+    const nextSaves = nextBookmarked
+      ? currentSaves + 1
+      : Math.max(0, currentSaves - 1);
+
+    updateReel(reelId, {
+      isBookmarked: nextBookmarked,
+      savesCount: nextSaves,
+    });
+
+    try {
+      const result = await reelsApi.saveReel(reelId);
+      const payload = getResponseData(result);
+      updateReel(reelId, {
+        isBookmarked: typeof payload?.isBookmarked === 'boolean' ? payload.isBookmarked : nextBookmarked,
+        savesCount: typeof payload?.savesCount === 'number' ? payload.savesCount : nextSaves,
+      });
+    } catch {
+      updateReel(reelId, {
+        isBookmarked,
+        savesCount: currentSaves,
+      });
+    }
+  }, [updateReel]);
+
+  const handleNavigateBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
+    navigation.navigate('MainTabs');
+  }, [navigation]);
+
+  const openAuthorProfile = useCallback((reel: Reel) => {
+    const authorId = reel.author?.id || reel.author?.firebaseUid;
+    const authorFirebaseUid = reel.author?.firebaseUid;
+    const isOwnReel = Boolean(
+      currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
+    );
+
+    if (isOwnReel) {
+      navigation.navigate('Profile');
+      return;
+    }
+
+    if (!authorId) {
+      return;
+    }
+
+    const params = {
+      userId: authorId,
+      firebaseUid: authorFirebaseUid || undefined,
+      displayName: reel.author?.displayName,
+      source: 'internal' as const,
+    };
+
+    requestAnimationFrame(() => {
+      navigation.dispatch(StackActions.push('UserProfile', params));
+    });
+  }, [currentFirebaseUid, navigation]);
+
   const openComments = useCallback((reelId: string) => {
     setActiveCommentReelId(reelId);
   }, []);
@@ -396,29 +632,74 @@ export const ReelsScreen = () => {
     ({ item, index }: { item: Reel; index: number }) => {
       const isVisible = isFocused && index === viewableIndex;
       const shouldPreload = isFocused && Math.abs(index - viewableIndex) <= 4;
+      const isSharedPreviewItem = Boolean(sharedReelPreview && item.id === sharedReelPreview.id);
+      const authorFirebaseUid = item.author?.firebaseUid;
+      const isOwnReel = Boolean(
+        currentFirebaseUid && authorFirebaseUid && currentFirebaseUid === authorFirebaseUid,
+      );
+      const activeFriendshipState = item.author?.id ? friendshipStateByAuthorId[item.author.id] : undefined;
+      const followButtonLabel =
+        activeFriendshipState?.state === 'friends'
+          ? 'Friend'
+          : activeFriendshipState?.state === 'outgoing_pending' || activeFriendshipState?.state === 'incoming_pending'
+            ? 'Requested'
+            : 'Add Friend';
+      const followButtonDisabled =
+        activeFriendshipState?.state === 'friends' ||
+        activeFriendshipState?.state === 'outgoing_pending' ||
+        activeFriendshipState?.state === 'incoming_pending' ||
+        Boolean(processingFriendIds[item.id]);
+
+      if (isSharedPreviewItem) {
+        return (
+          <View style={styles.reelContainer}>
+            <View style={styles.videoFrame}>
+              <ReelPlayer
+                url={item.mediaUrl}
+                thumbnailUrl={item.thumbnailUrl}
+                isVisible={isVisible}
+                shouldPreload={shouldPreload}
+              />
+              <View style={styles.sharedReelOverlay}>
+                <Text style={styles.sharedSenderName} numberOfLines={1}>
+                  {item.author?.displayName || 'User'}
+                </Text>
+              </View>
+            </View>
+          </View>
+        );
+      }
+
       return (
         <View style={styles.reelContainer}>
-          <ReelPlayer
-            url={item.mediaUrl}
-            thumbnailUrl={item.thumbnailUrl}
-            isVisible={isVisible}
-            shouldPreload={shouldPreload}
-            onDoubleTap={() => handleDoubleTapLike(item)}
-          />
+          <View style={styles.videoFrame}>
+            <ReelPlayer
+              url={item.mediaUrl}
+              thumbnailUrl={item.thumbnailUrl}
+              isVisible={isVisible}
+              shouldPreload={shouldPreload}
+              onDoubleTap={() => handleDoubleTapLike(item)}
+            />
+          </View>
           <ReelActions
             likes={item.likesCount ?? 0}
             comments={item.commentsCount ?? commentsByReel[item.id]?.length ?? 0}
             isLiked={item.isLiked}
-            isFollowing={item.isFollowing}
+            isBookmarked={item.isBookmarked}
             authorName={item.author?.displayName || 'User'}
             authorAvatar={item.author?.photoURL || ''}
             caption={item.caption || ''}
             likedByText={getLikedByText(item)}
+            showFollowButton={!isOwnReel}
+            followButtonLabel={followButtonLabel}
+            followButtonDisabled={followButtonDisabled}
             onLike={() => handleLike(item.id, item.isLiked, item.likesCount)}
             onComment={() => openComments(item.id)}
+            onSave={() => handleSave(item.id, item.isBookmarked, item.savesCount ?? 0)}
             onShare={() => setActiveShareReelId(item.id)}
-            onFollow={() => handleFollow(item.author?.id, item.id, item.isFollowing)}
-            onAuthorPress={() => openRelatedDetails(item.id)}
+            onFollow={() => void handleFollow(item.author?.id, item.id)}
+            onAuthorPress={() => openAuthorProfile(item)}
+            onCaptionPress={() => openRelatedDetails(item.id)}
           />
         </View>
       );
@@ -428,8 +709,8 @@ export const ReelsScreen = () => {
 
   const getItemLayout = useCallback(
     (_: any, index: number) => ({
-      length: SCREEN_HEIGHT,
-      offset: SCREEN_HEIGHT * index,
+      length: REEL_HEIGHT,
+      offset: REEL_HEIGHT * index,
       index,
     }),
     [],
@@ -445,10 +726,6 @@ export const ReelsScreen = () => {
     : null;
   const activeDetailsComments = activeDetailsReelId ? commentsByReel[activeDetailsReelId] || [] : [];
   const activeDetailsFlatComments = flattenComments(activeDetailsComments);
-  const activeDetailsHashtags = extractHashtags(
-    activeDetailsReel?.caption,
-    ...activeDetailsFlatComments.map((comment) => comment.text),
-  );
   const handleCommentPostUpdate = useCallback(
     (postId: string, updater: (post: Post) => Post) => {
       const sourceReel = resolvedReels.find((reel) => reel.id === postId);
@@ -471,7 +748,7 @@ export const ReelsScreen = () => {
 
 
   // ─── Loading / Error / Empty States ──────────────────────────────────────
-  if (isLoading && reels.length === 0) {
+  if (isLoading && displayReels.length === 0) {
     return (
       <View style={[styles.container, styles.centered]}>
         <StatusBar barStyle="light-content" translucent />
@@ -481,7 +758,7 @@ export const ReelsScreen = () => {
     );
   }
 
-  if (error && reels.length === 0) {
+  if (error && displayReels.length === 0) {
     return (
       <View style={[styles.container, styles.centered]}>
         <StatusBar barStyle="light-content" translucent />
@@ -496,9 +773,16 @@ export const ReelsScreen = () => {
   return (
     <View style={styles.container}>
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      <TouchableOpacity
+        style={styles.backButton}
+        activeOpacity={0.78}
+        onPress={handleNavigateBack}
+      >
+        <BackIcon />
+      </TouchableOpacity>
       <FlatList
         ref={flatListRef}
-        data={resolvedReels}
+        data={displayReels}
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         pagingEnabled
@@ -508,13 +792,14 @@ export const ReelsScreen = () => {
         onEndReached={() => fetchReels(false)}
         onEndReachedThreshold={0.5}
         getItemLayout={getItemLayout}
+        contentContainerStyle={displayReels.length === 0 ? styles.emptyListContent : undefined}
         removeClippedSubviews={false}
         maxToRenderPerBatch={8}
         windowSize={11}
         initialNumToRender={7}
         decelerationRate="fast"
         ListEmptyComponent={
-          <View style={[styles.container, styles.centered]}>
+          <View style={styles.emptyState}>
             <Text style={styles.emptyText}>No reels found. Try again later.</Text>
           </View>
         }
@@ -569,18 +854,6 @@ export const ReelsScreen = () => {
                     <View style={styles.relatedSection}>
                       <Text style={styles.relatedSectionTitle}>Caption</Text>
                       <Text style={styles.relatedCaption}>{activeDetailsReel.caption}</Text>
-                    </View>
-                  ) : null}
-                  {activeDetailsHashtags.length > 0 ? (
-                    <View style={styles.relatedSection}>
-                      <Text style={styles.relatedSectionTitle}>Hashtags</Text>
-                      <View style={styles.hashtagWrap}>
-                        {activeDetailsHashtags.map((tag) => (
-                          <View style={styles.hashtagPill} key={tag}>
-                            <Text style={styles.hashtagText}>{tag}</Text>
-                          </View>
-                        ))}
-                      </View>
                     </View>
                   ) : null}
                   <Text style={styles.relatedSectionTitle}>Comments</Text>
