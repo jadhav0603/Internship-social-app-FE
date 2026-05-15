@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {memo} from 'react';
 import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 import {BlurView} from '@react-native-community/blur';
 import LinearGradient from 'react-native-linear-gradient';
@@ -6,11 +6,14 @@ import Svg, {Path} from 'react-native-svg';
 import {useTheme} from '../../context/ThemeContext';
 import {Colors} from '../../theme';
 import {
-  COVER_THEME_PRESETS,
   DEFAULT_PROFILE_COVER_THEME,
-  type CoverThemePreset,
   resolveCoverThemePreset,
 } from '../../theme/coverThemes';
+import {
+  BookmarkOutlineIcon,
+  EditPencilIcon,
+  FriendsGroupIcon,
+} from './ProfileIcons';
 import {profileHeroStyles as styles} from './ProfileHero.style';
 import {MutualFriendsRow, type MutualFriendsRowProps} from './MutualFriendsRow';
 
@@ -44,9 +47,7 @@ type ProfileHeroProps = {
   onSecondaryAction?: () => void;
   onTertiaryAction?: () => void;
   onPressHero?: () => void;
-  onPressCoverTheme?: () => void;
-  showCoverThemePalette?: boolean;
-  onSelectCoverTheme?: (theme: CoverThemePreset) => void;
+  onPressCoverEdit?: () => void;
   onPressFriendsCount?: () => void;
   onPressSavedCount?: () => void;
   mutualFriendsData?: Omit<MutualFriendsRowProps, 'onPress'>;
@@ -72,25 +73,7 @@ const EditIcon: React.FC = () => (
   </Svg>
 );
 
-const PaletteIcon: React.FC<{active?: boolean}> = ({active = false}) => (
-  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-    <Path
-      d="M12 4C7.58 4 4 7.13 4 11C4 14.18 6.51 16.89 10 17.7V18.5C10 19.88 11.12 21 12.5 21H13C13.83 21 14.5 20.33 14.5 19.5C14.5 18.67 15.17 18 16 18H17C19.76 18 22 15.76 22 13C22 8.03 17.52 4 12 4Z"
-      stroke={active ? '#111827' : '#FFFFFF'}
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <Path
-      d="M8.5 11H8.51M12 8.5H12.01M15.5 11H15.51M10.5 14.5H10.51"
-      stroke={active ? '#111827' : '#FFFFFF'}
-      strokeWidth="2.4"
-      strokeLinecap="round"
-    />
-  </Svg>
-);
-
-export const ProfileHero: React.FC<ProfileHeroProps> = ({
+const ProfileHeroComponent: React.FC<ProfileHeroProps> = ({
   displayName,
   profileMeta = 'Creator profile',
   bio,
@@ -116,9 +99,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   canEditCoverImage = true,
   canEditCoverTheme = true,
   onPressHero,
-  onPressCoverTheme,
-  showCoverThemePalette = false,
-  onSelectCoverTheme,
+  onPressCoverEdit,
   onPressFriendsCount,
   onPressSavedCount,
   mutualFriendsData,
@@ -135,7 +116,11 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
     ? styles.coverTint
     : [
         styles.coverTint,
-        {backgroundColor: isCoverImageVisible ? 'rgba(255,255,255,0.32)' : 'transparent'},
+        {
+          backgroundColor: isCoverImageVisible
+            ? 'rgba(255,255,255,0.32)'
+            : 'transparent',
+        },
       ];
   const heroCardStyle = isDarkMode
     ? styles.heroCard
@@ -148,12 +133,6 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           shadowOpacity: 0.1,
         },
       ];
-  const coverHintBadgeStyle = isDarkMode
-    ? styles.coverHintBadge
-    : [styles.coverHintBadge, {backgroundColor: 'rgba(246,248,252,0.94)', borderColor: 'rgba(11,13,18,0.16)'}];
-  const coverHintTextStyle = isDarkMode
-    ? styles.coverHintText
-    : [styles.coverHintText, {color: '#0B0D12'}];
   const identityBlockStyle = isDarkMode
     ? styles.identityBlock
     : [
@@ -201,6 +180,9 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
   const statLabelStyle = isDarkMode
     ? styles.statLabel
     : [styles.statLabel, {color: 'rgba(11,13,18,0.66)'}];
+  const statIconColor = isDarkMode
+    ? Colors.text.secondary
+    : 'rgba(11,13,18,0.66)';
 
   return (
     <View style={styles.heroSection}>
@@ -241,7 +223,7 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
         <View style={styles.coverMediaContainer}>
           {isCoverImageVisible ? (
             <>
-              <Image key={coverImage} source={{uri: coverImage}} style={styles.coverImage} />
+              <Image source={{uri: coverImage}} style={styles.coverImage} />
               <View style={coverTintStyle} />
               <View pointerEvents="none" style={styles.coverGlassOverlay} />
             </>
@@ -255,59 +237,20 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
           )}
 
           {canEditCoverImage ? (
-            <View style={styles.coverHintRow}>
-              <View style={coverHintBadgeStyle}>
-                <Text style={coverHintTextStyle}>
-                </Text>
-              </View>
-            </View>
-          ) : null}
-
-          {canEditCoverImage ? (
             <View pointerEvents="box-none" style={styles.coverActionRow}>
-              {canEditCoverTheme && showCoverThemePalette ? (
-                <View style={styles.coverThemePaletteRow}>
-                  {COVER_THEME_PRESETS.map(theme => {
-                    const isActive = theme.id === selectedCoverTheme?.id;
-
-                    return (
-                      <Pressable
-                        key={theme.id}
-                        style={[
-                          styles.coverThemeSwatchButton,
-                          isActive ? styles.coverThemeSwatchButtonActive : null,
-                        ]}
-                        onPress={() => onSelectCoverTheme?.(theme)}
-                        disabled={isUploadingCover || isSavingCoverTheme}>
-                        <LinearGradient
-                          colors={[...theme.colors]}
-                          start={{x: 0, y: 0}}
-                          end={{x: 1, y: 1}}
-                          style={styles.coverThemeSwatch}>
-                          {isActive ? <View style={styles.coverThemeSwatchInner} /> : null}
-                        </LinearGradient>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : null}
               {isUploadingCover || isSavingCoverTheme ? (
                 <View pointerEvents="none" style={styles.coverEditBadge}>
                   <ActivityIndicator color={Colors.text.primary} size="small" />
                 </View>
               ) : (
                 <Pressable
-                  style={[
-                    styles.coverEditBadge,
-                    showCoverThemePalette ? styles.coverEditBadgeActive : null,
-                  ]}
-                  onPress={onPressCoverTheme}
+                  style={styles.coverEditBadge}
+                  onPress={onPressCoverEdit}
                   disabled={isUploadingCover || isSavingCoverTheme}>
-                  {canEditCoverTheme ? (
-                    <PaletteIcon active={showCoverThemePalette} />
-                  ) : (
-                    <EditIcon />
-                  )}
+                  <EditPencilIcon
+                    size={15}
+                    color={canEditCoverTheme ? '#FFFFFF' : Colors.text.primary}
+                  />
                 </Pressable>
               )}
             </View>
@@ -349,17 +292,27 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
               <Text style={statLabelStyle}>Posts</Text>
             </View>
             <Pressable style={styles.statItem} onPress={onPressFriendsCount}>
-              <Text style={styles.statValue}>{friendsCount}</Text>
-              <Text style={statLabelStyle}>Friends</Text>
+              <View style={styles.statValueRow}>
+                <FriendsGroupIcon size={12} color={statIconColor} />
+                <Text style={styles.statValue}>{friendsCount}</Text>
+              </View>
+              <View style={styles.statLabelRow}>
+                <Text style={statLabelStyle}>Friends</Text>
+              </View>
             </Pressable>
             <Pressable style={styles.statItem} onPress={onPressSavedCount}>
-              <Text style={styles.statValue}>{savedCount}</Text>
-              <Text style={statLabelStyle}>Saved</Text>
+              <View style={styles.statValueRow}>
+                <BookmarkOutlineIcon size={12} color={statIconColor} />
+                <Text style={styles.statValue}>{savedCount}</Text>
+              </View>
+              <View style={styles.statLabelRow}>
+                <Text style={statLabelStyle}>Saved</Text>
+              </View>
             </Pressable>
           </View>
 
           {mutualFriendsData?.totalCount ? (
-            <View style={{ marginBottom: 12 }}>
+            <View style={styles.mutualFriendsWrap}>
               <MutualFriendsRow
                 mutualFriends={mutualFriendsData.mutualFriends}
                 totalCount={mutualFriendsData.totalCount}
@@ -390,8 +343,9 @@ export const ProfileHero: React.FC<ProfileHeroProps> = ({
             </Pressable>
           </View>
         </LinearGradient>
-
       </View>
     </View>
   );
 };
+
+export const ProfileHero = memo(ProfileHeroComponent);

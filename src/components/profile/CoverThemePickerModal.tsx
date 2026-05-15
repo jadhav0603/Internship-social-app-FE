@@ -1,10 +1,9 @@
 import React from 'react';
-import {Modal, Pressable, Text, View} from 'react-native';
+import {Modal, Pressable, ScrollView, Text, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Path} from 'react-native-svg';
 import {
   COVER_THEME_PRESETS,
-  type CoverThemeId,
   type CoverThemePreset,
 } from '../../theme/coverThemes';
 import {coverThemePickerStyles as styles} from './CoverThemePickerModal.style';
@@ -28,11 +27,6 @@ const CheckIcon: React.FC<{active?: boolean}> = ({active = false}) => (
     />
   </Svg>
 );
-
-const getThemeLabel = (themeId: CoverThemeId) =>
-  themeId
-    .replace(/([A-Z])/g, ' $1')
-    .replace(/^./, char => char.toUpperCase());
 
 export const CoverThemePickerModal: React.FC<CoverThemePickerModalProps> = ({
   visible,
@@ -63,7 +57,10 @@ export const CoverThemePickerModal: React.FC<CoverThemePickerModalProps> = ({
           </Pressable>
         </View>
 
-        <View style={styles.grid}>
+        <ScrollView
+          style={styles.optionsScroll}
+          contentContainerStyle={styles.grid}
+          showsVerticalScrollIndicator={false}>
           {COVER_THEME_PRESETS.map(theme => {
             const isActive = theme.id === selectedThemeId;
 
@@ -84,7 +81,7 @@ export const CoverThemePickerModal: React.FC<CoverThemePickerModalProps> = ({
                   style={styles.preview}>
                   <View style={styles.previewTopRow}>
                     <View style={styles.previewBadge}>
-                      <Text style={styles.previewBadgeText}>{getThemeLabel(theme.id as CoverThemeId)}</Text>
+                      <Text style={styles.previewBadgeText}>{theme.label}</Text>
                     </View>
                     <View
                       style={[
@@ -104,7 +101,7 @@ export const CoverThemePickerModal: React.FC<CoverThemePickerModalProps> = ({
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
     </View>
   </Modal>

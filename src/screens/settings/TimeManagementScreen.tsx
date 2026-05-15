@@ -109,7 +109,7 @@ export const TimeManagementScreen: React.FC<Props> = ({navigation}) => {
       try {
         const data = await fetchTimeManagementFromBackend();
         if (mounted) {
-          const localUsage = useAppUsageStore.getState().getUsageByDayWithLiveSession(Date.now());
+          const localUsage = useAppUsageStore.getState().usageByDaySeconds;
           const mergedUsage = mergeUsageByDaySeconds(localUsage, data.usageByDaySeconds || {});
 
           setForm(toFormState(data.timeManagement));

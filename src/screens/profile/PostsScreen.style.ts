@@ -31,6 +31,19 @@ export const postsScreenStyles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 4,
   },
+  confirmTitle: {
+    color: Colors.text.primary,
+    fontSize: Fonts.size.xl,
+    fontWeight: Fonts.weight.bold,
+    textAlign: 'center',
+  },
+  confirmText: {
+    color: Colors.text.secondary,
+    fontSize: Fonts.size.base,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: 4,
+  },
   actionSheetButton: {
     minHeight: 52,
     borderRadius: 14,

@@ -1257,7 +1257,7 @@ const ChatMessagingScreen = () => {
         }
 
         if (targetUserId === currentUserIdRef.current) {
-          navigation.navigate('Profile');
+          navigation.navigate('MainTabs', {screen: 'Profile'});
           return;
         }
 

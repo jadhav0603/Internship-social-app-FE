@@ -23,10 +23,18 @@ import {postsApi} from '../../api/postsApi';
 import {ShareContentModal} from '../../components/common/ShareContentModal';
 import {showToast} from '../../components/common/ThemedToast';
 import {ProfileHero} from '../../components/profile/ProfileHero';
-import {BackIcon, SettingsIcon, ShareIcon} from '../../components/profile/ProfileIcons';
+import {
+  BackIcon,
+  ImageOutlineIcon,
+  PaletteSwatchIcon,
+  SettingsIcon,
+  ShareIcon,
+} from '../../components/profile/ProfileIcons';
 import {ProfileMessageBanner} from '../../components/profile/ProfileMessageBanner';
 import {ProfilePostGrid} from '../../components/profile/ProfilePostGrid';
+import {ProfileScreenSkeleton} from '../../components/profile/ProfileScreenSkeleton';
 import {type ProfileTabKey, ProfileTabs} from '../../components/profile/ProfileTabs';
+import {CoverThemePickerModal} from '../../components/profile/CoverThemePickerModal';
 import {HEADER, NAV} from '../../global/constants';
 import {type RootStackParamList} from '../../navigation/RootNavigator';
 import {type BackendUser} from '../../services/backendAuth';
@@ -308,6 +316,15 @@ const GalleryPickerIcon: React.FC = () => (
   </Svg>
 );
 
+const CoverOptionIcon: React.FC<{
+  name: string;
+}> = ({name}) =>
+  name === 'palette-swatch-outline' ? (
+    <PaletteSwatchIcon size={22} color={Colors.accent.purpleLight} />
+  ) : (
+    <ImageOutlineIcon size={22} color={Colors.accent.purpleLight} />
+  );
+
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignOut}) => {
   const {isDarkMode, themeMode} = useTheme();
   const navigation = useNavigation<NavigationProp>();
@@ -355,6 +372,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   const [mutualFriends, setMutualFriends] = useState<MutualFriendUser[]>([]);
   const [mutualFriendsTotal, setMutualFriendsTotal] = useState(0);
   const [isShareProfileVisible, setIsShareProfileVisible] = useState(false);
+  const [isCoverEditOptionsVisible, setIsCoverEditOptionsVisible] = useState(false);
   const [isCoverThemePickerVisible, setIsCoverThemePickerVisible] = useState(false);
   const isOwnProfile = useMemo(() => {
     if (isOwnProfileFromRoute) {
@@ -425,6 +443,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
 
     if (!user) {
       setMessage('No authenticated user found.');
+      setHasResolvedProfilePosts(true);
       setLoadingProfile(false);
       setRefreshingProfile(false);
       return;
@@ -679,13 +698,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
   ]);
 
   const avatarLetter = firstName.charAt(0).toUpperCase();
+  const selectedCoverTheme = resolveCoverThemePreset(profile?.coverTheme);
   const profileImage =
     profile?.photoURL ||
     profile?.googlePhotoURL ||
     user?.photoURL ||
     '';
-  const coverImage = profile?.coverImg || '';
-  const selectedCoverTheme = resolveCoverThemePreset(profile?.coverTheme);
+  const coverImage = selectedCoverTheme ? '' : profile?.coverImg || '';
   const profileHeaderTitle =
     profile?.username ||
     profile?.displayName ||
@@ -764,7 +783,22 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
           ? safeProfilePosts
           : profilePayloadPosts;
 
-      return sourcePosts
+      const filteredPosts = sourcePosts.filter(post => {
+        if (post.isActive === false) return false;
+        if (activeTab === 'images')
+          return (
+            ('postType' in post && post.postType === 'image') ||
+            post.mediaType === 'image'
+          );
+        if (activeTab === 'videos')
+          return (
+            ('postType' in post && post.postType === 'video') ||
+            post.mediaType === 'video'
+          );
+        return true;
+      });
+
+      return filteredPosts
         .filter(post => post.isActive !== false)
         .map(post => ({
           id: post.id,
@@ -953,13 +987,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     setIsCoverThemePickerVisible(false);
   }, []);
 
+  const closeCoverEditOptions = useCallback(() => {
+    setIsCoverEditOptionsVisible(false);
+  }, []);
+
   const handleOpenCoverThemePicker = useCallback(() => {
     if (!isOwnProfile || uploadingCover || savingCoverTheme) {
       return;
     }
 
-    setIsCoverThemePickerVisible(current => !current);
+    setIsCoverThemePickerVisible(true);
   }, [isOwnProfile, savingCoverTheme, uploadingCover]);
+
+  const handleOpenCoverEditOptions = useCallback(() => {
+    if (!isOwnProfile || uploadingCover || savingCoverTheme) {
+      return;
+    }
+
+    closeCoverThemePicker();
+    setIsCoverEditOptionsVisible(true);
+  }, [closeCoverThemePicker, isOwnProfile, savingCoverTheme, uploadingCover]);
 
   const handleSelectCoverTheme = useCallback(
     async (theme: CoverThemePreset) => {
@@ -978,6 +1025,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       setProfile(optimisticProfile);
       setCachedProfile(optimisticProfile);
       setMessage(null);
+      closeCoverEditOptions();
       closeCoverThemePicker();
       setSavingCoverTheme(true);
 
@@ -1009,6 +1057,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       }
     },
     [
+      closeCoverEditOptions,
       closeCoverThemePicker,
       isOwnProfile,
       profile,
@@ -1024,14 +1073,33 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       }
 
       closeCoverThemePicker();
+      closeCoverEditOptions();
       setImageSourceTarget(target);
     },
-    [closeCoverThemePicker, isOwnProfile],
+    [closeCoverEditOptions, closeCoverThemePicker, isOwnProfile],
   );
 
   const closeImageSourceModal = useCallback(() => {
     setImageSourceTarget(null);
   }, []);
+
+  const handleSelectCoverEditOption = useCallback(
+    (option: 'image' | 'gradient') => {
+      closeCoverEditOptions();
+
+      if (option === 'gradient') {
+        requestAnimationFrame(() => {
+          setIsCoverThemePickerVisible(true);
+        });
+        return;
+      }
+
+      requestAnimationFrame(() => {
+        setImageSourceTarget('cover');
+      });
+    },
+    [closeCoverEditOptions],
+  );
 
   const handleSelectImageSource = useCallback(
     async (source: 'camera' | 'gallery') => {
@@ -1278,6 +1346,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       paddingBottom: bottomPad,
     },
   ];
+  const canRenderProfileContent = Boolean(profile) && (isOwnProfile || hasResolvedProfilePosts);
+  const showProfileSkeleton =
+    !canRenderProfileContent &&
+    (!authReady || loadingProfile || refreshingProfile || !hasResolvedProfilePosts);
 
   const renderStateScreen = (stateTitle?: string, stateText?: string) => (
     <SafeAreaView key={themeMode} style={screenStyle}>
@@ -1319,13 +1391,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       </View>
     </SafeAreaView>
   );
-
-  if ((loadingProfile || refreshingProfile) && !profile) {
-    return renderStateScreen(
-      undefined,
-      isOwnProfile ? 'Loading your profile' : 'Loading profile',
-    );
-  }
 
   if (!loadingProfile && !refreshingProfile && !profile && !isOwnProfile) {
     return renderStateScreen(
@@ -1385,83 +1450,87 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
       <ScrollView
         contentContainerStyle={contentContainerStyle}
         showsVerticalScrollIndicator={false}>
-        <ProfileHero
-          displayName={
-            profile?.displayName || user?.displayName || 'Authenticated User'
-          }
-          profileMeta={
-            profile?.username || profile?.email || 'Creator profile'
-          }
-          bio={profile?.bio?.trim() || DEFAULT_PROFILE_BIO}
-          profileImage={profileImage}
-          coverImage={coverImage}
-          coverThemeId={selectedCoverTheme?.id}
-          avatarLetter={avatarLetter}
-          postsCount={stats.posts}
-          friendsCount={stats.friends}
-          savedCount={savedCount}
-          isAvatarInteractive={isOwnProfile}
-          isUploadingPhoto={uploadingPhoto}
-          isUploadingCover={uploadingCover}
-          isSavingCoverTheme={savingCoverTheme}
-          primaryActionLabel={primaryActionLabel}
-          secondaryActionLabel={isOwnProfile ? 'Share profile' : 'Message'}
-          isPrimaryActionDisabled={isPrimaryActionDisabled}
-          isPrimaryActionLoading={processingFriendAction || processingUnblockAction}
-          onPressPrimaryAction={handlePrimaryAction}
-          onPressSecondaryAction={
-            isOwnProfile
-              ? handleShareProfile
-              : handleMessageUser
-          }
-          canEditProfilePhoto={isOwnProfile}
-          canEditCoverImage={isOwnProfile}
-          canEditCoverTheme={isOwnProfile}
-          onPressAvatar={
-            isOwnProfile ? () => promptForImageSource('avatar') : undefined
-          }
-          onPressHero={
-            isOwnProfile ? () => promptForImageSource('cover') : undefined
-          }
-          onPressCoverTheme={
-            isOwnProfile ? handleOpenCoverThemePicker : undefined
-          }
-          showCoverThemePalette={isOwnProfile && isCoverThemePickerVisible}
-          onSelectCoverTheme={theme => void handleSelectCoverTheme(theme)}
-          onPressFriendsCount={() => {
-            navigation.navigate('FriendsList', {
-              userId: isOwnProfile ? undefined : profile?.id,
-              type: 'friends',
-              title: isOwnProfile ? 'Your Friends' : `${profile?.displayName}'s Friends`,
-            });
-          }}
-          onPressSavedCount={
-            isOwnProfile
-              ? () => navigation.navigate('Settings', {screen: 'SavedPosts'})
-              : undefined
-          }
-          mutualFriendsData={
-            !isOwnProfile && mutualFriendsTotal > 0
-              ? {mutualFriends, totalCount: mutualFriendsTotal}
-              : undefined
-          }
-          onPressMutualFriends={() => {
-            navigation.navigate('FriendsList', {
-              userId: profile?.id,
-              type: 'mutual',
-              title: 'Mutual Friends',
-            });
-          }}
-        />
+        {showProfileSkeleton ? (
+          <ProfileScreenSkeleton />
+        ) : (
+          <ProfileHero
+            displayName={
+              profile?.displayName || user?.displayName || 'Authenticated User'
+            }
+            profileMeta={
+              profile?.username || profile?.email || 'Creator profile'
+            }
+            bio={profile?.bio?.trim() || DEFAULT_PROFILE_BIO}
+            profileImage={profileImage}
+            coverImage={coverImage}
+            coverThemeId={selectedCoverTheme?.id}
+            avatarLetter={avatarLetter}
+            postsCount={stats.posts}
+            friendsCount={stats.friends}
+            savedCount={savedCount}
+            isAvatarInteractive={isOwnProfile}
+            isUploadingPhoto={uploadingPhoto}
+            isUploadingCover={uploadingCover}
+            isSavingCoverTheme={savingCoverTheme}
+            primaryActionLabel={primaryActionLabel}
+            secondaryActionLabel={isOwnProfile ? 'Share profile' : 'Message'}
+            isPrimaryActionDisabled={isPrimaryActionDisabled}
+            isPrimaryActionLoading={processingFriendAction || processingUnblockAction}
+            onPressPrimaryAction={handlePrimaryAction}
+            onPressSecondaryAction={
+              isOwnProfile
+                ? handleShareProfile
+                : handleMessageUser
+            }
+            canEditProfilePhoto={isOwnProfile}
+            canEditCoverImage={isOwnProfile}
+            canEditCoverTheme={isOwnProfile}
+            onPressAvatar={
+              isOwnProfile ? () => promptForImageSource('avatar') : undefined
+            }
+            onPressHero={
+              isOwnProfile ? handleOpenCoverEditOptions : undefined
+            }
+            onPressCoverEdit={
+              isOwnProfile ? handleOpenCoverEditOptions : undefined
+            }
+            onPressFriendsCount={() => {
+              navigation.navigate('FriendsList', {
+                userId: isOwnProfile ? undefined : profile?.id,
+                type: 'friends',
+                title: isOwnProfile ? 'Your Friends' : `${profile?.displayName}'s Friends`,
+              });
+            }}
+            onPressSavedCount={
+              isOwnProfile
+                ? () => navigation.navigate('Settings', {screen: 'SavedPosts'})
+                : undefined
+            }
+            mutualFriendsData={
+              !isOwnProfile && mutualFriendsTotal > 0
+                ? {mutualFriends, totalCount: mutualFriendsTotal}
+                : undefined
+            }
+            onPressMutualFriends={() => {
+              navigation.navigate('FriendsList', {
+                userId: profile?.id,
+                type: 'mutual',
+                title: 'Mutual Friends',
+              });
+            }}
+          />
+        )}
 
         {/* Suggested Users */}
-        {!isOwnProfile && (friendshipState.state === 'outgoing_pending' || hasSentFriendRequest) ? (
+        {!showProfileSkeleton &&
+        !isOwnProfile &&
+        (friendshipState.state === 'outgoing_pending' || hasSentFriendRequest) ? (
           <View style={{ paddingTop: spacing.md }}>
             <SuggestedUsersRow />
           </View>
         ) : null}
 
-        {message ? (
+        {!showProfileSkeleton && message ? (
           <ProfileMessageBanner
             message={message}
             onDismiss={() => setMessage(null)}
@@ -1469,22 +1538,27 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         ) : null}
 
         <View style={sectionBlockStyle}>
-          <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
-          <ProfilePostGrid
-            loading={loadingProfile}
-            activeTab={activeTab}
-            posts={visibleGridPosts}
-            onPressPost={(postId, tab) =>
-              navigation.navigate('Posts', {
-                initialPostId: postId,
-                filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
-                userId: profile?.id,
-                firebaseUid: profile?.firebaseUid,
-                title: profile?.displayName || 'Posts',
-                displayName: profile?.displayName,
-              })
-            }
-          />
+          {showProfileSkeleton ? null : (
+            <>
+              <ProfileTabs activeTab={activeTab} onChangeTab={setActiveTab} />
+              <ProfilePostGrid
+                loading={loadingProfile || refreshingProfile || !hasResolvedProfilePosts}
+                activeTab={activeTab}
+                posts={visibleGridPosts}
+                onPressPost={(postId, tab) =>
+                  navigation.navigate('Posts', {
+                    source: 'profile',
+                    initialPostId: postId,
+                    filter: tab === 'videos' ? 'videos' : tab === 'images' ? 'images' : 'all',
+                    userId: profile?.id,
+                    firebaseUid: profile?.firebaseUid,
+                    title: profile?.displayName || 'Posts',
+                    displayName: profile?.displayName,
+                  })
+                }
+              />
+            </>
+          )}
         </View>
       </ScrollView>
 
@@ -1493,6 +1567,72 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
         sharedContent={shareableProfileContent || undefined}
         onClose={() => setIsShareProfileVisible(false)}
       />
+
+      <CoverThemePickerModal
+        visible={isCoverThemePickerVisible}
+        selectedThemeId={selectedCoverTheme?.id}
+        disabled={savingCoverTheme || uploadingCover}
+        onClose={closeCoverThemePicker}
+        onSelectTheme={theme => void handleSelectCoverTheme(theme)}
+      />
+
+      <Modal
+        visible={isCoverEditOptionsVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeCoverEditOptions}>
+        <View style={styles.popupOverlay}>
+          <Pressable style={styles.popupBackdrop} onPress={closeCoverEditOptions} />
+          <View style={styles.popupSheet}>
+            <View style={styles.popupHandle} />
+            <View style={styles.popupHeader}>
+              <View>
+                <Text style={styles.popupEyebrow}>Edit Cover</Text>
+                <Text style={styles.popupTitle}>Update profile cover</Text>
+                <Text style={styles.popupSubtitle}>
+                  Choose how you want your cover area to appear.
+                </Text>
+              </View>
+              <Pressable
+                hitSlop={10}
+                onPress={closeCoverEditOptions}
+                style={styles.popupCloseButton}>
+                <Text style={styles.popupCloseButtonText}>X</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.popupOptionStack}>
+              <Pressable
+                style={styles.popupOptionButton}
+                onPress={() => handleSelectCoverEditOption('image')}>
+                <View style={styles.popupActionContent}>
+                  <CoverOptionIcon name="image-outline" />
+                  <Text style={styles.popupActionText}>Choose Cover Image</Text>
+                </View>
+              </Pressable>
+
+              <Pressable
+                style={styles.popupOptionButton}
+                onPress={() => handleSelectCoverEditOption('gradient')}>
+                <View style={styles.popupActionContent}>
+                  <CoverOptionIcon name="palette-swatch-outline" />
+                  <Text style={styles.popupActionText}>Choose Gradient/Color Palette</Text>
+                </View>
+              </Pressable>
+            </View>
+
+            <Pressable style={styles.popupCancelButton} onPress={closeCoverEditOptions}>
+              <LinearGradient
+                colors={['rgba(255,255,255,0.08)', 'rgba(255,255,255,0.02)']}
+                start={{x: 0, y: 0}}
+                end={{x: 1, y: 1}}
+                style={styles.popupCancelButtonGradient}>
+                <Text style={styles.popupCancelText}>Cancel</Text>
+              </LinearGradient>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={Boolean(imageSourceTarget)}

@@ -278,11 +278,26 @@ export const profileHeroStyles = StyleSheet.create({
     fontSize: Fonts.size.lg,
     fontWeight: Fonts.weight.bold,
   },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   statLabel: {
     color: Colors.text.secondary,
     fontSize: Fonts.size.xs,
     fontWeight: Fonts.weight.medium,
     letterSpacing: Fonts.tracking.normal,
+  },
+  statLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  mutualFriendsWrap: {
+    marginBottom: 12,
   },
   actionRow: {
     flexDirection: 'row',

@@ -140,8 +140,20 @@ export const profileScreenStyles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
+  popupOptionStack: {
+    gap: 12,
+  },
   popupActionButton: {
     flex: 1,
+    minHeight: 56,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.glass.borderBright,
+    backgroundColor: Colors.glass.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popupOptionButton: {
     minHeight: 56,
     borderRadius: 16,
     borderWidth: 1,

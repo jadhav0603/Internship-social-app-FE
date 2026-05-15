@@ -3,6 +3,10 @@ import {POST} from '../../global/constants';
 import {Colors, spacing} from '../../theme';
 
 export const cropImageScreenStyles = StyleSheet.create({
+  transparentScreen: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
   screen: {
     flex: 1,
     backgroundColor: Colors.bg.primary,
