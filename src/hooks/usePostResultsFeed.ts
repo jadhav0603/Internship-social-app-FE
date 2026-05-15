@@ -13,6 +13,14 @@ import { type Post } from '../types';
 import { showToast } from '../components/common/ThemedToast';
 
 const RESULTS_PAGE_LIMIT = 10;
+const RESULTS_CACHE_TTL_MS = 45_000;
+
+const resultsFeedCache = new Map<
+  string,
+  {expiresAt: number; nextCursor: string | null; posts: Post[]}
+>();
+
+const getSourceCacheKey = (source: PostFeedSourceConfig) => JSON.stringify(source);
 
 const mergePostsById = (currentPosts: Post[], nextPosts: Post[]) => {
   const seen = new Set<string>();
@@ -68,6 +76,10 @@ const buildPostFeedParams = (
     };
   }
 
+  if (source.type === 'shared') {
+    return baseParams;
+  }
+
   if (source.type === 'tag') {
     return {
       ...baseParams,
@@ -76,11 +88,15 @@ const buildPostFeedParams = (
     };
   }
 
-  return {
-    ...baseParams,
-    location: source.value,
-    postId: !cursor ? source.postId : undefined,
-  };
+  if (source.type === 'location') {
+    return {
+      ...baseParams,
+      location: source.value,
+      postId: !cursor ? source.postId : undefined,
+    };
+  }
+
+  return baseParams;
 };
 
 export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
@@ -93,6 +109,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
   const [loadingMore, setLoadingMore] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const sourceCacheKey = getSourceCacheKey(source);
   const loadingMoreRef = useRef(false);
   const nextCursorRef = useRef<string | null>(null);
   const postsRef = useRef<Post[]>([]);
@@ -117,6 +134,19 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
 
   const loadPosts = useCallback(
     async (mode: 'initial' | 'refresh' | 'loadMore' = 'initial') => {
+      if (
+        (source.type === 'post' || source.type === 'shared') &&
+        !source.postId?.trim()
+      ) {
+        setPosts([]);
+        setNextCursor(null);
+        setMessage('This post reference is invalid.');
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+        return;
+      }
+
       if (source.type === 'profile' && !source.userId?.trim()) {
         setPosts([]);
         setNextCursor(null);
@@ -145,11 +175,31 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         loadingMoreRef.current = true;
         setLoadingMore(true);
       } else {
+        const cached = resultsFeedCache.get(sourceCacheKey);
+        if (cached && cached.expiresAt > Date.now()) {
+          setPosts(cached.posts);
+          setNextCursor(cached.nextCursor);
+          setMessage(null);
+          setLoading(false);
+          return;
+        }
+
         setLoading(true);
       }
 
       try {
         const token = await user.getIdToken();
+
+        if (source.type === 'shared') {
+          const sharedPost = await postsApi.getSharedPost(token, source.postId);
+          setPosts([sharedPost]);
+          postsRef.current = [sharedPost];
+          setNextCursor(null);
+          nextCursorRef.current = null;
+          setMessage(null);
+          return;
+        }
+
         const response = await postsApi.getPostsFeed(
           token,
           buildPostFeedParams(
@@ -177,6 +227,13 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         });
         setNextCursor(response.nextCursor);
         nextCursorRef.current = response.nextCursor;
+        if (mode !== 'loadMore') {
+          resultsFeedCache.set(sourceCacheKey, {
+            expiresAt: Date.now() + RESULTS_CACHE_TTL_MS,
+            nextCursor: response.nextCursor,
+            posts: orderedPosts,
+          });
+        }
         setMessage(null);
       } catch (error) {
         if (mode !== 'loadMore' || postsRef.current.length === 0) {
@@ -191,7 +248,7 @@ export const usePostResultsFeed = (source: PostFeedSourceConfig) => {
         loadingMoreRef.current = false;
       }
     },
-    [source, user],
+    [loadingMore, nextCursor, posts.length, source, sourceCacheKey, user],
   );
 
   useFocusEffect(

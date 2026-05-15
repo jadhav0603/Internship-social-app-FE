@@ -25,7 +25,7 @@ type ProfilePostGridProps = {
   onPressPost: (postId: string, activeTab: ProfileTabKey) => void;
 };
 
-export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
+export const ProfilePostGrid: React.FC<ProfilePostGridProps> = memo(({
   loading,
   activeTab,
   posts,
@@ -36,12 +36,15 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
     [posts],
   );
 
-  const filteredPosts =
-    activeTab === 'images'
-      ? visiblePosts.filter(post => post.postType === 'image' || post.mediaType === 'image')
-      : activeTab === 'videos'
-        ? visiblePosts.filter(post => post.postType === 'video' || post.mediaType === 'video')
-        : visiblePosts;
+  const filteredPosts = useMemo(
+    () =>
+      activeTab === 'images'
+        ? visiblePosts.filter(post => post.postType === 'image' || post.mediaType === 'image')
+        : activeTab === 'videos'
+          ? visiblePosts.filter(post => post.postType === 'video' || post.mediaType === 'video')
+          : visiblePosts,
+    [activeTab, posts],
+  );
 
   if (loading && visiblePosts.length === 0) {
     return (
@@ -105,6 +108,7 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
               <Image
                 source={{uri: post.thumbnailUrl || post.image || post.mediaUrl}}
                 style={styles.postImage}
+                resizeMethod="resize"
               />
             )}
           </View>
@@ -112,4 +116,4 @@ export const ProfilePostGrid: React.FC<ProfilePostGridProps> = ({
       ))}
     </View>
   );
-};
+});

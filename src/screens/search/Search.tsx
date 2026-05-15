@@ -2,6 +2,8 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Animated,
+  BackHandler,
+  Keyboard,
   NativeScrollEvent,
   NativeSyntheticEvent,
   Pressable,
@@ -9,10 +11,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {FlashList} from '@shopify/flash-list';
 
 import SearchHeader from './components/SearchHeader';
+import ExploreFeed from './components/ExploreFeed';
 import SearchLoadingState from './components/SearchSkeleton';
 import SearchTabs from './components/SearchTabs';
 import {
@@ -24,16 +28,21 @@ import {RecentSearchItem} from '../../services/searchService';
 import {colors} from '../../theme';
 import {useSearchController} from './useSearchController';
 import {AccountResult, PlaceResult, PostResult, TagResult} from './data';
+import {ExploreItem} from './explore.types';
 import {normalizeSearchQuery} from './search.utils';
+import {useExploreController} from './useExploreController';
 
 import styles from './search.style';
 
 type SearchProps = {
+  canGoBackToParent?: boolean;
   onGoBack: () => void;
   onOpenRecentSearches: (recentSearches: RecentSearchItem[]) => void;
   onPressAccount: (account: AccountResult) => void;
   onPressPlace: (place: PlaceResult) => void;
   onPressPost: (post: PostResult) => void;
+  onPressExplorePost: (item: ExploreItem) => void;
+  onPressExploreReel: (item: ExploreItem) => void;
   onPressTag: (tag: TagResult) => void;
   onSelectedRecentSearchHandled?: () => void;
   selectedRecentSearch?: string;
@@ -45,11 +54,14 @@ type SearchListItem = {
 };
 
 const Search = ({
+  canGoBackToParent = false,
   onGoBack,
   onOpenRecentSearches,
   onPressAccount,
   onPressPlace,
   onPressPost,
+  onPressExplorePost,
+  onPressExploreReel,
   onPressTag,
   onSelectedRecentSearchHandled,
   selectedRecentSearch,
@@ -85,8 +97,21 @@ const Search = ({
     suggestions,
     trendingSearches,
   } = useSearchController();
+  const {
+    error: exploreError,
+    handleLoadMore: handleExploreLoadMore,
+    handleRefresh: handleExploreRefresh,
+    handleRetry: handleExploreRetry,
+    handleRetryLoadMore: handleExploreRetryLoadMore,
+    items: exploreItems,
+    loading: exploreLoading,
+    loadingMore: exploreLoadingMore,
+    paginationError: explorePaginationError,
+    refreshing: exploreRefreshing,
+  } = useExploreController();
 
   const scrollY = useRef(new Animated.Value(0)).current;
+  const showExploreMode = !isInputFocused && !hasInputQuery;
 
   const listData = useMemo<SearchListItem[]>(() => {
     if (!canSearch) {
@@ -141,10 +166,75 @@ const Search = ({
     handleClear();
   }, [handleClear]);
 
+  const handleBlur = useCallback(() => {
+    setIsInputFocused(false);
+
+    if (!hasInputQuery) {
+      setShowResultsOnly(false);
+    }
+  }, [hasInputQuery]);
+
+  const handleHeaderBack = useCallback(() => {
+    Keyboard.dismiss();
+
+    if (hasInputQuery) {
+      setIsInputFocused(false);
+      setShowResultsOnly(false);
+      handleClear();
+      return;
+    }
+
+    setIsInputFocused(false);
+    setShowResultsOnly(false);
+
+    if (canGoBackToParent) {
+      onGoBack();
+    }
+  }, [canGoBackToParent, handleClear, hasInputQuery, onGoBack]);
+
   const handleSearchWithResultsOnly = useCallback(() => {
     setShowResultsOnly(true);
     handleSearch();
   }, [handleSearch]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const handleBackPress = () => {
+        Keyboard.dismiss();
+
+        if (isInputFocused || hasInputQuery) {
+          setIsInputFocused(false);
+          setShowResultsOnly(false);
+
+          if (hasInputQuery) {
+            handleClear();
+          }
+
+          return true;
+        }
+
+        if (canGoBackToParent) {
+          onGoBack();
+          return true;
+        }
+
+        return true;
+      };
+
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        handleBackPress,
+      );
+
+      return () => subscription.remove();
+    }, [
+      canGoBackToParent,
+      handleClear,
+      hasInputQuery,
+      isInputFocused,
+      onGoBack,
+    ]),
+  );
 
   useEffect(() => {
     const normalizedSelectedRecentSearch = normalizeSearchQuery(
@@ -320,43 +410,61 @@ const Search = ({
             onChangeQuery={handleQueryChangeWithSuggestions}
             onClearQuery={handleClearWithSuggestions}
             onFocus={() => setIsInputFocused(true)}
-            onGoBack={onGoBack}
-            onBlur={() => setIsInputFocused(false)}
+            onGoBack={handleHeaderBack}
+            onBlur={handleBlur}
             onSearch={handleSearchWithResultsOnly}
             isInputFocused={isInputFocused}
             query={query}
           />
         </Animated.View>
-        {canSearch ? (
+        {canSearch && !showExploreMode ? (
           <SearchTabs activeTab={activeTab} onSelectTab={handleSelectTab} />
         ) : null}
       </View>
 
-      <FlashList
-        contentContainerStyle={styles.listContent}
-        data={listData}
-        decelerationRate="fast"
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        keyExtractor={item => `search-section-${item.type}-${item.id}`}
-        ListFooterComponent={renderFooter}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.35}
-        onScroll={onScroll}
-        refreshControl={
-          <RefreshControl
-            colors={[colors.accentStrong]}
-            onRefresh={handleRefresh}
-            progressBackgroundColor={colors.background}
-            refreshing={refreshing}
-            tintColor={colors.accentStrong}
-          />
-        }
-        renderItem={renderItem}
-        removeClippedSubviews
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-      />
+      {showExploreMode ? (
+        <ExploreFeed
+          error={exploreError}
+          items={exploreItems}
+          loading={exploreLoading}
+          loadingMore={exploreLoadingMore}
+          onLoadMore={handleExploreLoadMore}
+          onPressPost={onPressExplorePost}
+          onPressReel={onPressExploreReel}
+          onRefresh={handleExploreRefresh}
+          onRetry={handleExploreRetry}
+          onRetryLoadMore={handleExploreRetryLoadMore}
+          onScroll={onScroll}
+          paginationError={explorePaginationError}
+          refreshing={exploreRefreshing}
+        />
+      ) : (
+        <FlashList
+          contentContainerStyle={styles.listContent}
+          data={listData}
+          decelerationRate="fast"
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          keyExtractor={item => `search-section-${item.type}-${item.id}`}
+          ListFooterComponent={renderFooter}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.35}
+          onScroll={onScroll}
+          refreshControl={
+            <RefreshControl
+              colors={[colors.accentStrong]}
+              onRefresh={handleRefresh}
+              progressBackgroundColor={colors.background}
+              refreshing={refreshing}
+              tintColor={colors.accentStrong}
+            />
+          }
+          renderItem={renderItem}
+          removeClippedSubviews
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
     </SafeAreaView>
   );
 };

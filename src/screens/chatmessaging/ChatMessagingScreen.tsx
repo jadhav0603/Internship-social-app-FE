@@ -1275,9 +1275,18 @@ const ChatMessagingScreen = () => {
           params: { focusReelId: content.postId },
         });
       } else {
-        navigation.navigate('MainTabs', {
-          screen: 'Home',
-          params: { sharedPostId: content.postId },
+        if (!content.postId) {
+          Alert.alert(
+            'Unable to open post',
+            'This shared post reference is missing or invalid.',
+          );
+          return;
+        }
+
+        navigation.navigate('Posts', {
+          source: 'shared',
+          initialPostId: content.postId,
+          title: 'Shared Post',
         });
       }
     },

@@ -7,7 +7,7 @@ export type ProfileRouteParams = {
 } | undefined;
 
 export type PostsRouteParams = {
-  source?: 'profile' | 'post';
+  source?: 'profile' | 'post' | 'shared';
   origin?: 'search';
   userId?: string;
   firebaseUid?: string;
@@ -33,6 +33,18 @@ export type SearchResultsRouteParams = {
   initialPostId?: string;
 };
 
+export type ReelsRouteParams = {
+  source?: 'shared';
+  focusReelId?: string;
+  sharedReel?: {
+    postId?: string;
+    videoUrl: string;
+    thumbnailUrl?: string;
+    senderId?: string;
+    senderName: string;
+  };
+} | undefined;
+
 export type PostFeedSourceConfig =
   | {
       type: 'profile';
@@ -41,6 +53,10 @@ export type PostFeedSourceConfig =
     }
   | {
       type: 'post';
+      postId: string;
+    }
+  | {
+      type: 'shared';
       postId: string;
     }
   | {

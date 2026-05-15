@@ -1,5 +1,5 @@
-import {API_BASE_URL} from '../config/api';
 import {type Post} from '../types';
+import {fetchApiWithFallback, markNonRetryable} from './apiClient';
 
 type PostsResponse = {
   success: boolean;
@@ -25,6 +25,13 @@ type SoftDeletePostResponse = {
   };
 };
 
+type SinglePostResponse = {
+  success: boolean;
+  message?: string;
+  code?: string;
+  data?: Post;
+};
+
 export type PostFeedQueryParams = {
   authorId?: string;
   cursor?: string | null;
@@ -34,7 +41,7 @@ export type PostFeedQueryParams = {
   tag?: string;
 };
 
-const buildPostsCollectionEndpoint = (params: PostFeedQueryParams = {}) => {
+const buildPostsQueryString = (params: PostFeedQueryParams = {}): string => {
   const searchParams = new URLSearchParams();
 
   if (params.authorId) searchParams.set('authorId', params.authorId);
@@ -44,8 +51,7 @@ const buildPostsCollectionEndpoint = (params: PostFeedQueryParams = {}) => {
   if (params.postId) searchParams.set('postId', params.postId);
   if (params.tag) searchParams.set('tag', params.tag);
 
-  const query = searchParams.toString();
-  return `${API_BASE_URL}/posts${query ? `?${query}` : ''}`;
+  return searchParams.toString();
 };
 
 const readJsonResponse = async <T>(
@@ -69,7 +75,7 @@ const readJsonResponse = async <T>(
 
 export const postsApi = {
   getMyPosts: async (token: string): Promise<Post[]> => {
-    const response = await fetch(`${API_BASE_URL}/posts/me`, {
+    const response = await fetchApiWithFallback('/posts/me', {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -83,13 +89,13 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to load posts.');
+      throw markNonRetryable(new Error(payload.message || 'Unable to load posts.'));
     }
 
     return payload.data;
   },
   getUserPosts: async (token: string, identifier: string): Promise<Post[]> => {
-    const response = await fetch(`${API_BASE_URL}/posts?authorId=${encodeURIComponent(identifier)}`, {
+    const response = await fetchApiWithFallback(`/posts?authorId=${encodeURIComponent(identifier)}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -103,7 +109,7 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to load posts.');
+      throw markNonRetryable(new Error(payload.message || 'Unable to load posts.'));
     }
 
     return Array.isArray(payload.data)
@@ -114,7 +120,8 @@ export const postsApi = {
     token: string,
     params: PostFeedQueryParams = {},
   ): Promise<{posts: Post[]; nextCursor: string | null}> => {
-    const response = await fetch(buildPostsCollectionEndpoint(params), {
+    const query = buildPostsQueryString(params);
+    const response = await fetchApiWithFallback(`/posts${query ? `?${query}` : ''}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -153,7 +160,10 @@ export const postsApi = {
     if (params.tag) searchParams.set('tag', params.tag);
 
     const query = searchParams.toString();
-    const response = await fetch(`${API_BASE_URL}/posts${query ? `?${query}` : ''}`, {
+    const hasListingFilters = Boolean(
+      params.authorId || params.location || params.postId || params.tag,
+    );
+    const response = await fetchApiWithFallback(`${hasListingFilters ? '/posts' : '/posts'}${query ? `?${query}` : ''}`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -167,7 +177,7 @@ export const postsApi = {
     );
 
     if (!response.ok || !payload.success || !payload.data) {
-      throw new Error(payload.message || 'Unable to load posts.');
+      throw markNonRetryable(new Error(payload.message || 'Unable to load posts.'));
     }
 
     return {
@@ -179,7 +189,7 @@ export const postsApi = {
     token: string,
     postId: string,
   ): Promise<{id: string; isActive: boolean}> => {
-    const response = await fetch(`${API_BASE_URL}/posts/${encodeURIComponent(postId)}`, {
+    const response = await fetchApiWithFallback(`/posts/${encodeURIComponent(postId)}`, {
       method: 'DELETE',
       headers: {
         Authorization: `Bearer ${token}`,
@@ -194,6 +204,29 @@ export const postsApi = {
 
     if (!response.ok || !payload.success || !payload.data) {
       throw new Error(payload.message || 'Unable to delete post.');
+    }
+
+    return payload.data;
+  },
+  getSharedPost: async (token: string, postId: string): Promise<Post> => {
+    const response = await fetch(
+      `${API_BASE_URL}/posts/shared/${encodeURIComponent(postId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
+    const payload = await readJsonResponse<SinglePostResponse>(
+      response,
+      'The shared post endpoint returned an unexpected response. Check backend availability.',
+    );
+
+    if (!response.ok || !payload.success || !payload.data) {
+      throw new Error(payload.message || 'Unable to open shared post.');
     }
 
     return payload.data;

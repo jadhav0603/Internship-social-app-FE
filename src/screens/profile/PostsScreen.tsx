@@ -60,6 +60,13 @@ export const PostsScreen: React.FC = () => {
   }, [scopedProfileIdentifiers]);
 
   const source = useMemo<PostFeedSourceConfig>(() => {
+    if (params?.source === 'shared' && params.initialPostId) {
+      return {
+        type: 'shared',
+        postId: params.initialPostId,
+      };
+    }
+
     if (params?.source === 'post' && params.initialPostId) {
       return {
         type: 'post',
@@ -69,9 +76,10 @@ export const PostsScreen: React.FC = () => {
 
     return {
       type: 'profile',
-      userId: profileOwnerId,
+      userId: params?.userId || params?.firebaseUid,
+      postId: params?.initialPostId,
     };
-  }, [params?.source, profileOwnerId]);
+  }, [params?.firebaseUid, params?.initialPostId, params?.source, params?.userId]);
 
   const {
     handleBookmark,
@@ -193,26 +201,35 @@ export const PostsScreen: React.FC = () => {
 
   const emptyText = useMemo(
     () =>
-      params?.filter === 'videos'
+      params?.source === 'shared'
+        ? 'This shared post is unavailable or you no longer have access to it.'
+        : params?.filter === 'videos'
         ? 'Video posts will appear here in the same feed layout.'
         : params?.filter === 'images'
           ? 'Image posts will appear here in the same feed layout.'
           : 'Posts will appear here when they are available.',
-    [params?.filter],
+    [params?.filter, params?.source],
   );
 
   const emptyTitle = useMemo(
     () =>
-      params?.filter === 'videos'
+      params?.source === 'shared'
+        ? 'Shared post unavailable'
+        : params?.filter === 'videos'
         ? 'No videos yet'
         : params?.filter === 'images'
           ? 'No images yet'
           : 'No posts yet',
-    [params?.filter],
+    [params?.filter, params?.source],
   );
 
   const loadingText = useMemo(
-    () => (params?.source === 'post' ? 'Loading post' : 'Loading posts'),
+    () =>
+      params?.source === 'shared'
+        ? 'Opening shared post'
+        : params?.source === 'post'
+          ? 'Loading post'
+          : 'Loading posts',
     [params?.source],
   );
 
@@ -330,7 +347,8 @@ export const PostsScreen: React.FC = () => {
         onLoadMore={handleLoadMore}
         onMenuPress={handleOpenPostMenu}
         onPressProfile={
-          params?.source === 'post' && params?.origin === 'search'
+          params?.source === 'shared' ||
+          (params?.source === 'post' && params?.origin === 'search')
             ? handleOpenProfileFromPost
             : undefined
         }

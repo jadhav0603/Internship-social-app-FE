@@ -1,5 +1,6 @@
 import auth from '@react-native-firebase/auth';
 import {API_BASE_URL} from '../../config/api';
+import {API_UPLOAD_TIMEOUT_MS, fetchApiWithFallback, markNonRetryable} from '../../api/apiClient';
 
 export type ChatParticipant = {
   id: string;
@@ -168,7 +169,7 @@ const callChatApi = async <T>(
   } = {},
 ): Promise<T> => {
   const token = await getAuthToken();
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchApiWithFallback(path, {
     method: options.method || 'GET',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -180,7 +181,7 @@ const callChatApi = async <T>(
   const payload = (await response.json()) as ApiResponse<T>;
 
   if (!response.ok || !payload.success || payload.data === undefined) {
-    throw new Error(payload.message || 'Chat request failed.');
+    throw markNonRetryable(new Error(payload.message || 'Chat request failed.'));
   }
 
   return payload.data;
@@ -203,6 +204,7 @@ export const uploadChatImages = async (
 
   return new Promise<ChatAttachment[]>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    xhr.timeout = API_UPLOAD_TIMEOUT_MS;
     xhr.open('POST', `${API_BASE_URL}/chat/media`);
     xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     xhr.upload.onprogress = event => {
@@ -213,6 +215,7 @@ export const uploadChatImages = async (
       onProgress(event.loaded / event.total);
     };
     xhr.onerror = () => reject(new Error('Image upload failed.'));
+    xhr.ontimeout = () => reject(new Error('Image upload timed out.'));
     xhr.onload = () => {
       try {
         const response = JSON.parse(xhr.responseText) as ApiResponse<{
@@ -235,7 +238,7 @@ export const uploadChatImages = async (
 
 export const fetchChatUsers = () =>
   callChatApi<{
-    items: Array<{
+    items?: Array<{
       id: string;
       firebaseUid?: string;
       displayName: string;
@@ -243,8 +246,8 @@ export const fetchChatUsers = () =>
       photoURL: string;
       lastLoginAt?: string;
     }>;
-  }>('/friends/list-friends?page=1&limit=50').then(data =>
-    data.items.map(item => ({
+  }>('/chat/users?limit=50').then(data =>
+    (Array.isArray(data) ? data : data.items || []).map((item: any) => ({
       id: item.id,
       firebaseUid: item.firebaseUid || '',
       email: item.email,

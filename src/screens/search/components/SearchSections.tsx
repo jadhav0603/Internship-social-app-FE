@@ -7,7 +7,6 @@ import {
   RecentSearchItem,
   TrendingSearchItem,
 } from '../../../services/searchService';
-import { getResultCountForTab } from '../search.utils';
 import { HighlightedText } from './HighlightedText';
 import { RecentSearchList } from './RecentSearchList';
 import { SearchFadeImage } from './SearchFadeImage';

@@ -372,6 +372,22 @@ const styles = StyleSheet.create({
   stateCard: {
     alignItems: 'flex-start',
   },
+  emptyStateOrb: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(45, 212, 255, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(45, 212, 255, 0.18)',
+  },
+  emptyStateOrbCore: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: colors.accentStrong,
+  },
   noResultsCard: {
     position: 'relative',
     overflow: 'hidden',

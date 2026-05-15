@@ -43,35 +43,17 @@ const MetaSearchIcon = () => (
       cx="10.5"
       cy="10.5"
       r="5.5"
-      stroke={colors.textMuted}
-      strokeWidth={2}
+      stroke="rgba(255,255,255,0.72)"
+      strokeWidth={1.9}
     />
     <Line
-      stroke={colors.textMuted}
+      stroke="rgba(255,255,255,0.72)"
       strokeLinecap="round"
-      strokeWidth={2}
+      strokeWidth={1.9}
       x1="14.8"
       x2="19"
       y1="14.8"
       y2="19"
-    />
-    <Line
-      stroke={colors.textPrimary}
-      strokeLinecap="round"
-      strokeWidth={1.8}
-      x1="16.5"
-      x2="16.5"
-      y1="4"
-      y2="7"
-    />
-    <Line
-      stroke={colors.textPrimary}
-      strokeLinecap="round"
-      strokeWidth={1.8}
-      x1="15"
-      x2="18"
-      y1="5.5"
-      y2="5.5"
     />
   </Svg>
 );
@@ -111,7 +93,7 @@ const SearchHeaderComponent = ({
           onBlur={onBlur}
           onFocus={onFocus}
           onSubmitEditing={onSearch}
-          placeholder="Search accounts, posts, places, tags..."
+          placeholder="Search with Meta AI"
           placeholderTextColor={colors.textMuted}
           returnKeyType="search"
           selectionColor={colors.accent}
