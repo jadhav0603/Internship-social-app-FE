@@ -1,7 +1,7 @@
 import React, {isValidElement, useCallback, useEffect, useRef, useState} from 'react';
 import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
 import {type InitialState} from '@react-navigation/native';
-import {ActivityIndicator, AppState, StatusBar, StyleSheet, View} from 'react-native';
+import {AppState, StatusBar, StyleSheet, View} from 'react-native';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {RootNavigator} from './src/navigation/RootNavigator';
 import SignInScreen from './src/screens/Auth_Screens/SignInScreen';
@@ -179,7 +179,14 @@ const App = () => {
         const segment = pendingSegments[index];
 
         try {
-          const data = await syncTimeUsageSessionToBackend(segment.startedAtMs, segment.endedAtMs);
+          const resolvedTimezoneOffsetMinutes = Number.isFinite(segment.timezoneOffsetMinutes)
+            ? Number(segment.timezoneOffsetMinutes)
+            : new Date(segment.startedAtMs).getTimezoneOffset();
+          const data = await syncTimeUsageSessionToBackend(
+            segment.startedAtMs,
+            segment.endedAtMs,
+            resolvedTimezoneOffsetMinutes,
+          );
           if (data.usageByDaySeconds) {
             useAppUsageStore.getState().setUsageByDaySeconds(data.usageByDaySeconds);
             await savePersistedUsageByDaySeconds(data.usageByDaySeconds);
@@ -209,7 +216,10 @@ const App = () => {
     }
 
     await savePersistedUsageByDaySeconds(useAppUsageStore.getState().usageByDaySeconds);
-    await appendPendingUsageSegment(segment);
+    await appendPendingUsageSegment({
+      ...segment,
+      timezoneOffsetMinutes: new Date(segment.startedAtMs).getTimezoneOffset(),
+    });
 
     if (!currentUser) {
       if (resumeSession && AppState.currentState === 'active') {

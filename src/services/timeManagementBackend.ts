@@ -148,11 +148,22 @@ export const saveTimeManagementToBackend = async (
 export const syncTimeUsageSessionToBackend = async (
   sessionStartMs: number,
   sessionEndMs: number,
+  timezoneOffsetMinutes?: number,
 ): Promise<UsagePayload> => {
-  const payload = await callApi('/settings/time-management/usage', 'POST', {
+  const requestBody: {
+    sessionStartMs: number;
+    sessionEndMs: number;
+    timezoneOffsetMinutes?: number;
+  } = {
     sessionStartMs,
     sessionEndMs,
-  });
+  };
+
+  if (Number.isFinite(timezoneOffsetMinutes)) {
+    requestBody.timezoneOffsetMinutes = Math.round(Number(timezoneOffsetMinutes));
+  }
+
+  const payload = await callApi('/settings/time-management/usage', 'POST', requestBody);
   const normalized = normalizeUsagePayload(payload.data);
 
   if (!normalized) {
@@ -165,8 +176,10 @@ export const syncTimeUsageSessionToBackend = async (
 export const syncTimeUsageSnapshotToBackend = async (
   usageByDaySeconds: Record<string, number>,
 ): Promise<UsagePayload> => {
+  const timezoneOffsetMinutes = new Date().getTimezoneOffset();
   const payload = await callApi('/settings/time-management/usage/snapshot', 'POST', {
     usageByDaySeconds,
+    timezoneOffsetMinutes,
   });
   const normalized = normalizeUsagePayload(payload.data);
 

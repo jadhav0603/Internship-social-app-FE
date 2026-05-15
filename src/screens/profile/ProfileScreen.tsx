@@ -745,18 +745,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({onSignOut: _onSignO
     Boolean(profile?.isPrivateAccount) &&
     profile?.canViewPosts === false;
   const stats = {
-    posts: isPrivateProfileLocked
-      ? 0
-      : hasResolvedProfilePosts
-        ? Math.max(
-            profile?.profileStats?.posts || 0,
-            safeProfilePosts.length,
-          )
-        : Math.max(
-            profile?.profileStats?.posts || 0,
-            safeProfilePosts.length,
-            profilePayloadPosts.length,
-          ),
+    posts: hasResolvedProfilePosts
+      ? Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+        )
+      : Math.max(
+          profile?.profileStats?.posts || 0,
+          safeProfilePosts.length,
+          profilePayloadPosts.length,
+        ),
     friends: profile?.profileStats?.friends || 0,
   };
   const savedCount = isOwnProfile ? savedPostsCount : profileHighlights.length;

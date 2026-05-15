@@ -7,6 +7,7 @@ const MIGRATION_MARKER_BASE = '@socialapp/time-usage/migration-v2';
 export type PendingUsageSegment = {
   startedAtMs: number;
   endedAtMs: number;
+  timezoneOffsetMinutes?: number;
 };
 
 type StorageLike = {
@@ -189,13 +190,29 @@ export const loadPendingUsageSegments = async (): Promise<PendingUsageSegment[]>
       return memoryPendingSegments;
     }
 
-    memoryPendingSegments = parsed.filter(
-      item =>
-        item &&
-        Number.isFinite(item.startedAtMs) &&
-        Number.isFinite(item.endedAtMs) &&
-        item.endedAtMs > item.startedAtMs,
-    );
+    memoryPendingSegments = parsed
+      .filter(
+        item =>
+          item &&
+          Number.isFinite(item.startedAtMs) &&
+          Number.isFinite(item.endedAtMs) &&
+          item.endedAtMs > item.startedAtMs,
+      )
+      .map(item => {
+        const normalized: PendingUsageSegment = {
+          startedAtMs: item.startedAtMs,
+          endedAtMs: item.endedAtMs,
+        };
+
+        if (Number.isFinite(item.timezoneOffsetMinutes)) {
+          const roundedOffset = Math.round(Number(item.timezoneOffsetMinutes));
+          if (roundedOffset >= -840 && roundedOffset <= 840) {
+            normalized.timezoneOffsetMinutes = roundedOffset;
+          }
+        }
+
+        return normalized;
+      });
     return memoryPendingSegments;
   } catch {
     return memoryPendingSegments;
