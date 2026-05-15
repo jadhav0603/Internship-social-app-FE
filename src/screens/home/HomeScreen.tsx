@@ -4,6 +4,8 @@ import { type RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-
 import { type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   ActivityIndicator,
+  AppState,
+  type AppStateStatus,
   InteractionManager,
   type FlatListProps,
   Platform,
@@ -44,6 +46,7 @@ import {
 } from '../../services/chatmessaging/chatSocketManager';
 import { CHAT_SOCKET_EVENTS } from '../../services/chatmessaging/socketEvents';
 import { fetchIncomingFriendRequestCount } from '../../services/friends';
+import { fetchUnreadNotificationCount } from '../../services/notifications';
 import { useChatStore } from '../../store/chatStore';
 import { useFeedStore } from '../../store/feedStore';
 import { useNotificationStore } from '../../store/notificationStore';
@@ -143,12 +146,23 @@ export const HomeScreen: React.FC = () => {
   const setActivePostUrl = useFeedStore(store => store.setActivePostUrl);
   const updatePost = useFeedStore(store => store.updatePost);
   const { hydrateUnread, upsertConversationUnread, resetUnread } = useChatStore();
+
+  // feature/friends-network: unread notification count for heart badge
+  const unreadNotificationCount = useNotificationStore(
+    state => state.unreadNotificationCount,
+  );
+  const setUnreadNotificationCount = useNotificationStore(
+    state => state.setUnreadNotificationCount,
+  );
+
+  // dev: pending friend request count
   const pendingFriendRequestCount = useNotificationStore(
     state => state.pendingFriendRequestCount,
   );
   const setPendingFriendRequestCount = useNotificationStore(
     state => state.setPendingFriendRequestCount,
   );
+
   const [commentsPost, setCommentsPost] = useState<Post | null>(null);
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const {
@@ -213,11 +227,11 @@ export const HomeScreen: React.FC = () => {
     useCallback(() => {
       let active = true;
 
-      // Resume last playing video if we have one
       if (lastActiveUrlRef.current) {
         setActivePostUrl(lastActiveUrlRef.current);
       }
 
+      // dev: load incoming friend request count after interactions settle
       const loadFriendRequestCount = async () => {
         if (!auth().currentUser) {
           if (active) {
@@ -244,12 +258,71 @@ export const HomeScreen: React.FC = () => {
 
       return () => {
         active = false;
-        // Save currently playing video before clearing
+        interactionTask.cancel();
         lastActiveUrlRef.current = useFeedStore.getState().activePostUrl;
         setActivePostUrl(null);
       };
     }, [setActivePostUrl, setPendingFriendRequestCount]),
   );
+
+  // ─── Unread notification count polling (feature/friends-network) ───────────
+  // Polls every 30s while the app is foregrounded so the badge on the heart
+  // icon reflects new notifications in near real-time.
+  useEffect(() => {
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let currentAppState: AppStateStatus = AppState.currentState;
+
+    const fetchCount = async () => {
+      if (!auth().currentUser) {
+        return;
+      }
+      try {
+        const count = await fetchUnreadNotificationCount();
+        setUnreadNotificationCount(count);
+      } catch {
+        // non-critical
+      }
+    };
+
+    const startPolling = () => {
+      fetchCount().catch(() => {});
+      if (!pollTimer) {
+        pollTimer = setInterval(() => {
+          fetchCount().catch(() => {});
+        }, 30_000);
+      }
+    };
+
+    const stopPolling = () => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    if (currentAppState === 'active') {
+      startPolling();
+    }
+
+    const subscription = AppState.addEventListener(
+      'change',
+      (nextState: AppStateStatus) => {
+        const wasBackground =
+          currentAppState === 'background' || currentAppState === 'inactive';
+        currentAppState = nextState;
+        if (nextState === 'active' && wasBackground) {
+          startPolling();
+        } else if (nextState !== 'active') {
+          stopPolling();
+        }
+      },
+    );
+
+    return () => {
+      stopPolling();
+      subscription.remove();
+    };
+  }, [setUnreadNotificationCount]);
 
   useEffect(() => {
     let active = true;
@@ -497,7 +570,7 @@ export const HomeScreen: React.FC = () => {
         <FeedHeader
           onSendPress={handleMessengerPress}
           onHeartPress={handleHeartPress}
-          heartUnreadCount={pendingFriendRequestCount}
+          heartUnreadCount={unreadNotificationCount}
         />
       </Animated.View>
 

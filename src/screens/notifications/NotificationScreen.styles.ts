@@ -70,6 +70,32 @@ export const styles = StyleSheet.create({
     color: Colors.accent.purple,
     fontWeight: Fonts.weight.bold,
   },
+  chipInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  chipBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: Colors.accent.purple,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  chipBadgeActive: {
+    backgroundColor: Colors.accent.purple,
+  },
+  chipBadgeText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: Fonts.weight.bold,
+    lineHeight: 13,
+  },
+  chipBadgeTextActive: {
+    color: '#000',
+  },
   listContent: {
     paddingVertical: 8,
   },
