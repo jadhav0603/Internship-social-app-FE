@@ -54,7 +54,7 @@ const DEFAULT_VIDEO_TYPE = 'video/mp4';
 type CreatePostType = MediaResourceType | 'text';
 type ImageFilterKey = 'original' | 'sepia' | 'mono' | 'cool' | 'warm';
 type TextStylePopupKey = 'font' | 'size' | 'background' | 'textColor' | null;
-type PendingPermissionAction = 'camera' | 'video' | null;
+type PendingPermissionAction = 'camera' | 'video' | 'gallery' | null;
 type PermissionDialogState = {
   title: string;
   message: string;
@@ -163,6 +163,21 @@ const requestAndroidPermission = async (permission?: Permission | null) => {
 
   const result = await PermissionsAndroid.request(permission);
   return result === PermissionsAndroid.RESULTS.GRANTED;
+};
+
+const getGalleryPermissions = (): Permission[] => {
+  if (Platform.OS !== 'android') {
+    return [];
+  }
+
+  if (typeof Platform.Version === 'number' && Platform.Version >= 33) {
+    return [
+      PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+      PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
+    ];
+  }
+
+  return [PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE];
 };
 
 const getDefaultMediaDraft = (resourceType: MediaResourceType): LocalMediaDraft => ({
@@ -375,18 +390,21 @@ export const CreatePostScreen: React.FC = () => {
     });
   };
 
-  const ensureCameraPermissions = async (action: Exclude<PendingPermissionAction, null>) => {
+  const ensurePermissions = async (
+    permissions: Permission[],
+    action: Exclude<PendingPermissionAction, null>,
+    errorMessage: string,
+    dialogMessage: string,
+  ) => {
     if (Platform.OS !== 'android') {
       return true;
     }
 
-    const requiredPermissions: Permission[] = [PermissionsAndroid.PERMISSIONS.CAMERA];
-
-    for (const permission of requiredPermissions) {
+    for (const permission of permissions) {
       const alreadyGranted = await hasAndroidPermission(permission);
       if (!alreadyGranted) {
-        setError('Camera permission is required to capture media.');
-        openPermissionDialog('Allow camera access to capture media.', action);
+        setError(errorMessage);
+        openPermissionDialog(dialogMessage, action);
         return false;
       }
     }
@@ -394,11 +412,29 @@ export const CreatePostScreen: React.FC = () => {
     return true;
   };
 
+  const ensureCameraPermissions = async (action: Exclude<PendingPermissionAction, null>) =>
+    ensurePermissions(
+      [PermissionsAndroid.PERMISSIONS.CAMERA],
+      action,
+      'Camera permission is required to capture media.',
+      'Allow camera access to capture media.',
+    );
+
+  const ensureGalleryPermissions = async () =>
+    ensurePermissions(
+      getGalleryPermissions(),
+      'gallery',
+      'Gallery permission is required to select media.',
+      'Allow gallery access to choose images and videos.',
+    );
+
   const launchPendingMediaCapture = async (action: Exclude<PendingPermissionAction, null>) => {
     const response =
       action === 'camera'
         ? await launchCamera(photoCameraOptions)
-        : await launchCamera(videoCameraOptions);
+        : action === 'video'
+          ? await launchCamera(videoCameraOptions)
+          : await launchImageLibrary(galleryPickerOptions);
 
     await handlePickerResponse(response);
   };
@@ -415,16 +451,18 @@ export const CreatePostScreen: React.FC = () => {
     }
 
     setPermissionDialog(null);
-
-    const granted = await requestAndroidPermission(PermissionsAndroid.PERMISSIONS.CAMERA);
+    const actionToRun = pendingPermissionAction;
+    const granted =
+      actionToRun === 'gallery'
+        ? true
+        : await requestAndroidPermission(PermissionsAndroid.PERMISSIONS.CAMERA);
 
     if (!granted) {
       setError('Camera permission is required to capture media.');
-      openPermissionDialog('Allow camera access to capture media.', pendingPermissionAction);
+      openPermissionDialog('Allow camera access to capture media.', actionToRun);
       return;
     }
 
-    const actionToRun = pendingPermissionAction;
     setPendingPermissionAction(null);
     await launchPendingMediaCapture(actionToRun);
   };
@@ -509,8 +547,12 @@ export const CreatePostScreen: React.FC = () => {
 
     setIsMediaPickerVisible(false);
     setError('');
-    const response = await launchImageLibrary(galleryPickerOptions);
-    await handlePickerResponse(response);
+    const permissionGranted = await ensureGalleryPermissions();
+    if (!permissionGranted) {
+      return;
+    }
+
+    await launchPendingMediaCapture('gallery');
   };
 
   const handleOpenVideoPicker = async () => {
