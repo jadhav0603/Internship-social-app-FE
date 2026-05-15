@@ -206,9 +206,16 @@ export const HomeScreen: React.FC = () => {
     return unsubscribe;
   }, [navigation, refreshFeed]);
 
+  const lastActiveUrlRef = useRef<string | null>(null);
+
   useFocusEffect(
     useCallback(() => {
       let active = true;
+
+      // Resume last playing video if we have one
+      if (lastActiveUrlRef.current) {
+        setActivePostUrl(lastActiveUrlRef.current);
+      }
 
       const loadFriendRequestCount = async () => {
         if (!auth().currentUser) {
@@ -234,8 +241,11 @@ export const HomeScreen: React.FC = () => {
 
       return () => {
         active = false;
+        // Save currently playing video before clearing
+        lastActiveUrlRef.current = useFeedStore.getState().activePostUrl;
+        setActivePostUrl(null);
       };
-    }, [setPendingFriendRequestCount]),
+    }, [setActivePostUrl, setPendingFriendRequestCount]),
   );
 
   useEffect(() => {
