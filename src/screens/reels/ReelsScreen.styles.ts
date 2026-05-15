@@ -1,8 +1,11 @@
-import { Dimensions, StyleSheet } from 'react-native';
+import { Dimensions, StyleSheet, Platform, StatusBar } from 'react-native';
 
-export const SCREEN_HEIGHT = Dimensions.get('window').height;
+const { height: windowHeight } = Dimensions.get('window');
+const STATUS_BAR_HEIGHT = Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0;
+export const SCREEN_HEIGHT = windowHeight;
 const SHEET_HEIGHT = SCREEN_HEIGHT * 0.52;
 export const SHEET_DISMISS_DISTANCE = 90;
+export const BOTTOM_NAV_HEIGHT = 56;
 
 export const styles = StyleSheet.create({
   container: {
@@ -14,7 +17,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
   },
   reelContainer: {
-    height: SCREEN_HEIGHT,
     width: '100%',
     backgroundColor: '#000',
   },
@@ -317,5 +319,52 @@ export const styles = StyleSheet.create({
   shareSendButtonText: {
     color: '#000',
     fontWeight: '800',
+  },
+  // ─── Bottom Navigation Bar ────────────────────────────────────────────
+  bottomNav: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: BOTTOM_NAV_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+    zIndex: 20,
+    elevation: 20,
+  },
+  bottomNavSafeArea: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    zIndex: 20,
+    elevation: 20,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+  },
+  bottomNavContent: {
+    height: BOTTOM_NAV_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  navItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '100%',
+  },
+  navItemAdd: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
 });

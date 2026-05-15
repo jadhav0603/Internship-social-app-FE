@@ -7,7 +7,9 @@ interface ReelActionsProps {
   likes: number;
   comments: number;
   isLiked: boolean;
+  isBookmarked?: boolean;
   isFollowing: boolean;
+  isFriend?: boolean;
   authorName: string;
   authorAvatar: string;
   caption: string;
@@ -15,15 +17,21 @@ interface ReelActionsProps {
   onLike: () => void;
   onComment: () => void;
   onShare: () => void;
-  onFollow: () => void;
+  onBookmark?: () => void;
+  onAddFriend: () => void;
   onAuthorPress: () => void;
+  onCaptionPress?: () => void;
+  isOwnPost?: boolean;
+  bottomInset?: number;
 }
 
 export const ReelActions: React.FC<ReelActionsProps> = ({
   likes,
   comments,
   isLiked,
+  isBookmarked = false,
   isFollowing,
+  isFriend = false,
   authorName,
   authorAvatar,
   caption,
@@ -31,25 +39,43 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
   onLike,
   onComment,
   onShare,
-  onFollow,
+  onBookmark,
+  onAddFriend,
   onAuthorPress,
+  onCaptionPress,
+  isOwnPost = false,
+  bottomInset = 0,
 }) => {
+  // Hide button if already friends or if it's the user's own post.
+  const showFriendButton = !isFriend && !isOwnPost;
+  const isRequested = isFollowing;
+
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingBottom: 16 + bottomInset }]}>
       <View style={styles.leftContainer}>
         <View style={styles.authorRow}>
           <Image source={{ uri: authorAvatar }} style={styles.avatar} />
           <View style={styles.authorTextBlock}>
             <TouchableOpacity activeOpacity={0.75} onPress={onAuthorPress}>
-              <Text style={styles.authorName}>{authorName}</Text>
+              <Text style={styles.authorName} numberOfLines={1} ellipsizeMode="tail">{authorName}</Text>
             </TouchableOpacity>
             <Text style={styles.likedByText}>{likedByText}</Text>
           </View>
-          <TouchableOpacity onPress={onFollow} style={styles.followButton}>
-            <Text style={styles.followButtonText}>{isFollowing ? 'Following' : 'Follow'}</Text>
-          </TouchableOpacity>
+          {showFriendButton && (
+            <TouchableOpacity 
+              onPress={isRequested ? undefined : onAddFriend} 
+              style={[styles.followButton, isRequested && styles.requestedButton]}
+              disabled={isRequested}
+            >
+              <Text style={styles.followButtonText}>
+                {isRequested ? 'Requested' : 'Add Friend'}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
-        <Text style={styles.caption} numberOfLines={2}>{caption}</Text>
+        <TouchableOpacity activeOpacity={0.7} onPress={onCaptionPress}>
+          <Text style={styles.caption} numberOfLines={2}>{caption}</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.rightContainer}>
@@ -79,6 +105,15 @@ export const ReelActions: React.FC<ReelActionsProps> = ({
           </Svg>
           <Text style={styles.actionText}>Share</Text>
         </TouchableOpacity>
+
+        {onBookmark && (
+          <TouchableOpacity onPress={onBookmark} style={styles.actionButton}>
+            <Svg width="32" height="32" viewBox="0 0 24 24" fill={isBookmarked ? "#ffffff" : "none"} stroke="#ffffff" strokeWidth="2">
+              <Path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+            <Text style={styles.actionText}>{isBookmarked ? 'Saved' : 'Save'}</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );

@@ -184,4 +184,18 @@ export const reelsApi = {
     );
     return data;
   },
+
+  bookmarkReel: async (id: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.post(`/reels/${id}/bookmark`),
+    );
+    return data;
+  },
+
+  unbookmarkReel: async (id: string) => {
+    const { data } = await requestWithFallback((apiClient) =>
+      apiClient.delete(`/reels/${id}/bookmark`),
+    );
+    return data;
+  },
 };

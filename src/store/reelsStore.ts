@@ -23,7 +23,9 @@ export interface Reel {
   };
   sharesCount: number;
   isLiked: boolean;
+  isBookmarked?: boolean;
   isFollowing: boolean;
+  isFriend?: boolean;
   author: {
     id: string;
     displayName: string;

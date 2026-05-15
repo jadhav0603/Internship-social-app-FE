@@ -12,7 +12,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     padding: 16,
-    paddingBottom: 40,
   },
   leftContainer: {
     flex: 1,
@@ -57,6 +56,10 @@ export const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 12,
     fontWeight: '600',
+  },
+  requestedButton: {
+    borderColor: 'rgba(255,255,255,0.4)',
+    backgroundColor: 'rgba(255,255,255,0.1)',
   },
   caption: {
     color: '#fff',
