@@ -43,6 +43,13 @@ import {
 } from '../../utils/socialFormatters';
 import { SocialAvatar } from './SocialAvatar';
 import { MentionSuggestionList } from './MentionSuggestionList';
+import {
+  ReplyIcon,
+  EditIcon,
+  TrashIcon,
+  XIcon,
+  PinIcon,
+} from './CommentMenuIcons';
 import { ExpandableText } from '../common/ExpandableText';
 import { useMentionComposer } from '../../hooks/useMentionComposer';
 import { useKeyboardSheetFix } from '../../hooks/useKeyboardSheetFix';
@@ -119,7 +126,7 @@ type CommentRowProps = {
   onToggleLike: (comment: CommentItem) => void;
   onToggleReplies: (comment: CommentItem) => void;
   onLoadMoreReplies: (commentId: string) => void;
-  onOpenMenu: (comment: CommentItem) => void;
+  onOpenMenu: (comment: CommentItem, position?: { x: number; y: number; width: number; height: number }) => void;
   onPressUser: (userId?: string, username?: string) => void;
 };
 
@@ -317,6 +324,8 @@ const CommentRow: React.FC<CommentRowProps> = ({
   onOpenMenu,
   onPressUser,
 }) => {
+  const menuButtonRef = useRef<View>(null);
+
   const visibleText = comment.text;
   const timeLabel = formatRelativeTime(comment.createdAt);
   const permissions = getEffectiveCommentPermissions(
@@ -373,13 +382,13 @@ const CommentRow: React.FC<CommentRowProps> = ({
                 </Text>
               ) : null}
               {comment.isPinned && !isReply ? (
-                <View style={[styles.metaPill, styles.headerMetaItem]}>
-                  <Text style={styles.metaPillText}>Pinned</Text>
+                <View style={styles.headerMetaItem}>
+                  <PinIcon size={13} color={Colors.text.secondary} />
                 </View>
               ) : null}
               {comment.isEdited ? (
-                <View style={[styles.metaPillMuted, styles.headerMetaItem]}>
-                  <Text style={styles.metaPillMutedText}>Edited</Text>
+                <View style={styles.headerMetaItem}>
+                  <EditIcon size={12} color={Colors.text.secondary} />
                 </View>
               ) : null}
             </View>
@@ -407,10 +416,15 @@ const CommentRow: React.FC<CommentRowProps> = ({
 
               {menuActions.hasMenu ? (
                 <Pressable
+                  ref={menuButtonRef}
                   hitSlop={6}
                   testID={`comment-menu-button-${comment.id}`}
                   style={styles.menuButton}
-                  onPress={() => onOpenMenu(comment)}
+                  onPress={() => {
+                    menuButtonRef.current?.measureInWindow((x, y, width, height) => {
+                      onOpenMenu(comment, { x, y, width, height });
+                    });
+                  }}
                 >
                   <MoreIcon size={16} />
                 </Pressable>
@@ -609,6 +623,7 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
   const [editTarget, setEditTarget] = useState<CommentItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [menuComment, setMenuComment] = useState<CommentItem | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ x: number, y: number, width: number, height: number } | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<
     string | null
   >(null);
@@ -1176,8 +1191,11 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
     [loadComments, markBusy],
   );
 
-  const handleOpenMenu = useCallback((comment: CommentItem) => {
+  const handleOpenMenu = useCallback((comment: CommentItem, position?: { x: number, y: number, width: number, height: number }) => {
     setMenuComment(comment);
+    if (position) {
+      setMenuPosition(position);
+    }
   }, []);
 
   const handleOpenProfile = useCallback(
@@ -1597,103 +1615,100 @@ export const PostCommentsModal: React.FC<PostCommentsModalProps> = ({
 
       <Modal
         isVisible={Boolean(menuComment)}
-        onBackdropPress={() => setMenuComment(null)}
-        onBackButtonPress={() => setMenuComment(null)}
-        style={styles.actionModal}
+        onBackdropPress={() => { setMenuComment(null); setMenuPosition(null); }}
+        onBackButtonPress={() => { setMenuComment(null); setMenuPosition(null); }}
+        style={styles.floatingActionModal}
         animationIn="fadeIn"
         animationOut="fadeOut"
+        animationInTiming={150}
+        animationOutTiming={150}
         backdropOpacity={0}
         useNativeDriver
       >
-        <View style={styles.actionSheet}>
-          <Text style={styles.actionTitle}>Comment actions</Text>
-
-          {menuActions.showReplyAction ? (
-            <Pressable
-              style={styles.actionSheetButton}
-              testID="comment-action-reply"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleReply(activeComment);
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonText}>Reply</Text>
-            </Pressable>
-          ) : null}
-
-          {menuActions.showEditAction ? (
-            <Pressable
-              style={[
-                styles.actionSheetButton,
-                styles.actionSheetButtonSpacing,
-              ]}
-              testID="comment-action-edit"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleEdit(activeComment);
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonText}>Edit comment</Text>
-            </Pressable>
-          ) : null}
-
-          {menuActions.showModerateAction ? (
-            <Pressable
-              style={[
-                styles.actionSheetButton,
-                styles.actionSheetButtonSpacing,
-              ]}
-              testID="comment-action-pin"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleTogglePin(activeComment).catch(() => {});
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonText}>
-                {menuComment?.isPinned ? 'Unpin comment' : 'Pin comment'}
-              </Text>
-            </Pressable>
-          ) : null}
-
-          {menuActions.showDeleteAction ? (
-            <Pressable
-              style={[
-                styles.actionSheetButton,
-                styles.actionSheetButtonSpacing,
-                styles.actionSheetButtonDanger,
-              ]}
-              testID="comment-action-delete"
-              onPress={() => {
-                const activeComment = menuComment;
-                setMenuComment(null);
-                if (activeComment) {
-                  handleDeleteComment(activeComment).catch(() => {});
-                }
-              }}
-            >
-              <Text style={styles.actionSheetButtonDangerText}>
-                Delete comment
-              </Text>
-            </Pressable>
-          ) : null}
-
-          <Pressable
-            style={styles.actionSheetCancel}
-            testID="comment-action-cancel"
-            onPress={() => setMenuComment(null)}
+        {menuPosition ? (
+          <View
+            style={[
+              styles.floatingMenu,
+              {
+                top: menuPosition.y - 12,
+                right: windowWidth - (menuPosition.x + menuPosition.width) + 16,
+              }
+            ]}
           >
-            <Text style={styles.actionSheetCancelText}>Cancel</Text>
-          </Pressable>
-        </View>
+            <Pressable
+              style={styles.floatingMenuCloseButton}
+              onPress={() => { setMenuComment(null); setMenuPosition(null); }}
+            >
+              <XIcon size={16} color="#9ca3af" />
+            </Pressable>
+            {menuActions.showReplyAction ? (
+              <Pressable
+                style={styles.floatingMenuItem}
+                testID="comment-action-reply"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleReply(activeComment);
+                }}
+              >
+                <ReplyIcon size={18} color="#d1d5db" />
+                <Text style={styles.floatingMenuItemText}>Reply</Text>
+              </Pressable>
+            ) : null}
+
+            {menuActions.showEditAction ? (
+              <Pressable
+                style={styles.floatingMenuItem}
+                testID="comment-action-edit"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleEdit(activeComment);
+                }}
+              >
+                <EditIcon size={18} color="#d1d5db" />
+                <Text style={styles.floatingMenuItemText}>Edit comment</Text>
+              </Pressable>
+            ) : null}
+
+            {menuActions.showModerateAction ? (
+              <Pressable
+                style={styles.floatingMenuItem}
+                testID="comment-action-pin"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleTogglePin(activeComment).catch(() => {});
+                }}
+              >
+                <PinIcon size={18} color="#d1d5db" />
+                <Text style={styles.floatingMenuItemText}>
+                  {menuComment?.isPinned ? 'Unpin comment' : 'Pin comment'}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {menuActions.showDeleteAction ? (
+              <Pressable
+                style={styles.floatingMenuItemDanger}
+                testID="comment-action-delete"
+                onPress={() => {
+                  const activeComment = menuComment;
+                  setMenuComment(null);
+                  setMenuPosition(null);
+                  if (activeComment) handleDeleteComment(activeComment).catch(() => {});
+                }}
+              >
+                <TrashIcon size={18} color="#fb7185" />
+                <Text style={styles.floatingMenuItemDangerText}>Delete comment</Text>
+              </Pressable>
+            ) : null}
+
+          </View>
+        ) : null}
       </Modal>
     </Modal>
   );
@@ -2118,63 +2133,61 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
   },
-  actionSheet: {
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 12,
-    backgroundColor: '#1C1E24',
+  floatingActionModal: {
+    margin: 0,
+    justifyContent: 'flex-start',
+  },
+  floatingMenu: {
+    position: 'absolute',
+    width: 180,
+    borderRadius: 16,
+    backgroundColor: 'rgba(24, 26, 32, 0.95)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
+    borderColor: 'rgba(255,255,255,0.1)',
+    overflow: 'hidden',
     shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 8,
-    },
-    shadowOpacity: 0.45,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.25,
     shadowRadius: 16,
-    elevation: 12,
+    elevation: 24,
   },
-  actionTitle: {
-    color: Colors.text.secondary,
-    fontSize: Fonts.size.base,
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  actionSheetButton: {
-    minHeight: 52,
-    borderRadius: 14,
+  floatingMenuItem: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#26292F',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  actionSheetButtonSpacing: {
-    marginTop: 10,
-  },
-  actionSheetButtonDanger: {
-    backgroundColor: '#2A1A1A',
-  },
-  actionSheetButtonText: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    fontWeight: Fonts.weight.semibold,
-  },
-  actionSheetButtonDangerText: {
-    color: '#FF8B84',
-    fontSize: Fonts.size.lg,
-    fontWeight: Fonts.weight.semibold,
-  },
-  actionSheetCancel: {
-    minHeight: 50,
-    borderRadius: 14,
-    marginTop: 10,
+  floatingMenuItemDanger: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#26292F',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: 'rgba(239, 68, 68, 0.05)',
   },
-  actionSheetCancelText: {
-    color: Colors.text.primary,
-    fontSize: Fonts.size.lg,
-    fontWeight: Fonts.weight.semibold,
+  floatingMenuItemText: {
+    color: '#f3f4f6',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  floatingMenuItemDangerText: {
+    color: '#fb7185',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  floatingMenuItemCancelText: {
+    color: '#d1d5db',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  floatingMenuCloseButton: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    zIndex: 10,
+    padding: 4,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 12,
   },
 });
