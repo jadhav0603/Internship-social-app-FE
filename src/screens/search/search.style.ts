@@ -6,8 +6,7 @@ import {colors, spacing} from '../../theme';
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
-  
+    backgroundColor: '#060A11',
   },
   headerShell: {
     position: 'relative',
@@ -15,9 +14,7 @@ const styles = StyleSheet.create({
   },
   headerBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(7, 11, 23, 0.92)',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: '#060A11',
   },
   listContent: {
     paddingTop: spacing.sm,
