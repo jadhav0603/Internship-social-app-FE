@@ -267,7 +267,11 @@ export const RootNavigator: React.FC<RootNavigatorProps> = ({
             <Stack.Screen
               name="CropImage"
               component={CropImageScreen}
-              options={{animation: 'slide_from_right'}}
+              options={{
+                presentation: 'transparentModal',
+                animation: 'none',
+                contentStyle: {backgroundColor: 'transparent'},
+              }}
             />
             <Stack.Screen
               name="FriendsList"

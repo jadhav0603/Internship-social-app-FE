@@ -33,6 +33,7 @@ export const PostsScreen: React.FC = () => {
   const [likesPost, setLikesPost] = useState<Post | null>(null);
   const [sharePost, setSharePost] = useState<Post | null>(null);
   const [menuPost, setMenuPost] = useState<Post | null>(null);
+  const [confirmDeletePost, setConfirmDeletePost] = useState<Post | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [pendingFocusCommentId, setPendingFocusCommentId] = useState<string | null>(null);
   const routeProfileIdentifiers = useMemo(
@@ -78,8 +79,7 @@ export const PostsScreen: React.FC = () => {
       userId: params?.userId || params?.firebaseUid,
       postId: params?.initialPostId,
     };
-  }, [params?.initialPostId, params?.source, profileOwnerId]);
-  }, [params?.firebaseUid, params?.source, profileOwnerId]);
+  }, [params?.firebaseUid, params?.initialPostId, params?.source, params?.userId]);
 
   const {
     handleBookmark,
@@ -168,7 +168,7 @@ export const PostsScreen: React.FC = () => {
         currentFirebaseUid &&
         targetFirebaseUid === currentFirebaseUid
       ) {
-        navigation.navigate('Profile');
+        navigation.navigate('MainTabs', {screen: 'Profile'});
         return;
       }
 
@@ -278,7 +278,7 @@ export const PostsScreen: React.FC = () => {
   }, [deletingPostId, isOwnProfileFeed]);
 
   const handleDeletePost = useCallback(async () => {
-    const activePost = menuPost;
+    const activePost = confirmDeletePost;
 
     if (!activePost || deletingPostId) {
       return;
@@ -297,7 +297,7 @@ export const PostsScreen: React.FC = () => {
       const token = await user.getIdToken();
       await postsApi.softDeletePost(token, activePostId);
 
-      setMenuPost(null);
+      setConfirmDeletePost(null);
       updatePostById(activePostId, post => ({
         ...post,
         isActive: false,
@@ -328,7 +328,7 @@ export const PostsScreen: React.FC = () => {
     } finally {
       setDeletingPostId(null);
     }
-  }, [commentsPost?.id, deletingPostId, menuPost, updatePostById]);
+  }, [commentsPost?.id, confirmDeletePost, deletingPostId, updatePostById]);
 
   return (
     <>
@@ -360,6 +360,7 @@ export const PostsScreen: React.FC = () => {
         title={title}
         initialPostId={params?.initialPostId}
         useAnimatedSearchResultHeader={useAnimatedSearchResultHeader}
+        useFeedSkeleton={true}
       />
 
       <Modal
@@ -379,7 +380,8 @@ export const PostsScreen: React.FC = () => {
             style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
             testID="post-action-delete"
             onPress={() => {
-              void handleDeletePost();
+              setConfirmDeletePost(menuPost);
+              setMenuPost(null);
             }}>
             <Text style={styles.actionSheetButtonDangerText}>
               Delete Post
@@ -390,6 +392,43 @@ export const PostsScreen: React.FC = () => {
             style={styles.actionSheetCancel}
             testID="post-action-cancel"
             onPress={() => setMenuPost(null)}>
+            <Text style={styles.actionSheetCancelText}>Cancel</Text>
+          </Pressable>
+        </View>
+      </Modal>
+
+      <Modal
+        isVisible={Boolean(confirmDeletePost)}
+        onBackdropPress={() => (deletingPostId ? undefined : setConfirmDeletePost(null))}
+        onBackButtonPress={() => (deletingPostId ? undefined : setConfirmDeletePost(null))}
+        style={styles.actionModal}
+        animationIn="fadeIn"
+        animationOut="fadeOut"
+        backdropOpacity={0.35}
+        useNativeDriver>
+        <View style={styles.actionSheet}>
+          <Text style={styles.confirmTitle}>Delete this post?</Text>
+          <Text style={styles.confirmText}>
+            This will remove the post from your profile feed. You can&apos;t undo this action.
+          </Text>
+
+          <Pressable
+            disabled={Boolean(deletingPostId)}
+            style={[styles.actionSheetButton, styles.actionSheetButtonDanger]}
+            testID="post-confirm-delete"
+            onPress={() => {
+              void handleDeletePost();
+            }}>
+            <Text style={styles.actionSheetButtonDangerText}>
+              {deletingPostId ? 'Deleting...' : 'Yes, Delete'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            disabled={Boolean(deletingPostId)}
+            style={styles.actionSheetCancel}
+            testID="post-confirm-cancel"
+            onPress={() => setConfirmDeletePost(null)}>
             <Text style={styles.actionSheetCancelText}>Cancel</Text>
           </Pressable>
         </View>

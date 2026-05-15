@@ -450,7 +450,7 @@ export const HomeScreen: React.FC = () => {
         currentFirebaseUid &&
         targetFirebaseUid === currentFirebaseUid
       ) {
-        navigation.navigate('Profile');
+        navigation.navigate('MainTabs', {screen: 'Profile'});
         return;
       }
 

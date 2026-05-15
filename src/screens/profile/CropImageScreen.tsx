@@ -35,6 +35,7 @@ export const CropImageScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const [message, setMessage] = useState<string | null>(null);
   const [launchAttempt, setLaunchAttempt] = useState(0);
+  const [showFallbackUi, setShowFallbackUi] = useState(false);
   const handledRef = useRef(false);
   const requestId = route.params.requestId;
   const request = useMemo(() => getImageCropRequest(requestId), [requestId]);
@@ -46,6 +47,7 @@ export const CropImageScreen: React.FC = () => {
       }
 
       handledRef.current = true;
+      setShowFallbackUi(false);
       resolveImageCropRequest(requestId, result);
       navigation.goBack();
     },
@@ -58,6 +60,7 @@ export const CropImageScreen: React.FC = () => {
     }
 
     setMessage(null);
+    setShowFallbackUi(false);
 
     try {
       const croppedAsset = await cropImage(request.asset, request.target);
@@ -75,6 +78,21 @@ export const CropImageScreen: React.FC = () => {
       );
     }
   }, [closeWithResult, request]);
+
+  useEffect(() => {
+    if (message || !request) {
+      setShowFallbackUi(true);
+      return;
+    }
+
+    const fallbackTimeout = setTimeout(() => {
+      setShowFallbackUi(true);
+    }, 320);
+
+    return () => {
+      clearTimeout(fallbackTimeout);
+    };
+  }, [launchAttempt, message, request]);
 
   useEffect(() => {
     if (!request) {
@@ -100,6 +118,14 @@ export const CropImageScreen: React.FC = () => {
   const targetLabel = request?.target === 'cover' ? 'cover photo' : 'profile photo';
   const previewFrameStyle = request?.target === 'cover' ? styles.cropPreviewFrameCover : null;
   const previewGlowStyle = request?.target === 'cover' ? styles.previewGlowCover : null;
+
+  if (!showFallbackUi && !message) {
+    return (
+      <SafeAreaView style={styles.transparentScreen}>
+        <StatusBar translucent backgroundColor="transparent" barStyle="light-content" />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.screen}>
